@@ -17,6 +17,7 @@ from types import SimpleNamespace
 import portguard
 import pytest
 from test_ui_behaviour import NODE, PRELUDE, needs_node
+from ui_files import app_text
 
 ROOT = Path(__file__).resolve().parent.parent
 UI = ROOT / "ui"
@@ -196,7 +197,7 @@ globalThis.IntersectionObserver = class {
 
 def run(tmp_path, scenario):
     script = tmp_path / "screen.js"
-    script.write_text(read(UI / "download.js") + "\n" + read(UI / "app.js"), encoding="utf-8")
+    script.write_text(read(UI / "download.js") + "\n" + app_text(), encoding="utf-8")
     path = tmp_path / "scenario.js"
     path.write_text(PRELUDE + SCREEN + scenario, encoding="utf-8")
     proc = subprocess.run(
@@ -539,7 +540,7 @@ class TestPage:
         assert not re.search(r"\beval\(|new Function|insertAdjacentHTML|window\.open", script)
 
     def test_the_old_screen_code_is_gone_after_wiring(self):
-        script = read(UI / "app.js")
+        script = app_text()
         for name in ("loadCatalog", "renderCatalog", "offerCard", "renderOfferCards", "doSearch"):
             assert f"function {name}(" not in script
         assert "renderSearch" not in script

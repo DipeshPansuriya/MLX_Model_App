@@ -1,0 +1,351 @@
+/* MLX Studio: the Chat screen. */
+/* ───────────── chat model ───────────── */
+// Chat asks the running API server, so only the models it serves can be chosen.
+const CHAT_PLACEHOLDER = "Send a message…  (Enter to send, Shift+Enter for newline)";
+// status: [dot, short text, longer text, placeholder, offer the API Server page]
+const CHAT_STATUS = {
+  ready: ["dot-ok", "Ready", "", CHAT_PLACEHOLDER, false],
+  starting: ["dot-live", "Starting…",
+    "The API server is starting. You can type when it is ready.",
+    "Waiting for the API server…", false],
+  restarting: ["dot-live", "Restarting…",
+    "The API server is restarting. You can type when it is ready.",
+    "Waiting for the API server…", false],
+  stopped: ["dot-warn", "Server stopped",
+    "Start the API server first. Chat uses the models it serves.",
+    "Start the API server first…", true],
+  failed: ["dot-bad", "Model not loaded",
+    "The API server could not load its model. On the API Server page, press Stop, then Start Server.",
+    "Model not loaded: press Stop, then Start Server", true],
+};
+
+function chatStatus(server) {
+  if (server.starting) return server.running ? "restarting" : "starting";
+  if (!server.running) return "stopped";
+  if (server.load_failed) return "failed";
+  return server.ready ? "ready" : "starting";
+}
+
+function renderChat(server) {
+  const status = chatStatus(server);
+  const served = server.running ? server.repos || [] : [];
+  // The choice stays while it is still served; a server on its way does not change it.
+  const chosen = served.includes(state.chatModel) ? state.chatModel : served[0] || "";
+  if (status === "ready") state.chatModel = chosen;
+  const select = $("#chatModelSelect");
+  setHTML(select, served.length
+    ? served.map((v) => `<option value="${esc(v)}">${esc(modelLabel(v))}</option>`).join("")
+    : '<option value="">No model served</option>');
+  select.value = chosen;
+  const ready = status === "ready";
+  select.disabled = !ready;
+
+  const [dot, short, long, placeholder, offer] = CHAT_STATUS[status];
+  setHTML($("#chatState"), `<span class="dot ${dot}"></span>${short}`);
+  $("#chatGate").hidden = ready;
+  setText($("#chatGateText"), long);
+  $("#chatGoServer").hidden = !offer;
+  // Disabling keeps the typed text; the conversation is not touched.
+  const input = $("#input");
+  input.disabled = !ready;
+  input.placeholder = placeholder;
+  $("#sendBtn").disabled = !ready;
+  renderChatMode(server);
+  const became = ready && state.chatStatus !== "ready";
+  state.chatStatus = status;
+  const idle = !document.activeElement || document.activeElement === document.body;
+  if (became && idle && $("#view-chat").classList.contains("active")) input.focus();
+
+  $("#globalDot").className = `dot ${dot}`;
+  setText($("#globalStatus"), ready ? served.map(displayName).join(", ")
+    : server.running || server.starting ? short : "No model served");
+}
+
+// The mode the server reports for the chosen model; never guessed from what is saved.
+function renderChatMode(server) {
+  const perf = server?.performance;
+  $("#chatMode").hidden = !perf;
+  if (!perf) return;
+  const model = server.running ? perf.models[$("#chatModelSelect").value] : null;
+  const direct = !!server.engines?.find((e) => e.id === server.engine)?.direct;
+  // OptiQ reports no mode back: only what is saved can be said.
+  const unreported = !direct ? "not reported yet"
+    : model ? `${model.saved} (saved; not reported by OptiQ)` : "not reported by OptiQ";
+  setText($("#chatModeName"), server.running
+    ? model?.in_force || unreported : `${perf.saved} (used at the next Start)`);
+  const behind = server.settings_pending && model?.in_force && model.saved !== model.in_force;
+  setText($("#chatModeNote"), [
+    behind ? `${model.saved} is saved but not applied yet.` : "",
+    model?.note || "",
+    server.running && direct ? "In a long chat OptiQ drops older text." : "",
+  ].filter(Boolean).join(" "));
+}
+
+/* ───────────── chat ───────────── */
+function addMessage(role, text) {
+  const wrap = $("#messages");
+  const el = document.createElement("div");
+  el.className = `msg msg-${role}`;
+  const reply = role === "assistant";
+  el.innerHTML = `
+    <div class="msg-role">${reply ? "Assistant" : "You"}</div>
+    ${reply ? `<details class="msg-think" hidden><summary>Thinking</summary>
+      <div class="msg-think-text"></div></details>
+    <div class="msg-wait" hidden></div>` : ""}
+    <div class="msg-body"></div>
+    ${reply ? '<div class="msg-note" hidden></div>' : ""}`;
+  el.querySelector(".msg-body").textContent = text;
+  if (reply) {
+    for (const part of [".msg-think", ".msg-wait", ".msg-note"]) {
+      el.querySelector(part).hidden = true;
+    }
+  }
+  wrap.appendChild(el);
+  scrollChat();
+  return el;
+}
+
+function scrollChat() {
+  const s = $("#chatScroll");
+  s.scrollTop = s.scrollHeight;
+}
+
+// A reply's thinking and answer. The server sends thinking apart (mlx_lm calls it
+// "reasoning"); some chat templates leave it in the text between <think> tags.
+function splitReply(reasoning, content) {
+  const text = content.trimStart();
+  if (text.startsWith("<think>")) {
+    const end = text.indexOf("</think>");
+    return {
+      thinking: reasoning + text.slice(7, end === -1 ? undefined : end),
+      answer: end === -1 ? "" : text.slice(end + 8).trimStart(),
+    };
+  }
+  // The first tokens may be the start of the tag.
+  if ("<think>".startsWith(text)) return { thinking: reasoning, answer: "" };
+  return { thinking: reasoning, answer: reasoning ? text : content };
+}
+
+function paintReply(el, { thinking, answer }) {
+  el.querySelector(".msg-think").hidden = !thinking.trim();
+  setText(el.querySelector(".msg-think-text"), thinking.trim());
+  setText(el.querySelector(".msg-body"), answer);
+}
+
+function replyNote(el, text) {
+  const note = el.querySelector(".msg-note");
+  note.hidden = !text;
+  setText(note, text);
+}
+
+// Calls onEvent(name, data) for every event of the app's reply stream.
+async function readEvents(res, onEvent) {
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const frames = buffer.split("\n\n");
+    buffer = frames.pop() || "";
+    for (const frame of frames) {
+      const evLine = frame.split("\n").find((l) => l.startsWith("event: "));
+      const dataLine = frame.split("\n").find((l) => l.startsWith("data: "));
+      if (!evLine || !dataLine) continue;
+      onEvent(evLine.slice(7).trim(), JSON.parse(dataLine.slice(6)));
+    }
+  }
+}
+
+// The small line under a reply. A figure that is not known is left out.
+function statsLine(data) {
+  const s = data.stats || {};
+  const known = (value, words) => (value === null || value === undefined ? "" : words);
+  return [
+    known(s.reply_tokens, `${s.reply_tokens} tokens`),
+    known(s.first_s, `First answer after ${s.first_s} s`),
+    known(s.tps, `Writing ${s.tps} tokens/s`),
+    known(s.prompt_tokens, `Prompt ${s.prompt_tokens} tokens`),
+    known(s.mode, `${s.mode} mode`),
+    data.stopped ? "stopped" : "",
+    data.truncated ? "length limit reached" : "",
+  ].filter(Boolean).join(" · ");
+}
+
+// A message's file text goes out again with the later messages of its chat.
+function addFiles(el, names) {
+  if (!names.length) return;
+  addMeta(el, `Attached files: ${names.join(", ")}. Their text is sent again with ` +
+    "your next messages in this chat.");
+}
+
+function addMeta(el, text) {
+  if (!text) return;
+  const meta = document.createElement("div");
+  meta.className = "msg-meta";
+  meta.textContent = text;
+  el.appendChild(meta);
+}
+
+async function sendMessage() {
+  const input = $("#input");
+  const text = input.value.trim();
+  if (!text || state.streaming || state.chatBusy || state.chatStatus !== "ready") return;
+  const repo = $("#chatModelSelect").value;
+  const extras = chatExtras();
+  if (extras.invalid) {
+    showChatPanel("settings");
+    extras.invalid.focus();
+    return;
+  }
+  // Absent for a temporary chat: nothing of it is saved.
+  const save = $("#chatTemporary").checked ? undefined
+    : state.chatRef ? { ...state.chatRef } : { id: null };
+  state.screenKey = state.screenKey ||
+    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
+  input.value = "";
+  input.style.height = "auto";
+  $("#chatEmpty").hidden = true;
+
+  const history = state.messages; // New chat replaces it while a reply is running
+  const turn = { role: "user", content: text };
+  // typeof: this file also runs alone, without the project panel's script.
+  const attachment = typeof ProjectsUI === "object" && ProjectsUI.take();
+  if (attachment) turn.attachment = attachment;
+  state.messages.push(turn);
+  const userEl = addMessage("user", text);
+  const names = attachment ? ProjectsUI.names() : [];
+  let replied = false;
+  setText($("#chatAnnounce"), "Assistant is replying");
+
+  const assistantEl = addMessage("assistant", "");
+  const body = assistantEl.querySelector(".msg-body");
+  const wait = assistantEl.querySelector(".msg-wait");
+  body.classList.add("cursor");
+
+  state.streaming = true;
+  $("#sendBtn").hidden = true;
+  $("#stopBtn").hidden = false;
+
+  let reasoning = "";
+  let content = "";
+  let ended = false;
+  let stopped = false;
+  let unanswered = false;
+  // Shows what arrived. Once the reply is over nothing may stay folded away
+  // without an answer under it: then the thinking is the reply.
+  const settle = () => {
+    const parts = splitReply(reasoning, content);
+    let alone = "";
+    if (!parts.answer) {
+      alone = parts.thinking.trim();
+      parts.answer = alone || content;
+      parts.thinking = "";
+    }
+    paintReply(assistantEl, parts);
+    return { answer: parts.answer, alone: !!alone };
+  };
+  const fail = (message) => {
+    ended = true;
+    assistantEl.classList.add("msg-error");
+    if (reasoning || content) {
+      settle();
+      replyNote(assistantEl, message);
+    } else {
+      body.textContent = message;
+    }
+    toast(message, true);
+  };
+
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: apiHeaders(),
+      body: JSON.stringify({
+        repo, messages: state.messages, system: extras.system, settings: extras.settings, save,
+        screen: state.screenKey,
+      }),
+    });
+    if (!res.ok) {
+      // Refused before anything was asked: give the typed text back.
+      if (!input.value) input.value = text;
+      const err = await res.json().catch(() => ({ error: res.statusText }));
+      throw new Error(err.error || "chat failed");
+    }
+
+    await readEvents(res, (ev, data) => {
+      if (ev === "status") {
+        // Once the reply has begun, a pause needs no words.
+        if (reasoning || content) return;
+        wait.hidden = false;
+        setText(wait, data.state === "prompt"
+          ? `Reading the prompt… ${data.done} of ${data.total} tokens`
+          : "Waiting for the API server… It may be answering another client or loading the model.");
+        return;
+      }
+      wait.hidden = true;
+      if (ev === "token" || ev === "reasoning") {
+        if (ev === "token") content += data;
+        else reasoning += data;
+        paintReply(assistantEl, splitReply(reasoning, content));
+        scrollChat();
+      } else if (ev === "done") {
+        ended = true;
+        stopped = !!data.stopped;
+        const { answer, alone } = settle();
+        const notes = [];
+        if (alone) notes.push("No answer came after the thinking, so it is shown here.");
+        if (!answer) notes.push(stopped ? "Stopped before any reply." : "The reply was empty.");
+        replyNote(assistantEl, notes.join(" "));
+        addMeta(assistantEl, statsLine(data));
+        // Only for the chat still on screen: New chat may have replaced it.
+        if (state.messages === history) {
+          // A warning stays until a later save succeeds.
+          if (data.chat) {
+            state.chatRef = { id: data.chat.id, updated: data.chat.updated };
+            state.unsaved = false;
+            setText($("#chatSaveError"), "");
+          } else {
+            if (save && answer && !alone) state.unsaved = true;
+            if (data.save_error) setText($("#chatSaveError"), data.save_error);
+          }
+        }
+        if (data.chat && !$("#historyPanel").hidden) loadHistory();
+        // A turn with no answer is dropped below, like a failed one: an empty reply,
+        // or thinking alone, which the model must not take for what it answered.
+        unanswered = alone;
+        if (answer && !alone) {
+          if (state.messages === history) history.push({ role: "assistant", content: answer });
+          replied = true;
+          addFiles(userEl, names);
+        }
+      } else if (ev === "error") {
+        fail(data);
+      }
+    });
+    if (!ended) fail("The reply was cut off.");
+  } catch (err) {
+    fail(err.message);
+  } finally {
+    // A turn without a reply would break role alternation on every later send.
+    const at = state.messages.indexOf(turn);
+    if (!replied && at !== -1) state.messages.splice(at, 1);
+    // Refused, unreachable or unanswered: the files wait for the next try.
+    if (!replied && typeof ProjectsUI === "object") ProjectsUI.restore();
+    wait.hidden = true;
+    body.classList.remove("cursor");
+    setText($("#chatAnnounce"),
+      stopped ? "Reply stopped" : replied ? "Reply complete"
+        : unanswered ? "Reply ended without an answer" : "Reply failed");
+    state.streaming = false;
+    const held = document.activeElement === $("#stopBtn");
+    $("#sendBtn").hidden = false;
+    $("#stopBtn").hidden = true;
+    if (held) $("#input").focus();
+    paintSaveState();
+    refreshState();
+  }
+}
+

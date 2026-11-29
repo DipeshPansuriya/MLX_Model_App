@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 from test_ui_behaviour import needs_node, run
+from ui_files import style_text
 
 import engine_runtime as runtime
 
@@ -454,7 +455,7 @@ def test_the_api_server_page_has_the_button_and_both_results():
 
 def test_the_hidden_results_are_not_drawn():
     # A class that sets display beats the hidden attribute, unless a rule says otherwise.
-    style = (UI / "style.css").read_text("utf-8")
+    style = style_text()
     tag = re.search(r'<[^>]*id="testResults"[^>]*>', PAGE).group(0)
     assert " hidden" in tag
     for name in re.search(r'class="([^"]*)"', tag).group(1).split():

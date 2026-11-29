@@ -9,6 +9,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from ui_files import app_scripts, style_text
 
 ROOT = Path(__file__).resolve().parent.parent
 NODE = shutil.which("node")
@@ -33,7 +34,7 @@ def run(tmp_path, scenario, **boot):
     path.write_text(PRELUDE + scenario, encoding="utf-8")
     harness = str(ROOT / "tests" / "ui_harness.js")
     ui = tmp_path / "ui.js"  # the page's scripts, in its load order
-    names = ("download.js", "features.js", "app.js", "projects.js")
+    names = ("download.js", "features.js", *app_scripts(), "projects.js")
     ui.write_text("\n".join((ROOT / "ui" / name).read_text() for name in names))
     proc = subprocess.run(
         [NODE, harness, str(ui), str(path), json.dumps(boot)],
@@ -182,7 +183,7 @@ class TestUpdateLink:
 
 
 HTML = (ROOT / "ui" / "index.html").read_text(encoding="utf-8")
-CSS = (ROOT / "ui" / "style.css").read_text(encoding="utf-8")
+CSS = style_text()
 
 
 class TestAccessibleNames:

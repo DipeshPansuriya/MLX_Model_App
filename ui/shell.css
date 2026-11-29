@@ -1,0 +1,76 @@
+/* Sidebar and main area. Loaded after style.css, which holds the colours. */
+/* ───────────── Sidebar ───────────── */
+.sidebar {
+  width: 232px; flex: 0 0 232px;
+  background: var(--bg-2);
+  border-right: 1px solid var(--line);
+  display: flex; flex-direction: column;
+  padding: 18px 12px 12px;
+}
+
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 20px; }
+.brand-mark {
+  width: 34px; height: 34px; border-radius: 10px;
+  background: linear-gradient(135deg, var(--accent), var(--brand-2));
+  display: grid; place-items: center;
+  font-size: 18px; color: var(--on-accent);
+  box-shadow: 0 4px 14px var(--accent-line);
+}
+.brand-name { font-weight: 650; font-size: 14.5px; letter-spacing: -.2px; }
+.brand-ver { font-size: 11px; color: var(--text-3); font-family: var(--mono); }
+
+.nav { display: flex; flex-direction: column; gap: 2px; }
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 10px; border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text-2);
+  font: inherit; font-size: 13.5px; text-align: left; cursor: pointer;
+  transition: background .12s, color .12s;
+}
+.nav-item:hover { background: var(--panel); color: var(--text); }
+.nav-item.active { background: var(--panel-2); color: var(--text); font-weight: 600; }
+.nav-ico { width: 18px; text-align: center; font-size: 13px; opacity: .9; }
+.nav-count {
+  margin-left: auto; font-size: 11px; font-family: var(--mono);
+  background: var(--line); color: var(--text-2);
+  padding: 1px 7px; border-radius: 20px;
+}
+.badge-warn {
+  margin-left: auto; width: 17px; height: 17px; border-radius: 50%;
+  background: var(--amber); color: var(--on-amber);
+  font-size: 11px; font-weight: 800; display: grid; place-items: center;
+}
+
+.sidebar-foot {
+  margin-top: auto; padding: 12px 8px 4px;
+  border-top: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 7px;
+}
+.hw { font-size: 11px; color: var(--text-3); font-family: var(--mono); line-height: 1.5; white-space: pre-line; }
+.status-line { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--text-2); }
+
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); flex: 0 0 7px; }
+.dot-ok { background: var(--green); box-shadow: 0 0 0 3px var(--green-ring); }
+.dot-warn { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-ring); }
+.dot-bad { background: var(--red); }
+.dot-live { background: var(--green); animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+
+/* ───────────── Main ───────────── */
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.view { display: none; flex-direction: column; height: 100%; min-height: 0; }
+.view.active { display: flex; }
+
+.topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 14px 22px; border-bottom: 1px solid var(--line);
+  background: var(--topbar); backdrop-filter: blur(12px);
+  flex: 0 0 auto;
+  /* The open model list must sit above the cards and messages below. */
+  position: relative; z-index: 20;
+}
+.topbar-left, .topbar-right { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.title { font-size: 16px; font-weight: 650; margin: 0; letter-spacing: -.2px; }
+.muted { color: var(--text-3); font-size: 12.5px; font-family: var(--mono); }
+.field-label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); font-weight: 700; }
+

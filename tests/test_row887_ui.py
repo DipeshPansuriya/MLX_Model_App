@@ -5,9 +5,10 @@ from pathlib import Path
 
 from test_row874_ui import SERVER
 from test_ui_behaviour import needs_node, run
+from ui_files import app_text
 
 UI = Path(__file__).resolve().parent.parent / "ui"
-SCRIPT = (UI / "app.js").read_text("utf-8")
+SCRIPT = app_text()
 PAGE = (UI / "index.html").read_text("utf-8")
 
 

@@ -1,0 +1,136 @@
+/* Controls, model dropdown, API Server card, Configuration and Load Test. */
+/* ───────────── Controls ───────────── */
+.select, .input {
+  background: var(--panel); color: var(--text);
+  border: 1px solid var(--line-2); border-radius: var(--radius-sm);
+  padding: 8px 11px; font: inherit; font-size: 13px; outline: none;
+  transition: border-color .12s, box-shadow .12s;
+}
+.select { max-width: 380px; }
+.select:focus, .input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+.input { min-width: 260px; }
+
+/* Searchable model dropdown */
+.picker { position: relative; min-width: 0; }
+.picker-input { width: 100%; min-width: 0; padding-left: 32px; padding-right: 32px; text-overflow: ellipsis; }
+.search-field { position: relative; width: 340px; max-width: 100%; }
+.search-field .picker-input { border-color: var(--text-3); }
+.search-field .picker-input:focus { border-color: var(--accent); }
+.search-icon {
+  position: absolute; left: 10px; top: 50%; width: 14px; height: 14px; margin-top: -7px;
+  fill: none; stroke: var(--text-2); stroke-width: 1.8; stroke-linecap: round; pointer-events: none;
+}
+.search-clear {
+  position: absolute; right: 4px; top: 50%; width: 24px; height: 24px; margin-top: -12px;
+  display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px;
+  background: transparent; color: var(--text-2); font: inherit; font-size: 16px; cursor: pointer;
+}
+.search-clear:hover { background: var(--panel-2); color: var(--text); }
+.search-clear[hidden] { display: none; }
+.search-field ~ .picker-list { top: calc(100% + 18px); }
+/* Sits inside the top bar's padding, so the buttons stay level with the field. */
+.picker-chosen {
+  position: absolute; top: 100%; left: 2px; right: 0; margin-top: 1px;
+  font-size: 10.5px; line-height: 12px; color: var(--text-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.picker-list {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 40;
+  min-width: 100%; width: max-content; max-width: min(520px, 70vw);
+  max-height: 320px; overflow-y: auto; margin: 0; padding: 4px; list-style: none;
+  background: var(--panel-2); border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow);
+}
+.topbar-right .picker-list { left: auto; right: 0; }
+/* Two model names in the state line must not squeeze the page title. */
+#view-server .title { white-space: nowrap; }
+/* The API Server card: the chosen models, then what to do with them. */
+.server-card .hint { margin: 0; }
+.server-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.server-card .picker { max-width: 460px; margin-top: 10px; }
+/* No "Selected:" line under this box, so the list opens right below it. */
+.server-card .search-field ~ .picker-list { top: calc(100% + 4px); }
+.model-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.model-list li {
+  display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 11px;
+  border: 1px solid var(--line-2); border-radius: var(--radius-sm); background: var(--panel-2);
+}
+.model-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-id { min-width: 0; font-family: var(--mono); font-size: 11.5px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#aliasPanel { margin-bottom: 14px; }
+.model-context { font-family: var(--mono); font-size: 11.5px; color: var(--text-2); white-space: nowrap; }
+.server-memory { margin: 14px 0 0; font-family: var(--mono); font-size: 12.5px; color: var(--text-2); }
+.server-why { margin: 8px 0 0; font-size: 12.5px; color: var(--amber); }
+.server-details { margin-top: 8px; }
+#serverContextWarn:empty { margin: 0; }
+.setting { display: grid; gap: 4px; align-content: start; max-width: 360px; margin: 8px 0; font-size: 12.5px; }
+.setting .hint { margin: 0; }
+.setting .input { min-width: 0; }
+/* Configuration and Load Test pages */
+.server-link { margin-top: 8px; }
+.server-link a, #ltNoModel a { color: var(--accent); }
+.page-picker { margin-bottom: 22px; }
+.page-picker .picker-input:disabled { opacity: .55; cursor: not-allowed; }
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); column-gap: 22px; }
+.input[aria-invalid="true"] { border-color: var(--red); }
+.input:disabled, .select:disabled { opacity: .55; cursor: not-allowed; }
+.field-error { color: var(--red); font-size: 12.5px; }
+.field-error:empty { margin: 0; }
+#configError:not(:empty), #ltError:not(:empty) { margin-top: 10px; }
+.server-why:empty { margin: 0; }
+.lt-sizes { border: 0; padding: 0; margin: 14px 0 0; min-width: 0; }
+.lt-sizes legend { padding: 0; font-size: 12.5px; }
+.lt-sizes .hint { margin-top: 6px; }
+.lt-sizes .input { min-width: 0; width: 150px; }
+.check:focus-within { border-color: var(--accent); }
+#ltProgress { width: 100%; max-width: 460px; margin-top: 8px; accent-color: var(--accent); }
+.lt-run h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; font-size: 13px; }
+/* position: the hidden column name scrolls with the table, not with the page. */
+.lt-table { position: relative; overflow-x: auto; }
+.lt-table .table td:last-child { font-family: var(--mono); font-size: 11.5px; color: var(--text-2); }
+.lt-table .table tbody th { padding: 9px 10px; vertical-align: top; text-transform: none; letter-spacing: 0; font-family: var(--mono); font-size: 11.5px; color: var(--text); }
+.lt-note { display: block; margin-top: 3px; font-weight: 400; font-family: var(--sans); font-size: 11.5px; color: var(--text-2); }
+.lt-history > summary { cursor: pointer; width: fit-content; margin: 4px 0 12px; font-size: 12.5px; color: var(--text-2); }
+.server-details summary { cursor: pointer; font-size: 12.5px; color: var(--text-2); width: fit-content; }
+.server-details .hint { margin-top: 8px; }
+.picker-list li {
+  padding: 7px 9px; border-radius: 6px; font-size: 13px; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.picker-list li:hover { background: var(--panel); }
+.picker-list .chosen { font-weight: 650; }
+.picker-list li[aria-selected="true"] { background: var(--button); color: var(--on-accent); }
+.picker-list .picker-empty { color: var(--text-3); cursor: default; }
+
+.check {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 12.5px; color: var(--text-2); cursor: pointer;
+  padding: 7px 11px; border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm); background: var(--panel);
+  user-select: none;
+}
+.check[hidden] { display: none; }
+.check input { accent-color: var(--accent); cursor: pointer; margin: 0; }
+.check:hover { border-color: var(--line-2); color: var(--text); }
+.check:has(input[aria-disabled="true"]) { opacity: .45; cursor: not-allowed; }
+.check input[aria-disabled="true"] { cursor: not-allowed; }
+
+.btn {
+  border: 1px solid var(--line-2); border-radius: var(--radius-sm);
+  background: var(--panel); color: var(--text);
+  padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 550;
+  cursor: pointer; white-space: nowrap;
+  transition: background .12s, border-color .12s, transform .06s;
+}
+.btn:hover { background: var(--panel-2); border-color: var(--line-hover); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+.btn-primary { background: var(--button); border-color: var(--button); color: var(--on-accent); }
+.btn-primary:hover { background: var(--button-hover); border-color: var(--button-hover); }
+.btn-ghost { background: transparent; }
+.btn-danger { color: var(--red); border-color: var(--red-line); background: transparent; }
+.btn-danger:hover { background: var(--red-hover); }
+.btn-mini { padding: 4px 10px; font-size: 11.5px; }
+
+.state { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-2); }
+

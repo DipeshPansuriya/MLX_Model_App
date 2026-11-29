@@ -134,7 +134,10 @@ if (boot.answered) {
   ctx.respond = () => Promise.resolve({ ok: false, statusText: "refused", json: async () => ({}) });
 }
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(process.argv[2], "utf8"), ctx);
+// A ".list" file names scripts to run one by one, as the page loads them.
+const page = process.argv[2].endsWith(".list")
+  ? fs.readFileSync(process.argv[2], "utf8").split("\n") : [process.argv[2]];
+for (const file of page) vm.runInContext(fs.readFileSync(file, "utf8"), ctx, { filename: file });
 const scenario = fs.readFileSync(process.argv[3], "utf8");
 vm.runInContext(`(async () => { ${scenario} })()`, ctx)
   .then((result) => { process.stdout.write(JSON.stringify(result)); process.exit(0); })

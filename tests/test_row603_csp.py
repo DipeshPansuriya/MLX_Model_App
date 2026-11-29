@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 from test_security import good_headers, request
+from ui_files import app_text
 
 ROOT = Path(__file__).resolve().parent.parent
 UI = ROOT / "ui"
@@ -159,7 +160,7 @@ class TestThePageFitsThePolicy:
                 assert not url.startswith(("javascript:", "http:", "https:", "//")), url
 
     def test_app_js_never_builds_code_or_inline_handlers(self):
-        script = (UI / "app.js").read_text()
+        script = app_text()
         for pattern in (
             r"\beval\s*\(",
             r"\bnew\s+Function\b",

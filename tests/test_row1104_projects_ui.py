@@ -10,6 +10,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
+from ui_files import app_scripts
 
 ROOT = Path(__file__).resolve().parent.parent
 UI = ROOT / "ui"
@@ -42,7 +43,7 @@ const one = (host, kind) => $$$(host).querySelectorAll(`[data-${kind}]`)[0];
 
 def run(tmp_path, scenario):
     script = tmp_path / "both.js"
-    names = ("download.js", "app.js", "projects.js")  # the page's load order
+    names = ("download.js", *app_scripts(), "projects.js")  # the page's load order
     script.write_text("\n".join((UI / name).read_text() for name in names))
     (tmp_path / "s.js").write_text(SETUP.replace("respond =", "globalThis.respond =") + scenario)
     done = subprocess.run(

@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import ClassVar
 
 import pytest
+from ui_files import style_text
 
 
 class FakeSibling:
@@ -300,9 +301,7 @@ class TestUiContract:
 class TestPathStyling:
     @pytest.fixture
     def css(self):
-        return (Path(__file__).resolve().parent.parent / "ui" / "style.css").read_text(
-            encoding="utf-8"
-        )
+        return style_text()
 
     def test_card_path_is_selectable(self, css):
         start = css.index(".card-path")

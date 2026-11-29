@@ -5,9 +5,10 @@ from __future__ import annotations
 import re
 
 from test_ui_behaviour import ROOT, needs_node, run
+from ui_files import app_text
 
 PAGE = (ROOT / "ui" / "index.html").read_text(encoding="utf-8")
-APP = (ROOT / "ui" / "app.js").read_text(encoding="utf-8")
+APP = app_text()
 ID = "0" * 32
 
 HELPERS = r"""

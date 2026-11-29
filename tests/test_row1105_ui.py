@@ -8,6 +8,7 @@ import shutil
 import subprocess
 
 from test_ui_behaviour import PRELUDE, ROOT, needs_node
+from ui_files import app_scripts
 
 SCRIPT = ROOT / "ui" / "features.js"
 FRAGMENTS = ROOT / "docs" / "wiring" / "row1105-fragments.html"
@@ -36,7 +37,7 @@ const sent = () => calls.slice(booted).map((c) => `${c.opts?.method || "GET"} ${
 
 def ui(tmp_path, scenario):
     page = tmp_path / "page.js"
-    names = ("download.js", "features.js", "app.js")  # the page's load order
+    names = ("download.js", "features.js", *app_scripts())  # the page's load order
     page.write_text(
         "\n".join((ROOT / "ui" / n).read_text(encoding="utf-8") for n in names),
         encoding="utf-8",

@@ -16,11 +16,12 @@ from pathlib import Path
 
 import pytest
 from test_ui_behaviour import needs_node, run
+from ui_files import app_text, style_text
 
 UI = Path(__file__).resolve().parent.parent / "ui"
-STYLE = (UI / "style.css").read_text("utf-8")
+STYLE = style_text()
 PAGE = (UI / "index.html").read_text("utf-8")
-SCRIPT = (UI / "app.js").read_text("utf-8")
+SCRIPT = app_text()
 
 # ─────────────────────────── the settings file ───────────────────────────
 

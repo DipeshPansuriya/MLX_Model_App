@@ -6,6 +6,7 @@ import json
 import re
 
 from test_ui_behaviour import ROOT, needs_node, run
+from ui_files import app_text
 
 HELPERS = """
 const srv = (over = {}) => ({ running: true, ready: true, load_failed: false, starting: false,
@@ -135,7 +136,7 @@ class TestModelChoice:
 
     def test_no_load_controls_are_left(self, tmp_path):
         page = (ROOT / "ui" / "index.html").read_text("utf-8")
-        script = (ROOT / "ui" / "app.js").read_text("utf-8")
+        script = app_text()
         for gone in ("loadBtn", "unloadBtn", "loadState", "loadProblem", "chatServerNote"):
             assert gone not in page + script
         assert not re.search(r"/api/load(?!test)", script)

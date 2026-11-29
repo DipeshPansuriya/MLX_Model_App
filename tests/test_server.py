@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from ui_files import app_text
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -251,7 +252,7 @@ class TestToolSupport:
         assert "Claude Code" not in warning
 
     def test_script_drives_the_warning_from_status(self):
-        script = (ROOT / "ui" / "app.js").read_text(encoding="utf-8")
+        script = app_text()
         assert "tool_support" in script
         assert "#serverToolsWarn" in script
 
