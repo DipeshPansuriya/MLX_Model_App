@@ -2,11 +2,16 @@
 :root {
   color-scheme: dark;
   --bg: #121212;
+  --rail-bg: #1b1b1b;
   --bg-2: #1b1b1b;
   --panel: #171717;
   --panel-2: #333333;
+  --select: #333333;
+  --tint: #16241f;
+  --tint-strong: #1f4a3c;
   --line: rgba(255, 255, 255, .14);
   --line-2: rgba(255, 255, 255, .18);
+  --line-soft: rgba(255, 255, 255, .08);
   --text: #fafafa;
   --text-2: #b7b7b7;
   --text-3: #a3a3a3;
@@ -20,13 +25,13 @@
   --brand-2: #a3a3a3;
   --on-accent: #171717;
   --on-amber: #17130a;
+  --on-red: #171717;
   --red-text: #ffb3b3;
   --code-text: #d4d4d4;
   --line-hover: rgba(255, 255, 255, .3);
   --red-line: #4a2b2b;
   --scroll: #3a3a3a;
   --scroll-hover: #4d4d4d;
-  --topbar: rgba(18, 18, 18, .76);
   --accent-faint: rgba(250, 250, 250, .04);
   --accent-soft: rgba(250, 250, 250, .07);
   --accent-ring: rgba(250, 250, 250, .16);
@@ -56,14 +61,19 @@
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
     color-scheme: light;
-    --bg: #ffffff;
-    --bg-2: #f2f2f2;
+    --bg: #f9f9f9;
+    --rail-bg: #ffffff;
+    --bg-2: #fafafa;
     --panel: #ffffff;
-    --panel-2: #f5f5f5;
-    --line: #e5e5e5;
-    --line-2: #e5e5e5;
+    --panel-2: #f3f3f3;
+    --select: #d4d4d4;
+    --tint: #ecf3f0;
+    --tint-strong: #b5e0d4;
+    --line: #e1e1e1;
+    --line-2: #e1e1e1;
+    --line-soft: #efefef;
     --text: #0a0a0a;
-    --text-2: #666666;
+    --text-2: #626262;
     --text-3: #6b6b6b;
     --accent: #171717;
     --accent-2: #333333;
@@ -71,17 +81,17 @@
     --button-hover: #333333;
     --green: #086743;
     --amber: #7d4a00;
-    --red: #e7000b;
+    --red: #dc000a;
     --brand-2: #666666;
     --on-accent: #fafafa;
     --on-amber: #fff;
+    --on-red: #fff;
     --red-text: #9b1c1c;
     --code-text: #262626;
     --line-hover: #b8b8b8;
     --red-line: #f0b8b8;
     --scroll: #cfcfcf;
     --scroll-hover: #b0b0b0;
-    --topbar: rgba(255, 255, 255, .82);
     --accent-faint: rgba(23, 23, 23, .04);
     --accent-soft: rgba(23, 23, 23, .06);
     --accent-ring: rgba(23, 23, 23, .16);
@@ -92,23 +102,28 @@
     --amber-soft: rgba(125, 74, 0, .08);
     --amber-ring: rgba(125, 74, 0, .14);
     --amber-line: rgba(125, 74, 0, .38);
-    --red-faint: rgba(231, 0, 11, .015);
-    --red-soft: rgba(231, 0, 11, .025);
-    --red-hover: rgba(231, 0, 11, .04);
-    --red-border: rgba(231, 0, 11, .38);
+    --red-faint: rgba(220, 0, 10, .015);
+    --red-soft: rgba(220, 0, 10, .025);
+    --red-hover: rgba(220, 0, 10, .04);
+    --red-border: rgba(220, 0, 10, .38);
     --shadow: 0 8px 30px rgba(0, 0, 0, .14);
   }
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #ffffff;
-  --bg-2: #f2f2f2;
+  --bg: #f9f9f9;
+  --rail-bg: #ffffff;
+  --bg-2: #fafafa;
   --panel: #ffffff;
-  --panel-2: #f5f5f5;
-  --line: #e5e5e5;
-  --line-2: #e5e5e5;
+  --panel-2: #f3f3f3;
+  --select: #d4d4d4;
+  --tint: #ecf3f0;
+  --tint-strong: #b5e0d4;
+  --line: #e1e1e1;
+  --line-2: #e1e1e1;
+  --line-soft: #efefef;
   --text: #0a0a0a;
-  --text-2: #666666;
+  --text-2: #626262;
   --text-3: #6b6b6b;
   --accent: #171717;
   --accent-2: #333333;
@@ -116,17 +131,17 @@
   --button-hover: #333333;
   --green: #086743;
   --amber: #7d4a00;
-  --red: #e7000b;
+  --red: #dc000a;
   --brand-2: #666666;
   --on-accent: #fafafa;
   --on-amber: #fff;
+  --on-red: #fff;
   --red-text: #9b1c1c;
   --code-text: #262626;
   --line-hover: #b8b8b8;
   --red-line: #f0b8b8;
   --scroll: #cfcfcf;
   --scroll-hover: #b0b0b0;
-  --topbar: rgba(255, 255, 255, .82);
   --accent-faint: rgba(23, 23, 23, .04);
   --accent-soft: rgba(23, 23, 23, .06);
   --accent-ring: rgba(23, 23, 23, .16);
@@ -137,10 +152,10 @@
   --amber-soft: rgba(125, 74, 0, .08);
   --amber-ring: rgba(125, 74, 0, .14);
   --amber-line: rgba(125, 74, 0, .38);
-  --red-faint: rgba(231, 0, 11, .015);
-  --red-soft: rgba(231, 0, 11, .025);
-  --red-hover: rgba(231, 0, 11, .04);
-  --red-border: rgba(231, 0, 11, .38);
+  --red-faint: rgba(220, 0, 10, .015);
+  --red-soft: rgba(220, 0, 10, .025);
+  --red-hover: rgba(220, 0, 10, .04);
+  --red-border: rgba(220, 0, 10, .38);
   --shadow: 0 8px 30px rgba(0, 0, 0, .14);
 }
 
@@ -151,7 +166,7 @@ html, body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--sans);
-  font-size: 14px;
+  font-size: 13px;
   -webkit-font-smoothing: antialiased;
 }
 

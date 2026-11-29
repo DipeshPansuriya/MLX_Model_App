@@ -1,4 +1,4 @@
-"""The grey design tokens, in dark, in light and in the native window."""
+"""The design tokens: greys, one soft green and the status colours."""
 
 from __future__ import annotations
 
@@ -7,17 +7,17 @@ from test_row678_theme import palette, rgba, variables
 from ui_files import style_text
 
 LIGHT = {
-    "--bg": "#ffffff",
-    "--bg-2": "#f2f2f2",
+    "--bg": "#f9f9f9",
+    "--bg-2": "#fafafa",
     "--panel": "#ffffff",
-    "--panel-2": "#f5f5f5",
-    "--line": "#e5e5e5",
-    "--line-2": "#e5e5e5",
+    "--panel-2": "#f3f3f3",
+    "--line": "#e1e1e1",
+    "--line-2": "#e1e1e1",
     "--text": "#0a0a0a",
-    "--text-2": "#666666",
+    "--text-2": "#626262",
     "--button": "#171717",
     "--on-accent": "#fafafa",
-    "--red": "#e7000b",  # oklch(0.577 0.245 27.325)
+    "--red": "#dc000a",  # 4.5:1 on the off-white page
 }
 DARK = {
     "--bg": "#121212",
@@ -32,7 +32,8 @@ DARK = {
     "--on-accent": "#171717",
     "--red": "#ff6467",  # oklch(0.704 0.191 22.216)
 }
-STATUS = ("--green", "--amber", "--red")
+# Status colours, and the soft green behind server state and the main action.
+COLOURED = ("--red", "--green", "--amber", "--on-amber", "--tint")
 
 
 @pytest.mark.parametrize(("theme", "tokens"), [("light", LIGHT), ("dark", DARK)])
@@ -42,10 +43,10 @@ def test_the_palette_has_the_agreed_values(theme, tokens):
 
 
 @pytest.mark.parametrize("theme", ["light", "dark"])
-def test_only_status_colours_are_not_grey(theme):
+def test_only_status_colours_and_the_tint_are_not_grey(theme):
     coloured = []
     for name, value in palette(theme).items():
-        if name == "color-scheme" or name.startswith(("--red", "--green", "--amber", "--on-amber")):
+        if name == "color-scheme" or name.startswith(COLOURED):
             continue
         if not value.strip().startswith(("#", "rgb")) or name == "--shadow":
             continue
@@ -62,7 +63,7 @@ def test_corner_sizes():
 
 
 def test_native_window_colours(app_module):
-    assert app_module.WINDOW_BACKGROUNDS == {"light": "#ffffff", "dark": "#121212"}
+    assert app_module.WINDOW_BACKGROUNDS == {"light": "#f9f9f9", "dark": "#121212"}
 
 
 def test_controls_are_28px_with_a_36px_click_area():

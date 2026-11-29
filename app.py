@@ -193,7 +193,7 @@ SETTINGS_MAX_BYTES = 64 * 1024
 UI_CHOICES = {"theme": ("system", "light", "dark"), "save_history": ("on", "off")}
 UI_DEFAULTS = {"theme": "system", "save_history": "on"}
 # The native window behind the page: the same as --bg in ui/style.css.
-WINDOW_BACKGROUNDS = {"light": "#ffffff", "dark": "#121212"}
+WINDOW_BACKGROUNDS = {"light": "#f9f9f9", "dark": "#121212"}
 SETTINGS_LOCK = threading.Lock()
 # How long a server may take to report ready. After it the app stops the server, and
 # a server that this one replaced is started again.

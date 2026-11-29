@@ -445,16 +445,20 @@ def luminance(colour) -> float:
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 
 
-@pytest.mark.parametrize("theme", ["dark", "light"])
-@pytest.mark.parametrize(("text", "surface", "tint"), PAIRS)
-def test_text_has_a_contrast_of_at_least_4_5(theme, text, surface, tint):
+def contrast(theme: str, text: str, surface: str, tint: str | None = None) -> float:
     colours = palette(theme)
     # A see-through surface (the dark --line) lies on the page.
     ground = over(rgba(colours[surface]), rgba(colours["--bg"]))
     if tint:
         ground = over(rgba(colours[tint]), ground)
     high, low = sorted((luminance(rgba(colours[text])), luminance(ground)), reverse=True)
-    assert (high + 0.05) / (low + 0.05) >= 4.5
+    return (high + 0.05) / (low + 0.05)
+
+
+@pytest.mark.parametrize("theme", ["dark", "light"])
+@pytest.mark.parametrize(("text", "surface", "tint"), PAIRS)
+def test_text_has_a_contrast_of_at_least_4_5(theme, text, surface, tint):
+    assert contrast(theme, text, surface, tint) >= 4.5
 
 
 # ───────────────────────────────── the screen ─────────────────────────────────

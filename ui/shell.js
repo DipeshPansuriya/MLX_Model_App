@@ -5,7 +5,8 @@ const SECTION_VIEWS = {
   models: ["models", "download", "loadtest"],
   settings: ["settings"],
 };
-const SIDE = { min: 200, max: 360, start: 240, step: 16, rail: 60 };
+// rail and inset: what lies left of the sidebar panel.
+const SIDE = { min: 200, max: 360, start: 232, step: 16, rail: 52, inset: 8 };
 // The view last open in each section; the rail goes back to it.
 const lastView = {};
 const sectionOf = (view) =>
@@ -76,7 +77,7 @@ function wireShell() {
     handle.setPointerCapture(event.pointerId);
   });
   handle.addEventListener("pointermove", (event) => {
-    if (handle.hasPointerCapture(event.pointerId)) resize(event.clientX - SIDE.rail);
+    if (handle.hasPointerCapture(event.pointerId)) resize(event.clientX - SIDE.rail - SIDE.inset);
   });
   resize(width);
   setSidebar(recall("mlx-sidebar") !== "closed");

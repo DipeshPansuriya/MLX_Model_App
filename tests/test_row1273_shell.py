@@ -57,15 +57,15 @@ def test_the_resize_handle_is_a_keyboard_separator():
         'aria-label="Sidebar width"',
         'aria-valuemin="200"',
         'aria-valuemax="360"',
-        'aria-valuenow="240"',
+        'aria-valuenow="232"',
     ):
         assert part in tag
 
 
 def test_widths_and_focus():
     css = " ".join(style_text().split())
-    assert ".rail { width: 60px; flex: 0 0 60px;" in css
-    assert ".sidebar { width: 240px; flex: 0 0 auto;" in css
+    assert ".rail { width: 52px; flex: 0 0 52px;" in css
+    assert ".sidebar { width: 232px; flex: 0 0 auto;" in css
     assert ".sidebar[hidden], .side-group[hidden], .side-resize[hidden] { display: none; }" in css
     assert ":focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }" in css
 
@@ -128,7 +128,7 @@ def test_the_sidebar_is_resized_by_keys_and_reset_by_a_double_click(tmp_path):
         return seen;
         """,
     )
-    widths = [256, 360, 360, 200, 200, 240]
+    widths = [248, 360, 360, 200, 200, 232]
     assert out == [[f"{w}px", str(w)] for w in widths]
 
 

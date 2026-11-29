@@ -19,6 +19,10 @@
 
   <!-- ───────────────────────── Rail ───────────────────────── -->
   <nav class="rail" aria-label="Sections">
+    <button type="button" class="rail-tool" id="sideToggle" aria-label="Show or hide the sidebar" title="Show or hide the sidebar" aria-expanded="true" aria-controls="sidebar">
+      <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3.5" width="14" height="13" rx="2"/><path d="M8 3.5v13"/></svg>
+    </button>
+    <svg class="rail-mark" viewBox="0 0 28 28" aria-hidden="true"><path d="M5 21V7l9 8 9-8v14h-4v-6l-5 4.5-5-4.5v6z"/></svg>
     <button type="button" class="rail-btn" data-section="workspace" aria-label="Workspace" title="Workspace" aria-controls="sidebar">
       <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5h14v9H9l-4 3v-3H3z"/></svg>
     </button>
@@ -31,18 +35,10 @@
     <button type="button" class="rail-btn" data-section="settings" aria-label="Setup" title="Setup" aria-controls="sidebar">
       <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg><span class="badge-warn hidden" id="navUpdateDot">!</span>
     </button>
-    <button type="button" class="rail-tool" id="sideToggle" aria-label="Show or hide the sidebar" title="Show or hide the sidebar" aria-expanded="true" aria-controls="sidebar">
-      <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3.5" width="14" height="13" rx="2"/><path d="M8 3.5v13"/></svg>
-    </button>
   </nav>
 
   <!-- ───────────────────────── Sidebar ───────────────────────── -->
   <aside class="sidebar" id="sidebar" aria-label="Section menu">
-    <div class="brand">
-      <div class="brand-name">MLX Studio</div>
-      <div class="brand-ver" id="appVersion">v—</div>
-    </div>
-
     <div class="nav">
     <div class="side-group" data-section="workspace" role="group" aria-label="Workspace" hidden>
       <h2 class="side-label">Workspace</h2>
@@ -86,6 +82,10 @@
     </div>
 
     <div class="sidebar-foot">
+      <div class="brand">
+        <div class="brand-name">MLX Studio</div>
+        <div class="brand-ver" id="appVersion">v—</div>
+      </div>
       <div class="hw" id="hwInfo">—</div>
       <div class="status-line">
         <span class="dot" id="globalDot"></span>
@@ -93,7 +93,7 @@
       </div>
     </div>
   </aside>
-  <div class="side-resize" id="sideResize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Sidebar width" aria-valuemin="200" aria-valuemax="360" aria-valuenow="240" title="Drag to resize. Double-click to reset."></div>
+  <div class="side-resize" id="sideResize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Sidebar width" aria-valuemin="200" aria-valuemax="360" aria-valuenow="232" title="Drag to resize. Double-click to reset."></div>
 
   <!-- ───────────────────────── Main ───────────────────────── -->
   <main class="main">
@@ -274,7 +274,7 @@
         </div>
         <div class="topbar-right">
           <input class="input" id="searchInput" aria-label="Search mlx-community" placeholder="Search mlx-community…" />
-          <button class="btn btn-primary" type="button" id="searchBtn">Search</button>
+          <button class="btn btn-primary btn-soft" type="button" id="searchBtn">Search</button>
         </div>
       </header>
       <div class="scroll">
@@ -416,7 +416,7 @@
           </div>
           <p class="hint" id="serverBackgroundNote">Closing the window leaves the server on: it keeps running and holding memory until you press Stop. A background MLX server has no password and keeps running until Stop.</p>
           <div class="server-row">
-            <button class="btn btn-primary" id="serverStartBtn" aria-describedby="serverStartWhy serverApplyNote">Start Server</button>
+            <button class="btn btn-primary btn-soft" id="serverStartBtn" aria-describedby="serverStartWhy serverApplyNote">Start Server</button>
             <button class="btn btn-ghost" id="serverStopBtn" hidden>Stop</button>
             <span class="hint" id="serverApplyNote"></span>
           </div>
@@ -464,7 +464,7 @@
             <p class="hint">Changes here are saved as this model's settings.</p>
             <p class="field-error" id="confirmError" role="alert"></p>
             <div class="server-row">
-              <button class="btn btn-primary" type="button" id="confirmStartBtn">Start now</button>
+              <button class="btn btn-primary btn-soft" type="button" id="confirmStartBtn">Start now</button>
               <button class="btn btn-ghost" type="button" id="confirmCancelBtn">Cancel</button>
             </div>
           </div>
@@ -715,7 +715,7 @@
           </div>
             <div class="field-error" id="configError" role="alert"></div>
             <div class="server-row">
-              <button type="button" class="btn btn-primary" id="configSaveBtn" disabled>Save</button>
+              <button type="button" class="btn btn-primary btn-soft" id="configSaveBtn" disabled>Save</button>
               <button type="button" class="btn btn-ghost" id="configResetBtn" disabled>Reset this entry</button>
             </div>
         </div>
@@ -796,7 +796,7 @@
               <option value="mlx">MLX (built in)</option>
               <option value="optiq">OptiQ</option>
             </select>
-            <button type="button" class="btn btn-primary" id="ltStartBtn" aria-describedby="ltWhy" disabled>Start test</button>
+            <button type="button" class="btn btn-primary btn-soft" id="ltStartBtn" aria-describedby="ltWhy" disabled>Start test</button>
             <button type="button" class="btn btn-ghost" id="ltStopServerBtn" hidden>Stop API server</button>
             <button type="button" class="btn btn-danger" id="ltCancelBtn" hidden>Cancel test</button>
           </div>
