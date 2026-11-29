@@ -247,8 +247,9 @@ class TestContrast:
         assert contrast(token(text), token(background)) >= 4.5
 
     @pytest.mark.parametrize("name", ["button", "button-hover"])
-    def test_white_on_primary_button(self, name):
-        assert contrast("#ffffff", token(name)) >= 4.5
+    def test_label_on_primary_button(self, name):
+        # The first palette is dark: a light grey button with a dark label.
+        assert contrast(token("on-accent"), token(name)) >= 4.5
 
     def test_primary_button_uses_the_tokens(self):
         assert re.search(r"\.btn-primary\s*\{[^}]*background:\s*var\(--button\)", CSS)
