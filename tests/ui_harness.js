@@ -23,8 +23,10 @@ function element(selector) {
     },
     get innerHTML() { return this._html; },
     set innerHTML(v) { this._html = String(v); this.writes += 1; },
-    get textContent() { return this._text; },
-    set textContent(v) { this._text = String(v); this.textWrites += 1; },
+    get textContent() {
+      return this.children.length ? this.children.map((c) => c.textContent).join("") : this._text;
+    },
+    set textContent(v) { this._text = String(v); this.textWrites += 1; this.children = []; },
     setAttribute(k, v) { this.attrs[k] = String(v); },
     getAttribute(k) { return this.attrs[k] ?? null; },
     removeAttribute(k) { delete this.attrs[k]; },
@@ -34,10 +36,16 @@ function element(selector) {
     },
     querySelector(s) { return child(this, s); },
     querySelectorAll(s) { return buttons(this, s); },
-    appendChild(c) { this.children.push(c); return c; },
+    appendChild(c) { this.children.push(c); c.parent = this; return c; },
     prepend(c) { this.children.unshift(c); return c; },
     replaceChildren(...c) { this.children = c; },
-    remove() { this.removed = true; },
+    remove() {
+      this.removed = true;
+      // The body keeps what was removed, so a scenario can still look at it.
+      const from = this.parent?.keepsRemoved ? null : this.parent?.children;
+      const at = from?.indexOf(this) ?? -1;
+      if (at !== -1) from.splice(at, 1);
+    },
     click() {},
     focus() { ctx.document.activeElement = this; },
     select() { this.selected = true; },
@@ -108,8 +116,10 @@ const ctx = {
     querySelector: get,
     querySelectorAll: () => [],
     getElementById: (id) => get(`#${id}`),
-    createElement: (tag) => element(`<${tag}>${Math.random()}`),
-    body: element("body"),
+    createElement: (tag) => Object.assign(element(`<${tag}>${Math.random()}`), { tag }),
+    createTextNode: (text) => Object.assign(element(`#text${Math.random()}`),
+      { tag: "#text", _text: String(text) }),
+    body: Object.assign(element("body"), { keepsRemoved: true }),
     documentElement: element("html"),
     listeners: {},
     addEventListener(name, fn) { this.listeners[name] = fn; },

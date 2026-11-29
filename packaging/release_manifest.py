@@ -122,6 +122,7 @@ BUNDLED = (
     "ui/loadtest.js",
     "ui/connect.js",
     "ui/models.js",
+    "ui/markdown.js",
     "ui/chat.js",
     "ui/history.js",
     "ui/start.js",

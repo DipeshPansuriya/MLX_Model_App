@@ -65,6 +65,7 @@ def clone(target: Path) -> Path:
         "loadtest.js",
         "connect.js",
         "models.js",
+        "markdown.js",
         "chat.js",
         "history.js",
         "start.js",

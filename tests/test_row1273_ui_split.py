@@ -17,6 +17,7 @@ SCREEN_SCRIPTS = {
     "loadtest.js",
     "connect.js",
     "models.js",
+    "markdown.js",
     "chat.js",
     "history.js",
     "start.js",
