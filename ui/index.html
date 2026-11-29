@@ -17,42 +17,73 @@
 <body>
 <div id="app">
 
+  <!-- ───────────────────────── Rail ───────────────────────── -->
+  <nav class="rail" aria-label="Sections">
+    <button type="button" class="rail-btn" data-section="workspace" aria-label="Workspace" title="Workspace" aria-controls="sidebar">
+      <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5h14v9H9l-4 3v-3H3z"/></svg>
+    </button>
+    <button type="button" class="rail-btn" data-section="server" aria-label="Server" title="Server" aria-current="true" aria-controls="sidebar">
+      <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3.5" width="14" height="5" rx="1.5"/><rect x="3" y="11.5" width="14" height="5" rx="1.5"/><path d="M6 6h.5M6 14h.5"/></svg><span class="dot" id="navServerDot" aria-hidden="true"></span><span class="sr-only" id="navServerText">server stopped</span>
+    </button>
+    <button type="button" class="rail-btn" data-section="models" aria-label="Models" title="Models" aria-controls="sidebar">
+      <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5l6.5 3.7v7.6L10 17.5l-6.5-3.7V6.2z"/><path d="M3.5 6.2L10 10l6.5-3.8M10 10v7.5"/></svg>
+    </button>
+    <button type="button" class="rail-btn" data-section="settings" aria-label="Setup" title="Setup" aria-controls="sidebar">
+      <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg><span class="badge-warn hidden" id="navUpdateDot">!</span>
+    </button>
+    <button type="button" class="rail-tool" id="sideToggle" aria-label="Show or hide the sidebar" title="Show or hide the sidebar" aria-expanded="true" aria-controls="sidebar">
+      <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3.5" width="14" height="13" rx="2"/><path d="M8 3.5v13"/></svg>
+    </button>
+  </nav>
+
   <!-- ───────────────────────── Sidebar ───────────────────────── -->
-  <aside class="sidebar">
+  <aside class="sidebar" id="sidebar" aria-label="Section menu">
     <div class="brand">
-      <div class="brand-mark">◈</div>
-      <div class="brand-text">
-        <div class="brand-name">MLX Studio</div>
-        <div class="brand-ver" id="appVersion">v—</div>
-      </div>
+      <div class="brand-name">MLX Studio</div>
+      <div class="brand-ver" id="appVersion">v—</div>
     </div>
 
-    <nav class="nav">
-      <button class="nav-item active" data-view="server" aria-current="page">
-        <span class="nav-ico" aria-hidden="true">🔌</span><span>API Server</span><span class="dot" id="navServerDot" aria-hidden="true"></span><span class="sr-only" id="navServerText">server stopped</span>
-      </button>
+    <div class="nav">
+    <div class="side-group" data-section="workspace" role="group" aria-label="Workspace" hidden>
+      <h2 class="side-label">Workspace</h2>
       <button class="nav-item" data-view="chat">
-        <span class="nav-ico" aria-hidden="true">💬</span><span>Chat</span>
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h7"/></svg><span>Chat</span>
       </button>
-      <button class="nav-item" data-view="models">
-        <span class="nav-ico" aria-hidden="true">🗂</span><span>Models</span><span class="nav-count" id="navModelCount">0</span>
-      </button>
-      <button class="nav-item" data-view="download">
-        <span class="nav-ico" aria-hidden="true">⬇</span><span>Download</span>
-      </button>
-      <button class="nav-item" data-view="config">
-        <span class="nav-ico" aria-hidden="true">🎛</span><span>Configuration</span>
-      </button>
-      <button class="nav-item" data-view="loadtest">
-        <span class="nav-ico" aria-hidden="true">📈</span><span>Load Test</span>
+    </div>
+    <div class="side-group" data-section="server" role="group" aria-label="Server">
+      <h2 class="side-label">Server</h2>
+      <button class="nav-item active" data-view="server" aria-current="page">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3.5" width="14" height="5" rx="1.5"/><rect x="3" y="11.5" width="14" height="5" rx="1.5"/><path d="M6 6h.5M6 14h.5"/></svg><span>API Server</span>
       </button>
       <button class="nav-item" data-view="logs">
-        <span class="nav-ico" aria-hidden="true">📜</span><span>Activity</span>
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 11h3l2-6 4 11 2-5h3"/></svg><span>Activity</span>
       </button>
+      <button class="nav-item" data-view="config">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3v14M10 3v14M15 3v14"/><path d="M3.5 7h3M8.5 13h3M13.5 8h3"/></svg><span>Configuration</span>
+      </button>
+    </div>
+    <div class="side-group" data-section="models" role="group" aria-label="Models" hidden>
+      <h2 class="side-label">Models</h2>
+      <button class="nav-item" data-view="models">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg><span>Installed</span><span class="nav-count" id="navModelCount">0</span>
+      </button>
+      <button class="nav-item" data-view="download">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></svg><span>Discover</span>
+      </button>
+      <button type="button" class="side-row" id="navDownloads">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 9.5l4 4 4-4M4 17h12"/></svg><span>Downloads</span>
+      </button>
+      <button class="nav-item" data-view="loadtest">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 14.5a7 7 0 1 1 14 0M10 14.5l4-5"/></svg><span>Load Test</span>
+      </button>
+    </div>
+    <div class="side-group" data-section="settings" role="group" aria-label="Setup" hidden>
+      <h2 class="side-label">Setup</h2>
       <button class="nav-item" data-view="settings">
-        <span class="nav-ico" aria-hidden="true">⚙</span><span>Setup</span><span class="badge-warn hidden" id="navUpdateDot">!</span>
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg><span>Setup &amp; versions</span>
       </button>
-    </nav>
+    </div>
+    </div>
 
     <div class="sidebar-foot">
       <div class="hw" id="hwInfo">—</div>
@@ -62,6 +93,7 @@
       </div>
     </div>
   </aside>
+  <div class="side-resize" id="sideResize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Sidebar width" aria-valuemin="200" aria-valuemax="360" aria-valuenow="240" title="Drag to resize. Double-click to reset."></div>
 
   <!-- ───────────────────────── Main ───────────────────────── -->
   <main class="main">
@@ -1007,6 +1039,7 @@
 <script src="/chat.js"></script>
 <script src="/history.js"></script>
 <script src="/start.js"></script>
+<script src="/shell.js"></script>
 <script src="/app.js"></script>
 <script src="/projects.js"></script>
 </body>

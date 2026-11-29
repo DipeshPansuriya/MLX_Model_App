@@ -30,7 +30,7 @@ function wire() {
   $("#chatGoServer").addEventListener("click", () => {
     showView("server");
     // The button leaves the screen: keep the focus on something that stays.
-    $(".nav-item.active").focus();
+    $($("#sidebar").hidden ? '.rail-btn[aria-current="true"]' : ".nav-item.active").focus();
   });
 
   $("#newChatBtn").addEventListener("click", newChat);
@@ -197,6 +197,7 @@ function wire() {
 /* ───────────── boot ───────────── */
 (async function boot() {
   wire();
+  wireShell();
   showView(location.hash.slice(1) || VIEWS[0]);
   // Without a token every request is refused: say so once and ask for nothing.
   if (!API_TOKEN) return toast("This page has no session. Open MLX Studio from its app icon.", true);

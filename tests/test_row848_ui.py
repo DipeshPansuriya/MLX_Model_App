@@ -9,7 +9,7 @@ from ui_files import app_text
 
 PAGE = (ROOT / "ui" / "index.html").read_text("utf-8")
 SCRIPT = app_text()
-ORDER = ["server", "chat", "models", "download", "config", "loadtest", "logs", "settings"]
+ORDER = ["chat", "server", "logs", "config", "models", "download", "loadtest", "settings"]
 
 # A fake backend: GET answers come from ``routes``, every POST is kept in ``sent``.
 HELPERS = """

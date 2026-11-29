@@ -213,6 +213,7 @@ function showView(name) {
     else b.removeAttribute("aria-current");
   });
   $$(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${name}`));
+  paintShell(name);
   if (location.hash.slice(1) !== name) location.hash = name;
   if (name === "logs") loadLogs();
   if (name === "models") refreshModels();

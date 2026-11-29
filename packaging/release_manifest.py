@@ -125,6 +125,7 @@ BUNDLED = (
     "ui/chat.js",
     "ui/history.js",
     "ui/start.js",
+    "ui/shell.js",
     "ui/app.js",
     "ui/projects.js",
     "ui/projects.css",

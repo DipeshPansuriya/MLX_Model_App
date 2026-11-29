@@ -207,13 +207,8 @@
 }
 
 @media (max-width: 900px) {
-  .sidebar { width: 68px; flex-basis: 68px; padding-inline: 8px; }
-  .brand-text, .sidebar-foot { display: none; }
-  /* Labels stay available to screen readers. */
-  .nav-item span:not(.nav-ico):not(.nav-count):not(.badge-warn) {
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
-  }
-  .nav-item { justify-content: center; }
+  /* Names stay on screen; only the sidebar gets narrower. */
+  .sidebar { max-width: 200px; }
   .kv-row > span:first-child { width: 120px; flex-basis: 120px; }
 }
 

@@ -68,6 +68,7 @@ def clone(target: Path) -> Path:
         "chat.js",
         "history.js",
         "start.js",
+        "shell.js",
         "app.js",
         "download.js",
         "download.css",
