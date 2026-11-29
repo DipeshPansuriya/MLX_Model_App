@@ -42,7 +42,10 @@ def test_every_view_has_one_row_in_its_section():
 
 def test_icons_are_our_own_inline_drawings():
     for part in (RAIL, SIDEBAR):
-        for button in re.findall(r"<button\b[^>]*>.*?</button>", part, flags=re.S):
+        # The rows that move around the app; the saved chat list has plain buttons.
+        rows = r'<button\b[^>]*class="(?:rail-btn|rail-tool|nav-item|side-row)\b[^>]*>.*?</button>'
+        rows += r'|<button\b[^>]*type="button" class="(?:rail-btn|rail-tool|side-row)\b[^>]*>.*?</button>'
+        for button in re.findall(rows, part, flags=re.S):
             assert '<svg class="ico" viewBox="0 0 20 20" aria-hidden="true">' in button, button
             assert all(ord(c) < 0x2000 for c in button), button
     assert "<use " not in PAGE and "<image" not in PAGE

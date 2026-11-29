@@ -95,14 +95,62 @@ function addMessage(role, text) {
     <div class="msg-body"></div>
     ${reply ? '<div class="msg-note" hidden></div>' : ""}`;
   el.querySelector(".msg-body").textContent = text;
+  el._raw = text;
   if (reply) {
     for (const part of [".msg-think", ".msg-wait", ".msg-note"]) {
       el.querySelector(part).hidden = true;
     }
   }
+  messageActions(el, reply);
   wrap.appendChild(el);
   scrollChat();
   return el;
+}
+
+function actionButton(text, label, onClick) {
+  const button = document.createElement("button");
+  button.className = "btn btn-mini btn-ghost";
+  button.textContent = text;
+  button.setAttribute("type", "button");
+  button.setAttribute("aria-label", label);
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+// Under each turn; `_raw` is the text as it was written, before it was formatted.
+function messageActions(el, reply) {
+  const bar = document.createElement("div");
+  bar.className = "msg-actions";
+  bar.appendChild(actionButton("Copy", "Copy message", async () => {
+    const done = await copyText(el._raw);
+    toast(done ? "Message copied" : "Could not copy the message", !done);
+  }));
+  if (!reply) {
+    bar.appendChild(actionButton("Use again", "Use this message again",
+      () => reuseMessage(el._raw)));
+  }
+  el.appendChild(bar);
+}
+
+// Into the composer, after anything already typed there; nothing is sent.
+function reuseMessage(text) {
+  const input = $("#input");
+  if (input.disabled) return toast("Start the API server first", true);
+  input.value = input.value ? `${input.value}\n${text}` : text;
+  input.dispatchEvent(new Event("input"));
+  input.focus();
+}
+
+function wireChatScreen() {
+  const panel = $("#projectPanel");
+  const plus = $("#chatPlusBtn");
+  const paint = () => plus.setAttribute("aria-expanded", String(!!panel.open));
+  plus.addEventListener("click", () => {
+    panel.open = !panel.open;
+    paint();
+    if (panel.open) panel.querySelector("summary").focus();
+  });
+  panel.addEventListener("toggle", paint);
 }
 
 function scrollChat() {
@@ -129,7 +177,8 @@ function splitReply(reasoning, content) {
 function paintReply(el, { thinking, answer }) {
   el.querySelector(".msg-think").hidden = !thinking.trim();
   setText(el.querySelector(".msg-think-text"), thinking.trim());
-  setText(el.querySelector(".msg-body"), answer);
+  el._raw = answer;
+  renderMarkdown(el.querySelector(".msg-body"), answer);
 }
 
 function replyNote(el, text) {

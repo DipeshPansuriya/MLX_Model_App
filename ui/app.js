@@ -33,7 +33,11 @@ function wire() {
     $($("#sidebar").hidden ? '.rail-btn[aria-current="true"]' : ".nav-item.active").focus();
   });
 
-  $("#newChatBtn").addEventListener("click", newChat);
+  $("#newChatBtn").addEventListener("click", () => {
+    showView("chat");
+    newChat();
+  });
+  wireChatScreen();
   wireSavedChats();
 
   $("#sendBtn").addEventListener("click", sendMessage);

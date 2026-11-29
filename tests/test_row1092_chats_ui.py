@@ -25,7 +25,8 @@ const saved = (over = {}) => ({ ...summary(), system: "be short",
   messages: [{ role: "user", content: "<b>hi</b>", ts: 1 },
     { role: "assistant", content: "<img src=x>", thinking: "hmm", stats: { reply_tokens: 3 },
       stopped: true, ts: 2 }], ...over });
-const stream = (done) => { let sent = false; const text = "event: token\ndata: \"ok\"\n\n"
+const stream = (done, token = "ok") => { let sent = false;
+  const text = `event: token\ndata: ${JSON.stringify(token)}\n\n`
     + `event: done\ndata: ${JSON.stringify(done)}\n\n`;
   return Promise.resolve({ ok: true, body: { getReader: () => ({ read: async () => sent
     ? { done: true } : (sent = true, { done: false, value: new TextEncoder().encode(text) }) }) } });
@@ -189,7 +190,7 @@ class TestHistory:
               markup: el("#historyList").innerHTML };
             """,
         )
-        assert out["open"] and out["expanded"] == "true" and out["focus"] == "#historySave"
+        assert out["open"] and out["expanded"] == "true" and out["focus"] == "#historyQuery"
         assert out["rows"][0][0] == "<img src=x>" and out["markup"] == ""
         assert "2 messages" in out["rows"][0][1]
         assert out["labels"] == [
@@ -219,7 +220,7 @@ class TestHistory:
             return result;
             """,
         )
-        assert out == [[True, "false", True], [True, "false", True], [True, False]]
+        assert out == [[True, "false", True], [True, "false", True], [False, False]]
 
     def test_search_posts_the_words(self, tmp_path):
         out = ui(
@@ -261,7 +262,7 @@ class TestHistory:
         assert "3 tokens" in out["drawn"][1][2] and "stopped" in out["drawn"][1][2]
         assert [d[3] for d in out["drawn"]] == [False, False]
         assert out["fields"] == ["be short", "100", "0.5", ""]
-        assert out["hidden"] == [True, True, False]
+        assert out["hidden"] == [False, True, False]  # the list stays open
         assert out["body"]["save"] == {"id": ID, "updated": 5}
         assert out["body"]["settings"] == {"max_tokens": 100, "temperature": 0.5}
         assert [m["content"] for m in out["body"]["messages"]] == [
@@ -430,10 +431,13 @@ class TestChatSettings:
 
 
 class TestPage:
-    def test_the_top_bar_has_the_four_controls(self):
+    def test_the_top_bar_and_sidebar_have_the_four_controls(self):
         top = PAGE[PAGE.index('id="view-chat"') : PAGE.index('id="chatGate"')]
-        for name in ("chatTemporary", "historyBtn", "chatSettingsBtn", "newChatBtn"):
+        for name in ("chatTemporary", "chatSettingsBtn"):
             assert f'id="{name}"' in top
+        side = PAGE[PAGE.index('<aside class="sidebar"') : PAGE.index("</aside>")]
+        for name in ("historyBtn", "newChatBtn"):
+            assert f'id="{name}"' in side
 
     def test_switches_panels_and_notes_are_named(self):
         for name in ("chatTemporary", "historySave"):

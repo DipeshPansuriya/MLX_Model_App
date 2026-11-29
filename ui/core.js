@@ -18,7 +18,7 @@ const state = {
   chatBusy: false, // its settings are being saved
   saveHistory: "on",
   historySaving: 0,
-  historyRows: new Map(),
+  historyRows: new Map(), historyShut: false,
   historySeq: 0,
   openSeq: 0,
   renameId: "",
@@ -214,6 +214,7 @@ function showView(name) {
   });
   $$(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${name}`));
   paintShell(name);
+  if (name === "chat" && state.view !== "chat" && typeof peekHistory === "function") peekHistory();
   if (location.hash.slice(1) !== name) location.hash = name;
   if (name === "logs") loadLogs();
   if (name === "models") refreshModels();

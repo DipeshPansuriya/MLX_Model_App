@@ -200,7 +200,7 @@
 @media (max-width: 480px) {
   .model-list li { flex-wrap: wrap; }
   .model-context { order: 1; flex-basis: 100%; }
-  #view-chat .topbar-left { flex-wrap: wrap; }
+  .model-pill { flex-wrap: wrap; border-radius: 14px; }
 }
 
 @media (max-width: 900px) {

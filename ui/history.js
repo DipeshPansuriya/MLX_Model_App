@@ -9,7 +9,7 @@ const CHAT_SETTINGS = [
 ];
 // button, panel, what takes the focus
 const CHAT_PANELS = {
-  history: ["#historyBtn", "#historyPanel", "#historySave"],
+  history: ["#historyBtn", "#historyPanel", "#historyQuery"],
   settings: ["#chatSettingsBtn", "#chatSettingsPanel", "#chatSystem"],
 };
 const REPLY_RUNS = "Wait for the reply to end, or press Stop,";
@@ -125,24 +125,33 @@ function newChat() {
   paintSaveState();
 }
 
-// name is "history", "settings" or "" for neither.
-function showChatPanel(name) {
-  for (const [key, [button, panel]] of Object.entries(CHAT_PANELS)) {
-    $(panel).hidden = key !== name;
-    $(button).setAttribute("aria-expanded", String(key === name));
-  }
-  if (!name) return;
-  $(CHAT_PANELS[name][2]).focus();
-  if (name === "history") {
+// name is "history" (in the sidebar) or "settings" (the sheet); each stands alone.
+function setChatPanel(name, open) {
+  const [button, panel] = CHAT_PANELS[name];
+  $(panel).hidden = !open;
+  $(button).setAttribute("aria-expanded", String(open));
+  if (open && name === "history") {
     hideRename();
     loadHistory();
   }
 }
 
+function showChatPanel(name) {
+  if (name === "history") state.historyShut = false;
+  setChatPanel(name, true);
+  $(CHAT_PANELS[name][2]).focus();
+}
+
 // Closed by the user: the focus goes back to the button that opened it.
 function closeChatPanel(name) {
-  showChatPanel("");
+  if (name === "history") state.historyShut = true;
+  setChatPanel(name, false);
   $(CHAT_PANELS[name][0]).focus();
+}
+
+// The list comes with the chat screen, unless it was closed. The focus stays put.
+function peekHistory() {
+  if (!state.historyShut && $("#historyPanel").hidden) setChatPanel("history", true);
 }
 
 const historyStatus = (text) => setText($("#historyStatus"), text);
@@ -242,7 +251,8 @@ async function openChat(id) {
   fillSettings(chat);
   setText($("#chatSaveError"), "");
   paintSaveState();
-  showChatPanel("");
+  setChatPanel("settings", false);
+  if (!$("#historyPanel").hidden) loadHistory();
   const carries = chat.messages.some((m) => m.files?.length);
   setText($("#chatAnnounce"), `Opened chat: ${chat.title}` + (carries
     ? ". Its attached files are sent again with your next message." : ""));
