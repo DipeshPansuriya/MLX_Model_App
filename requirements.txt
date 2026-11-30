@@ -21,7 +21,7 @@ pywebview==6.2.1
 
 # Pulled in transitively, pinned for reproducible audits.
 numpy==2.5.5
-transformers==5.24.0
+transformers==5.24.1
 tokenizers==0.23.3
 safetensors==0.8.0
 truststore==0.10.5
