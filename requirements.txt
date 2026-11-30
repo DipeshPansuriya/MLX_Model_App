@@ -14,7 +14,7 @@
 
 mlx==0.32.4
 mlx-lm==0.32.2
-huggingface-hub==2.4.0
+huggingface-hub==2.5.0
 
 # Optional: native window. Without it the app opens in the default browser.
 pywebview==6.2.1
