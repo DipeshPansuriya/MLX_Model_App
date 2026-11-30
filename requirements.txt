@@ -12,7 +12,7 @@
 # Versions are the ones verified for release 2.0.0.
 # ─────────────────────────────────────────────────────────────────────────────
 
-mlx==0.32.4
+mlx==0.32.5
 mlx-lm==0.32.2
 huggingface-hub==2.4.0
 
