@@ -202,7 +202,7 @@ function notify(title, body) {
 
 /* ───────────── navigation ───────────── */
 const VIEWS = ["server", "chat", "models", "download", "config", "loadtest",
-  "logs", "settings"];
+  "logs", "settings", "files", "appearance", "shortcuts", "mac", "assistants", "help"];
 
 function showView(name) {
   if (!VIEWS.includes(name)) name = VIEWS[0];
@@ -222,6 +222,9 @@ function showView(name) {
   state.view = name;
   if (name === "config") loadConfig();
   if (name === "loadtest") loadLoadTest();
+  watchMac(name === "mac");
+  if (name === "settings") loadLoginOpen();
+  if (name === "assistants") loadAssistants();
 }
 $$(".nav-item").forEach((btn) => btn.addEventListener("click", () => showView(btn.dataset.view)));
 window.addEventListener("hashchange", () => showView(location.hash.slice(1)));

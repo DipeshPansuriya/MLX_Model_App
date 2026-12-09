@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="/projects.css" />
 <link rel="stylesheet" href="/download.css" />
 <link rel="stylesheet" href="/features.css" />
+<link rel="stylesheet" href="/settings.css" />
 </head>
 <body>
 <div id="app">
@@ -32,8 +33,11 @@
     <button type="button" class="rail-btn" data-section="models" aria-label="Models" title="Models" aria-controls="sidebar">
       <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5l6.5 3.7v7.6L10 17.5l-6.5-3.7V6.2z"/><path d="M3.5 6.2L10 10l6.5-3.8M10 10v7.5"/></svg>
     </button>
-    <button type="button" class="rail-btn" data-section="settings" aria-label="Setup" title="Setup" aria-controls="sidebar">
+    <button type="button" class="rail-btn" data-section="settings" aria-label="Settings" title="Settings" aria-controls="sidebar">
       <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg><span class="badge-warn hidden" id="navUpdateDot">!</span>
+    </button>
+    <button type="button" class="rail-btn" data-section="help" aria-label="Help" title="Help" aria-controls="sidebar">
+      <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M7.8 7.8a2.3 2.3 0 1 1 3.4 2c-.8.5-1.2.9-1.2 1.8M10 14.2h.01"/></svg>
     </button>
   </nav>
 
@@ -111,10 +115,32 @@
         <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 14.5a7 7 0 1 1 14 0M10 14.5l4-5"/></svg><span>Load Test</span>
       </button>
     </div>
-    <div class="side-group" data-section="settings" role="group" aria-label="Setup" hidden>
-      <h2 class="side-label">Setup</h2>
+    <div class="side-group" data-section="settings" role="group" aria-label="Settings" hidden>
+      <h2 class="side-label">Settings</h2>
       <button class="nav-item" data-view="settings">
-        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg><span>Setup &amp; versions</span>
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg><span>General</span>
+      </button>
+      <button class="nav-item" data-view="files">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h7l3 3v11H5z"/><path d="M12 3v3h3"/></svg><span>Files</span>
+      </button>
+      <button class="nav-item" data-view="appearance">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M10 3.5v13"/></svg><span>Appearance</span>
+      </button>
+      <button class="nav-item" data-view="shortcuts">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="5.5" width="14" height="9" rx="2"/><path d="M6.5 9h.01M10 9h.01M13.5 9h.01M7 12h6"/></svg><span>Shortcuts</span>
+      </button>
+      <button class="nav-item" data-view="mac">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="4" width="13" height="9" rx="1.5"/><path d="M7 16.5h6M10 13v3.5"/></svg><span>This Mac</span>
+      </button>
+      <h2 class="side-label side-sub">Workspace</h2>
+      <button class="nav-item" data-view="assistants">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3"/><path d="M4.5 16.5c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/></svg><span>Assistants</span>
+      </button>
+    </div>
+    <div class="side-group" data-section="help" role="group" aria-label="Help" hidden>
+      <h2 class="side-label">Help</h2>
+      <button class="nav-item" data-view="help">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M7.8 7.8a2.3 2.3 0 1 1 3.4 2c-.8.5-1.2.9-1.2 1.8M10 14.2h.01"/></svg><span>Guide</span>
       </button>
     </div>
     </div>
@@ -170,6 +196,11 @@
           <button class="btn btn-mini btn-ghost" type="button" id="chatSettingsClose">Close</button>
         </div>
         <div id="chatSettingsFields">
+          <div class="setting">
+            <label for="chatAssistant">Assistant</label>
+            <select class="select" id="chatAssistant"><option value="">None</option></select>
+            <span class="hint">Fills the system prompt below with the assistant's instructions.</span>
+          </div>
           <div class="setting chat-system">
             <label for="chatSystem">System prompt</label>
             <textarea class="input" id="chatSystem" maxlength="8000" rows="3" aria-describedby="chatSettingsNote"></textarea>
@@ -939,7 +970,7 @@
     <section class="view" id="view-settings">
       <header class="topbar">
         <div class="topbar-left">
-          <h1 class="title">Setup &amp; versions</h1>
+          <h1 class="title">General</h1>
         </div>
         <div class="topbar-right">
           <button class="btn btn-ghost" id="checkUpdatesBtn">Check for updates</button>
@@ -947,14 +978,36 @@
       </header>
       <div class="scroll">
 
-        <div class="panel">
-          <div class="panel-head"><span id="themeTitle">Appearance</span></div>
-          <div class="server-row" role="radiogroup" aria-labelledby="themeTitle">
-            <label class="check" for="theme-system"><input type="radio" name="theme" id="theme-system" value="system" /><span>System</span></label>
-            <label class="check" for="theme-light"><input type="radio" name="theme" id="theme-light" value="light" /><span>Light</span></label>
-            <label class="check" for="theme-dark"><input type="radio" name="theme" id="theme-dark" value="dark" /><span>Dark</span></label>
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <label class="set-title" for="loginOpenSwitch">Open MLX Studio when I log in</label>
+              <p class="set-help" id="loginOpenHelp">Opens the window at your next login. It does not start a model.</p>
+            </div>
+            <input type="checkbox" role="switch" id="loginOpenSwitch" aria-describedby="loginOpenHelp loginOpenProblem" aria-disabled="true" />
           </div>
-          <p class="hint">System follows the macOS appearance.</p>
+          <p class="set-help" id="loginOpenProblem" role="status"></p>
+          <div class="set-row">
+            <div class="set-text">
+              <label class="set-title" for="preloadSwitch">Load the last model at start</label>
+              <p class="set-help" id="preloadHelp">When the app opens, start the model you served last. It checks the model fits this Mac first.</p>
+            </div>
+            <input type="checkbox" role="switch" id="preloadSwitch" aria-describedby="preloadHelp" />
+          </div>
+        </div>
+
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Project and help</div>
+              <p class="set-help">These open in your browser only when you press them.</p>
+            </div>
+            <div class="set-control">
+              <button class="btn btn-mini" type="button" data-link="project">Project page</button>
+              <button class="btn btn-mini" type="button" data-link="issues">Issues</button>
+              <button class="btn btn-mini" type="button" data-link="bug">Report a bug</button>
+            </div>
+          </div>
         </div>
 
         <div class="panel">
@@ -1042,6 +1095,164 @@
       </div>
     </section>
 
+    <!-- ══════════ Settings: Files ══════════ -->
+    <section class="view" id="view-files">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="title">Files</h1>
+        </div>
+        <div class="topbar-right"></div>
+      </header>
+      <div class="scroll">
+        <div class="panel">
+          <div class="panel-head"><span>File attachments</span></div>
+          <p class="hint">Attaching files to a chat comes in a later update. For now, use the plus button in the chat box to add project files.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ Settings: Appearance ══════════ -->
+    <section class="view" id="view-appearance">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="title">Appearance</h1>
+        </div>
+        <div class="topbar-right"></div>
+      </header>
+      <div class="scroll">
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title" id="themeTitle">Theme</div>
+              <p class="set-help">System follows the macOS appearance.</p>
+            </div>
+            <div class="set-control" role="radiogroup" aria-labelledby="themeTitle">
+              <label class="check" for="theme-system"><input type="radio" name="theme" id="theme-system" value="system" /><span>System</span></label>
+              <label class="check" for="theme-light"><input type="radio" name="theme" id="theme-light" value="light" /><span>Light</span></label>
+              <label class="check" for="theme-dark"><input type="radio" name="theme" id="theme-dark" value="dark" /><span>Dark</span></label>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <label class="set-title" for="fontSize">Font size</label>
+              <p class="set-help">Makes the whole app larger or smaller.</p>
+            </div>
+            <select class="select" id="fontSize">
+              <option value="small">Small</option>
+              <option value="default">Default</option>
+              <option value="large">Large</option>
+              <option value="larger">Larger</option>
+            </select>
+          </div>
+        </div>
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Reset appearance</div>
+              <p class="set-help">Back to the System theme and the default font size.</p>
+            </div>
+            <button class="btn btn-danger" type="button" id="appearanceReset">Reset</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ Settings: Shortcuts ══════════ -->
+    <section class="view" id="view-shortcuts">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="title">Shortcuts</h1>
+        </div>
+        <div class="topbar-right"></div>
+      </header>
+      <div class="scroll">
+        <div class="set-card" id="shortcutList"></div>
+      </div>
+    </section>
+
+    <!-- ══════════ Settings: This Mac ══════════ -->
+    <section class="view" id="view-mac">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="title">This Mac</h1>
+        </div>
+        <div class="topbar-right"><button class="btn" type="button" id="macMonitor">Open system monitor</button></div>
+      </header>
+      <div class="scroll">
+        <div id="macPanel"></div>
+      </div>
+    </section>
+
+    <!-- ══════════ Settings: Assistants ══════════ -->
+    <section class="view" id="view-assistants">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="title">Assistants</h1>
+        </div>
+        <div class="topbar-right"></div>
+      </header>
+      <div class="scroll">
+        <p class="hint">An assistant is a name with instructions for the model. Pick one in the chat settings to use its instructions in a chat.</p>
+        <div class="set-card" id="assistantList" aria-label="Saved assistants"></div>
+        <div class="card-actions">
+          <button class="btn btn-mini" type="button" id="assistantNew">New assistant</button>
+        </div>
+        <div class="panel" id="assistantForm">
+          <div class="panel-head"><span id="assistantFormTitle">New assistant</span></div>
+          <div class="setting">
+            <label for="assistantName">Name</label>
+            <input type="text" class="input" id="assistantName" maxlength="60" autocomplete="off" />
+          </div>
+          <div class="setting">
+            <label for="assistantPrompt">Instructions</label>
+            <textarea class="input" id="assistantPrompt" maxlength="8000" rows="6"></textarea>
+          </div>
+          <p class="hint" id="assistantError" role="alert"></p>
+          <div class="card-actions">
+            <button class="btn btn-primary" type="button" id="assistantSave">Save</button>
+            <button class="btn btn-ghost" type="button" id="assistantCancel">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ Settings: Guide ══════════ -->
+    <section class="view" id="view-help">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="title">Guide</h1>
+        </div>
+        <div class="topbar-right"></div>
+      </header>
+      <div class="scroll">
+        <div class="panel">
+          <div class="panel-head"><span>Start here</span></div>
+          <ol class="help-steps">
+            <li><strong>Get a model.</strong> Open Models, then Discover, and press Download on one that fits your Mac.</li>
+            <li><strong>Start the server.</strong> Open Server, pick the model and press Start. Your tools talk to the address shown there.</li>
+            <li><strong>Chat.</strong> Open Workspace, then Chat. Your chats are saved on this Mac; you can turn that off.</li>
+          </ol>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><span>Good to know</span></div>
+          <ul class="help-list">
+            <li>Everything runs on this Mac. Nothing is sent anywhere unless you press a button that says so.</li>
+            <li>A model that is too large for your memory is marked in Discover before you download it.</li>
+            <li>Shortcuts are listed under Settings, then Shortcuts.</li>
+            <li>This Mac, under Settings, shows memory and processor use while a model runs.</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><span>More</span></div>
+          <div class="card-actions">
+            <button class="btn" type="button" data-link="docs">Read the full guide</button>
+            <button class="btn btn-ghost" type="button" data-link="issues">Report a problem</button>
+          </div>
+          <p class="hint">These open your browser, only when you press them.</p>
+        </div>
+      </div>
+    </section>
+
   </main>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -1058,6 +1269,7 @@
 <script src="/history.js"></script>
 <script src="/start.js"></script>
 <script src="/shell.js"></script>
+<script src="/settings.js"></script>
 <script src="/app.js"></script>
 <script src="/projects.js"></script>
 </body>

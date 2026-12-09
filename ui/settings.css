@@ -1,0 +1,42 @@
+/* MLX Studio: Settings pages, Help, shortcuts, This Mac, assistants. */
+.side-sub { padding-top: 18px; }
+.help-steps, .help-list { margin: 0; padding: 0 0 0 20px; display: grid; gap: 10px; line-height: 1.5; }
+.help-list { gap: 8px; }
+
+/* Settings cards: title and help at the left, the control at the right. */
+.set-card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  padding: 0 16px; margin-bottom: 12px;
+}
+.set-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  min-height: 52px; padding: 10px 0; border-top: 1px solid var(--line);
+}
+.set-row:first-child { border-top: 0; }
+.set-text { min-width: 0; flex: 1 1 auto; }
+.set-title { display: block; font-size: 13px; font-weight: 500; color: var(--text); }
+.set-help { margin: 2px 0 0; font-size: 12px; line-height: 1.45; color: var(--text-2); }
+.set-control { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.set-row > .select { flex: 0 0 auto; width: 150px; }
+
+/* Font size: the whole app is zoomed. #app fills the window by its edges, not by vh. */
+html[data-font-size="small"] #app, html[data-font-size="small"] #toast { zoom: .92; }
+html[data-font-size="large"] #app, html[data-font-size="large"] #toast { zoom: 1.1; }
+html[data-font-size="larger"] #app, html[data-font-size="larger"] #toast { zoom: 1.25; }
+
+/* Shortcut key caps. */
+.keycap {
+  min-width: 26px; height: 26px; padding: 0 8px; display: inline-grid; place-items: center;
+  font: 12px/1 var(--mono); color: var(--text); background: var(--panel-2);
+  border: 1px solid var(--line); border-radius: 6px;
+}
+
+/* This Mac: figures and two meters. */
+.meter-row { gap: 12px; }
+.meter { flex: 1 1 auto; height: 8px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
+.meter-fill { height: 100%; width: 0; border-radius: 999px; background: var(--green); }
+.meter-value { flex: 0 0 auto; min-width: 40px; text-align: right; }
+
+/* Assistants: room between the note, the list, its button and the form. */
+#view-assistants > .scroll > .hint { margin: 0 0 12px; }
+#view-assistants .card-actions { margin: 0 0 12px; }

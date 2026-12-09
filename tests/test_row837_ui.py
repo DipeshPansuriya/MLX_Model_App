@@ -295,11 +295,17 @@ class TestReplies:
         assert out["history"] == []
 
 
-ORDER = ["chat", "server", "logs", "config", "models", "download", "loadtest", "settings"]
+ORDER = [
+    "chat", "server", "logs", "config", "models", "download", "loadtest",
+    "settings", "files", "appearance", "shortcuts", "mac", "assistants", "help",
+]
 
 
 # The script's own list; its first view is where the app opens.
-VIEWS = ["server", "chat", "models", "download", "config", "loadtest", "logs", "settings"]
+VIEWS = [
+    "server", "chat", "models", "download", "config", "loadtest", "logs", "settings",
+    "files", "appearance", "shortcuts", "mac", "assistants", "help",
+]
 
 
 class TestMenuOrder:

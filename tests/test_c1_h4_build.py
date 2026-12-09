@@ -48,6 +48,7 @@ def clone(target: Path) -> Path:
         "update_check.py",
         "catalog_routes.py",
         "project_routes.py",
+        "settings_routes.py",
         "feature_routes.py",
         "packaging/optiq-lock.txt",
     ):
@@ -74,7 +75,9 @@ def clone(target: Path) -> Path:
         "download.js",
         "download.css",
         "projects.js",
+        "settings.js",
         "projects.css",
+        "settings.css",
         "features.js",
         "features.css",
     ):
