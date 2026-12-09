@@ -1910,6 +1910,41 @@ def server_config_change(body: dict) -> tuple[int, dict]:
     return 200, {"ok": True, **server_config_view()}
 
 
+def start_when_opened() -> str | None:
+    """Start what ran last when the user asked for it. None: a start was begun.
+
+    Otherwise the reason it did not. The fit check runs first; a model that does not
+    fit, or a busy port, starts nothing and leaves its reason on the Server page.
+    """
+    if not server_prefs()["open_start"]:
+        return "off"
+    if STATE.server_proc is not None or _pid_alive(STATE.server_pid):
+        return "A server is already running."
+    repo = next(iter(_last_models()), "")
+    if not repo:
+        return "no model has been started yet"
+    app, engine_id = sys.modules[__name__], _last_engine()
+    why = (
+        login_agent._engine_problem(app, engine_id, repo)
+        or login_agent._memory_problem(app, repo)
+        or _port_refusal(_wanted_port())
+    )
+    if why:
+        STATE.server_down_notice = f"The API server did not start when the app opened: {why}"
+        log_activity("server", repo, "failed", f"not started when the app opened: {why}")
+        return why
+    background = _saved_backgrounds().get(engine_id, engine_id != "mlx")
+    options = () if engine_id == "mlx" else (engine_id, _last_anthropic())
+    with STATE.lock:
+        STATE.server_pending.append(repo)
+        ticket = STATE.server_stops
+    threading.Thread(
+        target=worker_server_start, args=(repo, background, ticket, *options), daemon=True
+    ).start()
+    log_activity("server", repo, "info", "starting because the app opened")
+    return None
+
+
 # --------------------------------------------------------------------------- #
 # The server key the user made or typed (row 1843). Only OptiQ has a key.
 # --------------------------------------------------------------------------- #
@@ -5068,6 +5103,7 @@ def main() -> None:
     threading.Thread(target=worker_check_versions, daemon=True).start()
     log_activity("app", "-", "info", f"{APP_NAME} {APP_VERSION} launched")
     restore_server_state()
+    start_when_opened()
     login_agent.refresh(sys.modules[__name__])  # the app may have moved
     restore_loadtest()
 
