@@ -6,6 +6,7 @@ from pathlib import Path
 
 from test_row1077_wiring import VIEW
 from test_ui_behaviour import needs_node, run
+from ui_files import style_text
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -32,7 +33,7 @@ const shown = () => [state.test.running, !!state.test.result, state.test.error];
 
 
 def test_a_switch_that_cannot_be_used_looks_disabled():
-    css = (ROOT / "ui" / "style.css").read_text("utf-8")
+    css = style_text()
     rule = css.split('.check:has(input[aria-disabled="true"])', 1)[1].split("}", 1)[0]
     assert "opacity" in rule and "not-allowed" in rule
 

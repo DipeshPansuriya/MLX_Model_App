@@ -1,0 +1,98 @@
+/* Sidebar and main area. Loaded after style.css, which holds the colours. */
+/* ───────────── Rail ───────────── */
+.rail {
+  width: 52px; flex: 0 0 52px;
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+  padding: 8px 0 12px; background: var(--rail-bg); border-right: 1px solid var(--line);
+}
+.rail-mark { width: 28px; height: 28px; fill: var(--text); flex: 0 0 28px; }
+.rail-btn, .rail-tool {
+  position: relative; width: 36px; height: 36px; padding: 0; flex: 0 0 36px;
+  display: grid; place-items: center; border: 0; border-radius: 10px;
+  background: transparent; color: var(--text-2);
+}
+.rail-btn:hover, .rail-tool:hover { background: var(--panel-2); color: var(--text); }
+.rail-btn[aria-current="true"] { background: var(--select); color: var(--text); }
+.rail-btn[data-section="settings"] { margin-top: auto; }
+.rail-btn .dot { position: absolute; right: 5px; bottom: 5px; }
+.rail-btn .badge-warn { position: absolute; right: 0; top: 0; }
+.ico {
+  width: 17px; height: 17px; flex: 0 0 17px; fill: none; stroke: currentColor;
+  stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ───────────── Sidebar ───────────── */
+/* A panel that floats on the page. */
+.sidebar {
+  width: 232px; flex: 0 0 auto; min-height: 0; overflow: hidden;
+  margin: 8px 0 8px 8px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--bg-2);
+  display: flex; flex-direction: column;
+  padding: 10px 8px 8px;
+}
+.sidebar[hidden], .side-group[hidden], .side-resize[hidden] { display: none; }
+.side-resize { flex: 0 0 8px; margin: 22px 0; border-radius: 4px; cursor: col-resize; touch-action: none; }
+.side-resize:hover, .side-resize:focus-visible { background: var(--line-hover); }
+
+.brand { display: flex; align-items: baseline; gap: 6px; }
+.brand-name { font-weight: 600; font-size: 11.5px; color: var(--text-2); }
+.brand-ver { font-size: 11px; color: var(--text-3); font-family: var(--mono); }
+
+.nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+.side-group { display: flex; flex-direction: column; padding: 2px; }
+.side-label { margin: 0; padding: 6px 8px 14px; font-size: 14px; font-weight: 600; color: var(--text); }
+.nav-item, .side-row {
+  position: relative; display: flex; align-items: center; gap: 9px; min-height: 32px;
+  padding: 5px 8px; border: 0; border-radius: var(--radius-md);
+  background: transparent; color: var(--text);
+  font: inherit; font-size: 13px; text-align: left;
+}
+.nav-item:hover, .side-row:hover { background: var(--panel-2); }
+.nav-item.active { background: var(--select); color: var(--text); font-weight: 500; }
+.nav-item.active .nav-count { background: var(--panel); color: var(--text); }
+.nav-count {
+  margin-left: auto; font-size: 11px; font-family: var(--mono);
+  background: var(--panel-2); color: var(--text-2);
+  padding: 1px 7px; border-radius: 6px;
+}
+.badge-warn {
+  width: 17px; height: 17px; border-radius: 50%;
+  background: var(--amber); color: var(--on-amber);
+  font-size: 11px; font-weight: 800; display: grid; place-items: center;
+}
+
+.sidebar-foot {
+  margin-top: auto; padding: 10px 8px 4px;
+  border-top: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 7px;
+}
+.hw { font-size: 11px; color: var(--text-3); font-family: var(--mono); line-height: 1.5; white-space: pre-line; }
+.status-line { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--text-2); }
+
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); flex: 0 0 7px; }
+.dot-ok { background: var(--green); box-shadow: 0 0 0 3px var(--green-ring); }
+.dot-warn { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-ring); }
+.dot-bad { background: var(--red); }
+.dot-live { background: var(--green); animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+
+/* ───────────── Main ───────────── */
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.view { display: none; flex-direction: column; height: 100%; min-height: 0; }
+.view.active { display: flex; }
+
+/* The page header: a plain title, actions at the right. */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 56px; padding: 14px 16px 6px 8px; background: var(--bg);
+  flex: 0 0 auto;
+  /* The open model list must sit above the cards and messages below. */
+  position: relative; z-index: 20;
+}
+.sidebar[hidden] ~ .main .topbar, .sidebar[hidden] ~ .main .scroll { padding-left: 16px; }
+.topbar-left, .topbar-right { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.title { font-size: 16px; font-weight: 600; margin: 0; letter-spacing: -.2px; }
+.muted { color: var(--text-3); font-size: 12.5px; font-family: var(--mono); }
+.field-label { font-size: 12px; color: var(--text-2); font-weight: 500; }
+

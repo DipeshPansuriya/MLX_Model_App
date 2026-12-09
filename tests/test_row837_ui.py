@@ -6,6 +6,7 @@ import json
 import re
 
 from test_ui_behaviour import ROOT, needs_node, run
+from ui_files import app_text
 
 HELPERS = """
 const srv = (over = {}) => ({ running: true, ready: true, load_failed: false, starting: false,
@@ -135,7 +136,7 @@ class TestModelChoice:
 
     def test_no_load_controls_are_left(self, tmp_path):
         page = (ROOT / "ui" / "index.html").read_text("utf-8")
-        script = (ROOT / "ui" / "app.js").read_text("utf-8")
+        script = app_text()
         for gone in ("loadBtn", "unloadBtn", "loadState", "loadProblem", "chatServerNote"):
             assert gone not in page + script
         assert not re.search(r"/api/load(?!test)", script)
@@ -294,16 +295,20 @@ class TestReplies:
         assert out["history"] == []
 
 
-ORDER = ["server", "chat", "models", "download", "config", "loadtest", "logs", "settings"]
+ORDER = ["chat", "server", "logs", "config", "models", "download", "loadtest", "settings"]
+
+
+# The script's own list; its first view is where the app opens.
+VIEWS = ["server", "chat", "models", "download", "config", "loadtest", "logs", "settings"]
 
 
 class TestMenuOrder:
     PAGE = (ROOT / "ui" / "index.html").read_text("utf-8")
 
-    def test_api_server_is_first_and_chat_second(self):
+    def test_the_rows_follow_the_rail(self):
         # Source order is also the keyboard's tab order.
         assert re.findall(r'<button class="nav-item[^"]*" data-view="(\w+)"', self.PAGE) == ORDER
-        assert "tabindex" not in self.PAGE.split('<nav class="nav">')[1].split("</nav>")[0]
+        assert "tabindex" not in self.PAGE.split('<nav class="rail"')[1].split("</aside>")[0]
 
     def test_the_page_starts_on_the_api_server(self):
         current = re.findall(
@@ -315,7 +320,7 @@ class TestMenuOrder:
     @needs_node
     def test_the_app_opens_on_the_api_server_unless_the_address_says_otherwise(self, tmp_path):
         where = "return [location.hash.replace('#', ''), VIEWS];"
-        assert run(tmp_path, where) == ["server", ORDER]
+        assert run(tmp_path, where) == ["server", VIEWS]
         assert run(tmp_path, where, hash="#chat")[0] == "chat"
         assert run(tmp_path, where, hash="#nonsense")[0] == "server"
         assert run(tmp_path, where, hash="#t=" + "a" * 40)[0] == "server"

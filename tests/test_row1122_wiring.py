@@ -174,6 +174,10 @@ def test_the_page_has_the_panel_before_the_composer():
 
 
 def test_the_panel_lines_up_with_the_composer():
+    # Both sit in the chat's foot, which sets the one column they share.
+    foot = PAGE[PAGE.index('class="chat-dock"') :]
+    assert foot.index('id="projectPanel"') < foot.index('class="composer"')
+    chat = (ROOT / "ui" / "chat.css").read_text(encoding="utf-8")
+    assert ".chat-dock {" in chat and "max-width: 768px" in chat
     css = (ROOT / "ui" / "projects.css").read_text(encoding="utf-8")
-    assert ".project-panel, #projectAttached, #projectDetach { margin-inline: 22px; }" in css
     assert "#projectDetach { align-self: flex-start; }" in css

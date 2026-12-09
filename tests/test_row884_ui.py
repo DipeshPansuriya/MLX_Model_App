@@ -5,12 +5,13 @@ from pathlib import Path
 
 from test_row874_ui import SERVER
 from test_ui_behaviour import needs_node, run
+from ui_files import style_text
 
 UI = Path(__file__).resolve().parent.parent / "ui"
 
 
 def test_a_hidden_switch_stays_hidden():
-    assert ".check[hidden] { display: none; }" in (UI / "style.css").read_text("utf-8")
+    assert ".check[hidden] { display: none; }" in style_text()
 
 
 CLIENT = """

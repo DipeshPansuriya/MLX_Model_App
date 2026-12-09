@@ -12,6 +12,7 @@ import stat
 from pathlib import Path
 
 import pytest
+from ui_files import style_text
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -198,7 +199,7 @@ def test_restart_after_a_failed_start_tries_that_set_again(tmp_path):
 
 # D8: a long name in a very narrow window ----------------------------------------- #
 def test_the_context_moves_under_the_name_when_very_narrow():
-    css = (ROOT / "ui" / "style.css").read_text(encoding="utf-8")
+    css = style_text()
     narrow = css[css.index("@media (max-width: 480px)") :]
     assert re.search(r"\.model-list li \{[^}]*flex-wrap: wrap", narrow)
     assert re.search(r"\.model-context \{[^}]*order: 1;[^}]*flex-basis: 100%", narrow)

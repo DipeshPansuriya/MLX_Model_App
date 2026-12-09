@@ -6,7 +6,8 @@ from test_row1092_chats_ui import ui
 from test_ui_behaviour import needs_node
 
 NOTES = """
-const notes = () => el("#messages").children.map((m) => m.children.map((c) => c.textContent));
+const notes = () => el("#messages").children.map((m) => m.children
+  .filter((c) => c.className !== "msg-actions").map((c) => c.textContent));
 """
 
 

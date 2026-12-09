@@ -404,11 +404,13 @@ for src in "${SOURCES[@]}"; do
     fi
 done
 if command -v node >/dev/null 2>&1; then
-    if node --check ui/app.js 2>/dev/null && node --check ui/download.js 2>/dev/null && node --check ui/projects.js 2>/dev/null; then
-        ok SA-14 "ui/app.js parses"
-    else
-        bad SA-14 "ui/app.js has a syntax error"
-    fi
+    for f in ui/core.js ui/server.js ui/config.js ui/loadtest.js ui/connect.js ui/models.js ui/markdown.js ui/chat.js ui/history.js ui/start.js ui/shell.js ui/app.js ui/download.js ui/features.js ui/projects.js; do
+        if node --check "$f" 2>/dev/null; then
+            ok SA-14 "$f parses"
+        else
+            bad SA-14 "$f has a syntax error"
+        fi
+    done
 else
     info SA-14 "node not available; JS syntax not checked"
 fi

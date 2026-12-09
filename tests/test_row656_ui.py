@@ -5,6 +5,8 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
+from ui_files import app_text
+
 ROOT = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location(
     "ui_behaviour_helpers", ROOT / "tests" / "test_ui_behaviour.py"
@@ -105,6 +107,6 @@ def test_a_hostile_name_is_escaped(tmp_path):
 
 
 def test_the_screen_still_has_search_and_copy():
-    script = (ROOT / "ui" / "app.js").read_text(encoding="utf-8")
+    script = app_text()
     assert 'createPicker("#serverModelSelect"' in script
     assert "navigator.clipboard.writeText" in script

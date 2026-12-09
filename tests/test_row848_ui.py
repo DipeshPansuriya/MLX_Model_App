@@ -5,10 +5,11 @@ from __future__ import annotations
 import re
 
 from test_ui_behaviour import ROOT, needs_node, run
+from ui_files import app_text
 
 PAGE = (ROOT / "ui" / "index.html").read_text("utf-8")
-SCRIPT = (ROOT / "ui" / "app.js").read_text("utf-8")
-ORDER = ["server", "chat", "models", "download", "config", "loadtest", "logs", "settings"]
+SCRIPT = app_text()
+ORDER = ["chat", "server", "logs", "config", "models", "download", "loadtest", "settings"]
 
 # A fake backend: GET answers come from ``routes``, every POST is kept in ``sent``.
 HELPERS = """
