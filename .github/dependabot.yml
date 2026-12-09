@@ -29,8 +29,13 @@ updates:
         patterns:
           - "*"
 
-  # Python runtime dependencies. The app has no requirements file, so the
-  # versions in docs and packaging are tracked here for visibility.
+  # Python runtime dependencies. Dependabot reads requirements.txt, the manifest
+  # of the app's own pin set. It does not see PINNED_PACKAGES in app.py, so a
+  # version PR here also needs app.py, the docs and the tests moved by hand.
+  #
+  # packaging/optiq-lock.txt is a separate, hash-pinned, reviewed set for the
+  # OptiQ engine's own venv (its SHA-256 is fixed in optiq_engine.py). It is
+  # excluded: a bump there fails the tests and breaks the OptiQ install.
   - package-ecosystem: "pip"
     directory: "/"
     schedule:
@@ -38,7 +43,22 @@ updates:
       day: "monday"
       time: "06:00"
       timezone: "Asia/Kolkata"
+    exclude-paths:
+      - "packaging/optiq-lock.txt"
     open-pull-requests-limit: 5
+    # Packages that must move together get one PR: mlx needs mlx-metal at the
+    # same version; transformers limits tokenizers and huggingface-hub.
+    groups:
+      mlx-runtime:
+        patterns:
+          - "mlx"
+          - "mlx-*"
+      hub-stack:
+        patterns:
+          - "huggingface-hub"
+          - "transformers"
+          - "tokenizers"
+          - "safetensors"
     commit-message:
       prefix: "deps"
       include: "scope"

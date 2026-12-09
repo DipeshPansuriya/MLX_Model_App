@@ -56,7 +56,7 @@ flowchart TD
 | Numeric, not lexical | `vt()` splits on `.`, `-`, `+`; digit runs become ints | `0.32.10 > 0.32.9` |
 | Missing installed version | Treated as older than any candidate | `None` → update |
 | Missing candidate | No update claimed | PyPI unreachable → no pill change |
-| Equal versions | No update | `0.32.4` vs `0.32.4` → up to date |
+| Equal versions | No update | `0.32.5` vs `0.32.5` → up to date |
 | No channel | Never claims an app update | `local build` |
 
 ## Rendered outcomes
@@ -74,9 +74,9 @@ flowchart TD
 
 | Field | Value |
 |---|---|
-| MLX installed / latest | `0.32.4` / `0.32.4` |
+| MLX installed / latest | `0.32.5` / `0.32.5` |
 | MLX-LM installed / latest | `0.32.2` / `0.32.2` |
-| huggingface-hub | `2.4.0` |
+| huggingface-hub | `2.5.0` |
 | App version | `2.0.0` |
 | Channel without env var | `local build` |
 | Channel with 2.1.0 manifest | `update → 2.1.0`, panel visible |

@@ -310,7 +310,7 @@ A served model's card carries a green `served` tag.
 - Application panel: version, latest release, channel, Python, hardware, last check,
   plus an **App update available** panel when the manifest is newer.
 - Runtime packages panel: MLX, MLX-LM, huggingface-hub with version and pill;
-  **Install / Update** installs `mlx`, `mlx-lm` and `huggingface-hub` 2.4.0 (newer
+  **Install / Update** installs `mlx`, `mlx-lm` and `huggingface-hub` 2.5.0 (newer
   versions are kept), streaming output into a console; the hub row has an update pill.
 - Hint line states the conclusion in words: "Everything is installed and up to
   date." / "A newer MLX release is available on PyPI."

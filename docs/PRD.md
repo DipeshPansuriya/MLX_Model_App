@@ -66,7 +66,7 @@ single `pip` command typed by hand.
 ## 2. The worked example — the acceptance test of the whole idea
 
 A user installs `MLX.Studio-2.0.0.dmg`, drags the app to Applications, and opens
-it. The Setup tab reports MLX `0.32.4` and MLX-LM `0.32.2` as `up to date`. They
+it. The Setup tab reports MLX `0.32.5` and MLX-LM `0.32.2` as `up to date`. They
 open Download, search `qwen2.5-7b`, and download
 `mlx-community/Qwen2.5-7B-Instruct-1M-4bit`. They switch to Chat, press **Load**,
 watch the pill turn green, type a question, and read the answer as it streams,
@@ -178,7 +178,7 @@ person, one Mac, one process.
 
 | ID | Requirement | Acceptance |
 |---|---|---|
-| F27 | Show installed runtime versions | MLX, MLX-LM, huggingface-hub with a pill per row, including an update pill for the hub; Install / Update pins `huggingface-hub` 2.4.0 |
+| F27 | Show installed runtime versions | MLX, MLX-LM, huggingface-hub with a pill per row, including an update pill for the hub; Install / Update pins `huggingface-hub` 2.5.0 |
 | F28 | Compare against PyPI | `up to date`, `update → x.y.z`, or `missing` |
 | F29 | Badge when anything is outdated | `!` on the Setup nav item |
 | F30 | Install or update packages | pip runs, output streams into the panel, versions refresh after |

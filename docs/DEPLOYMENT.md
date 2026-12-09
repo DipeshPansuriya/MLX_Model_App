@@ -237,7 +237,7 @@ Trust limits are listed in [SECURITY.md](SECURITY.md) §5.
 
 | Channel | Mechanism |
 |---|---|
-| MLX packages | Installed versions compared with PyPI; install uses the pins in `app.py` (`mlx` 0.32.4, `mlx-lm` 0.32.2) and does not downgrade a newer one |
+| MLX packages | Installed versions compared with PyPI; install uses the pins in `app.py` (`mlx` 0.32.5, `mlx-lm` 0.32.2) and does not downgrade a newer one |
 | Application | A manifest at `MLX_STUDIO_UPDATE_URL`, for example the raw URL of `release/latest.json` |
 
 Without `MLX_STUDIO_UPDATE_URL` the app does not look for app updates. The app
