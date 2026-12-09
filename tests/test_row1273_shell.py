@@ -12,7 +12,8 @@ SECTIONS = {
     "workspace": ["chat"],
     "server": ["server", "logs", "config"],
     "models": ["models", "download", "loadtest"],
-    "settings": ["settings"],
+    "settings": ["settings", "files", "appearance", "shortcuts", "mac", "assistants"],
+    "help": ["help"],
 }
 
 
@@ -74,9 +75,9 @@ def test_widths_and_focus():
 
 
 PRELUDE = """
-const rail = ["workspace", "server", "models", "settings"].map((s) => {
+const rail = ["workspace", "server", "models", "settings", "help"].map((s) => {
   const b = element("rail-" + s); b.dataset.section = s; return b; });
-const groups = ["workspace", "server", "models", "settings"].map((s) => {
+const groups = ["workspace", "server", "models", "settings", "help"].map((s) => {
   const g = element("group-" + s); g.dataset.section = s; return g; });
 document.querySelectorAll = (s) => s === ".rail-btn" ? rail : s === ".side-group" ? groups : [];
 const shown = () => groups.filter((g) => !g.hidden).map((g) => g.dataset.section);

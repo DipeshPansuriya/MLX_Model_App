@@ -3,7 +3,8 @@ const SECTION_VIEWS = {
   workspace: ["chat"],
   server: ["server", "logs", "config"],
   models: ["models", "download", "loadtest"],
-  settings: ["settings"],
+  settings: ["settings", "files", "appearance", "shortcuts", "mac", "assistants"],
+  help: ["help"],
 };
 // rail and inset: what lies left of the sidebar panel.
 const SIDE = { min: 200, max: 360, start: 232, step: 16, rail: 52, inset: 8 };

@@ -74,7 +74,9 @@ def clone(target: Path) -> Path:
         "download.js",
         "download.css",
         "projects.js",
+        "settings.js",
         "projects.css",
+        "settings.css",
         "features.js",
         "features.css",
     ):
