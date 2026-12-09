@@ -1177,7 +1177,7 @@ class State:
                 "anthropic": self.server_anthropic,
                 # The alias the running server answers to, which a later save leaves.
                 "alias": self.server_alias,
-                "engines": [engine.view(APP_DIR) for engine in engines.REGISTRY],
+                "engines": _engine_cards(),
                 "last_engine": _last_engine(),
                 "last_anthropic": _last_anthropic(),
                 "last_background": _saved_backgrounds(),
@@ -1914,6 +1914,44 @@ def _port_refusal(port: int) -> str | None:
     """The server being replaced may hold the port; nothing else may."""
     running = STATE.server_proc is not None or _pid_alive(STATE.server_pid)
     return engine_runtime.port_problem(port, ours=STATE.server_pid if running else None)
+
+
+_engine_fit: dict[tuple, bool] = {}
+
+
+def _engine_model_count(engine: engines.Engine, repos: list[str]) -> int | None:
+    """How many installed models the engine could serve; None for one that never starts."""
+    if not engine.selectable:
+        return None
+    if not engine.direct:
+        return len(repos)
+    count = 0
+    for repo in repos:
+        snapshot = _snapshot_dir(repo)
+        try:
+            stamp = (engine.id, repo, snapshot.name, snapshot.stat().st_mtime_ns)
+        except OSError:
+            continue
+        if stamp not in _engine_fit:
+            try:
+                engine.check_model(repo, snapshot)
+                _engine_fit[stamp] = True
+            except engine_runtime.Refused:
+                _engine_fit[stamp] = False
+        count += _engine_fit[stamp]
+    return count
+
+
+def _engine_cards() -> list[dict]:
+    """Each engine for the Engines page: its state, build and how many models fit."""
+    repos = sorted(_complete_models())
+    cards = []
+    for engine in engines.REGISTRY:
+        view = engine.view(APP_DIR)
+        # The built in engine's build is the mlx-lm package it runs on.
+        build = view["version"] or (pkg_version("mlx-lm") if engine.id == "mlx" else None)
+        cards.append({**view, "build": build, "models": _engine_model_count(engine, repos)})
+    return cards
 
 
 def _engines_view(repo: str) -> list[dict]:

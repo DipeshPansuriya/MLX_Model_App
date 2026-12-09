@@ -442,34 +442,6 @@ function paintClientSettings(picked) {
   $("#copyClaude").hidden = !claude;
 }
 
-const ENGINE_STATES = { installed: "installed", not_installed: "not installed",
-  update: "update ready", broken: "broken: remove, or install again",
-  unsupported: "not supported on this Mac", unavailable: "not available yet" };
-
-function paintEngineCards(install) {
-  setHTML($("#engineCards"), engineList().filter((engine) => engine.id !== "mlx").map((engine) => {
-    const busy = !!install?.running && String(install.kind).startsWith(engine.id);
-    const off = install?.running ? " disabled" : "";
-    const button = (action, words, disabled = "") =>
-      `<button type="button" class="btn btn-mini" data-engine="${esc(engine.id)}" ` +
-      `data-action="${action}" aria-label="${words} ${esc(engine.name)}"${off || disabled}>` +
-      `${words}</button>`;
-    const unsupported = engine.state === "unsupported";
-    const serving = !!state.server?.running && runningEngine() === engine.id;
-    const note = !engine.installable ? engine.reason : unsupported ? engine.unsupported
-      : serving ? "Stop the API server to remove this engine." : "";
-    const buttons = !engine.installable ? "" :
-      button("install", "Install / Update",
-        unsupported || engine.state === "installed" ? " disabled" : "") +
-      (["installed", "update", "broken"].includes(engine.state)
-        ? button("remove", "Remove", serving ? " disabled" : "") : "");
-    return `<div class="kv-row"><span>${esc(engine.name)}</span>` +
-      `<span class="mono">${esc(engine.version || "—")}</span>` +
-      `<span class="pill">${busy ? "working…" : ENGINE_STATES[engine.state] || ""}</span>` +
-      `<span>${buttons}</span></div>` + (note ? `<p class="hint">${esc(note)}</p>` : "");
-  }).join(""));
-}
-
 async function changeEngine(engine, action) {
   if (action === "remove" && !confirm("Remove this engine? Your models stay.")) return;
   if (action === "install" && ["update", "broken"].includes(engineInfo(engine)?.state) &&
@@ -503,10 +475,6 @@ function wireEngines() {
   $("#engineAnthropic").addEventListener("change", () => {
     state.anthropic = $("#engineAnthropic").checked;
     serverCardChanged();
-  });
-  $("#engineCards").addEventListener("click", (event) => {
-    const button = event.target.closest?.("[data-engine]");
-    if (button) changeEngine(button.dataset.engine, button.dataset.action);
   });
   $("#copyKey").addEventListener("click", copyServerKey);
   $("#dshContext").addEventListener("input", () => paintClientSettings(engineInfo()));

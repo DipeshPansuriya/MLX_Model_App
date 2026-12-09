@@ -43,3 +43,11 @@
 .chev, .star { all: unset; cursor: pointer; width: 24px; height: 24px; text-align: center; line-height: 24px; border-radius: 6px; color: var(--text-2); }
 .star[aria-pressed="true"] { color: var(--amber); }
 .mrow:hover { background: var(--panel-2); }
+
+/* Engines page: one wide card per engine. */
+.eng-card { gap: 6px; }
+.eng-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.eng-name { flex: 1; min-width: 160px; }
+.eng-actions { display: flex; gap: 6px; }
+.eng-more { padding-left: 36px; }
+.eng-list { margin: 0; padding-left: 18px; }
