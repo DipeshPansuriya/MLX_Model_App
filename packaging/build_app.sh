@@ -69,7 +69,7 @@ cp "$ROOT/feature_routes.py" "$APP/Contents/Resources/feature_routes.py"
 mkdir -p "$APP/Contents/Resources/packaging"
 cp "$ROOT/packaging/optiq-lock.txt" "$APP/Contents/Resources/packaging/optiq-lock.txt"
 mkdir -p "$APP/Contents/Resources/ui"
-cp "$ROOT/ui/index.html" "$ROOT/ui/style.css" "$ROOT/ui/shell.css" "$ROOT/ui/controls.css" "$ROOT/ui/chat.css" "$ROOT/ui/panels.css" "$ROOT/ui/core.js" "$ROOT/ui/server.js" "$ROOT/ui/config.js" "$ROOT/ui/loadtest.js" "$ROOT/ui/connect.js" "$ROOT/ui/models.js" "$ROOT/ui/markdown.js" "$ROOT/ui/chat.js" "$ROOT/ui/history.js" "$ROOT/ui/start.js" "$ROOT/ui/shell.js" "$ROOT/ui/app.js" "$ROOT/ui/download.js" "$ROOT/ui/download.css" "$ROOT/ui/projects.js" "$ROOT/ui/projects.css" "$ROOT/ui/features.js" "$ROOT/ui/features.css" "$APP/Contents/Resources/ui/"
+cp "$ROOT/ui/index.html" "$ROOT/ui/style.css" "$ROOT/ui/shell.css" "$ROOT/ui/controls.css" "$ROOT/ui/chat.css" "$ROOT/ui/panels.css" "$ROOT/ui/core.js" "$ROOT/ui/server.js" "$ROOT/ui/config.js" "$ROOT/ui/loadtest.js" "$ROOT/ui/connect.js" "$ROOT/ui/models.js" "$ROOT/ui/markdown.js" "$ROOT/ui/chat.js" "$ROOT/ui/history.js" "$ROOT/ui/start.js" "$ROOT/ui/shell.js" "$ROOT/ui/app.js" "$ROOT/ui/download.js" "$ROOT/ui/download.css" "$ROOT/ui/projects.js" "$ROOT/ui/projects.css" "$ROOT/ui/features.js" "$ROOT/ui/features.css" "$ROOT/ui/server.css" "$ROOT/ui/activity.js" "$ROOT/ui/activity.css" "$APP/Contents/Resources/ui/"
 cp "$HERE/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 
 # ── Info.plist ───────────────────────────────────────────────────────────────

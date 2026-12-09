@@ -244,3 +244,88 @@ async function resetConfig() {
   await loadConfig();
 }
 
+
+/* ───────────── form cards: port, key, start when the app opens ───────────── */
+const PORT_RULE = "Use a whole number from 1024 to 65535.";
+
+function renderServerForms(server) {
+  const input = $("#cfgPort");
+  if (!state.portTyped) input.value = String(server.wanted_port ?? server.port ?? "");
+  const waiting = portWaits(server);
+  setText($("#cfgPortNote"), waiting
+    ? `The server runs on port ${server.port}. Port ${server.wanted_port} is used after Apply changes.`
+    : `The server listens on port ${server.wanted_port ?? server.port ?? "—"}.`);
+  const own = server.key_mode === "own";
+  setText($("#cfgKeyState"), own ? "Your own key is used at every start."
+    : "A new key is made at every start.");
+  setText($("#cfgKeyPill"), own ? "own key" : "new each start");
+  setText($("#cfgKeyNote"), server.key_pending
+    ? "The key you chose is used after Apply changes." : "");
+  const mlx = (server.running ? runningEngine() : engineId()) === "mlx";
+  setText($("#cfgKeyEngine"), mlx ? "The MLX engine has no key. Choose OptiQ to use one." : "");
+  for (const id of ["#cfgKeyInput", "#cfgKeySet", "#cfgKeyGenerate", "#cfgKeyForget"]) $(id).disabled = mlx;
+  $("#cfgKeyCopy").disabled = !(server.running && server.ready && !mlx);
+  if (!state.openStartSaving) $("#cfgOpenStart").checked = !!server.open_start;
+}
+
+async function savePort() {
+  const raw = $("#cfgPort").value.trim();
+  const port = /^\d{1,5}$/.test(raw) ? Number(raw) : 0;
+  if (port < 1024 || port > 65535) {
+    setText($("#cfgPortError"), PORT_RULE);
+    return;
+  }
+  setText($("#cfgPortError"), "");
+  try {
+    await api("/api/server/config", { method: "POST", body: JSON.stringify({ port }) });
+    state.portTyped = false;
+    toast("Port saved");
+    refreshState();
+  } catch (err) { setText($("#cfgPortError"), err.message); }
+}
+
+// The key leaves the box as soon as it is read: it is never kept, shown or repeated.
+async function sendKey(action, body = {}) {
+  setText($("#cfgKeyError"), "");
+  try {
+    await api(`/api/server/key/${action}`, { method: "POST", body: JSON.stringify(body) });
+    toast({ set: "Key saved", generate: "New key saved", clear: "Your key was forgotten" }[action]);
+    refreshState();
+  } catch (err) { setText($("#cfgKeyError"), err.message); }
+}
+
+function useTypedKey() {
+  const box = $("#cfgKeyInput");
+  const key = box.value.trim();
+  box.value = "";
+  if (!key) { setText($("#cfgKeyError"), "Type a key first."); return; }
+  return sendKey("set", { key });
+}
+
+async function saveOpenStart() {
+  const box = $("#cfgOpenStart");
+  state.openStartSaving = true;
+  try {
+    await api("/api/server/config", { method: "POST", body: JSON.stringify({ open_start: box.checked }) });
+  } catch (err) { toast(err.message, true); }
+  state.openStartSaving = false;
+  refreshState();
+}
+
+function wireServerForms() {
+  // Whatever the markup says, a key is typed into a hidden field.
+  $("#cfgKeyInput").setAttribute("type", "password");
+  $("#cfgPort").addEventListener("input", () => {
+    state.portTyped = true;
+    setText($("#cfgPortError"), "");
+  });
+  $("#cfgPort").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); savePort(); }
+  });
+  $("#cfgPortSave").addEventListener("click", savePort);
+  $("#cfgKeySet").addEventListener("click", useTypedKey);
+  $("#cfgKeyGenerate").addEventListener("click", () => sendKey("generate"));
+  $("#cfgKeyForget").addEventListener("click", () => sendKey("clear"));
+  $("#cfgKeyCopy").addEventListener("click", copyServerKey);
+  $("#cfgOpenStart").addEventListener("change", saveOpenStart);
+}

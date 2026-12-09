@@ -77,6 +77,9 @@ def clone(target: Path) -> Path:
         "projects.css",
         "features.js",
         "features.css",
+        "server.css",
+        "activity.js",
+        "activity.css",
     ):
         shutil.copy(ROOT / "ui" / name, target / "ui" / name)
     for name in ("build_app.sh", "launcher.c", "release_manifest.py", "AppIcon.icns"):

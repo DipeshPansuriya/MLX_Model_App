@@ -1160,6 +1160,7 @@ class State:
                 "port": _server_port(),
                 "wanted_port": _wanted_port(),
                 "connections": _server_connections(),
+                "open_start": server_prefs()["open_start"],
                 "key_mode": _key_mode(),
                 "key_pending": _key_pending(),
                 "endpoint": f"http://{HOST}:{_server_port()}/v1",

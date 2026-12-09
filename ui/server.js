@@ -158,6 +158,8 @@ function render(snap) {
   const ready = models.filter((m) => m.complete !== false).map((m) => m.repo);
   state.readyModels = ready;
   paintServerCard();
+  renderSideServer(server);
+  renderServerForms(server);
   // A Restart button goes away with its notice: leave the focus on something that stays.
   if (held === $("#serverRestartBtn") && $("#serverNotice").hidden) spareControl().focus();
   renderToolsWarning(server);
@@ -170,6 +172,7 @@ function render(snap) {
   renderLoadTest(snap);
   globalThis.renderFeatures?.(snap);
   paintEngineCards(install);
+  globalThis.renderActivity?.(snap);
 }
 
 // target is the version the Install button would apply, if newer than current.
@@ -218,7 +221,8 @@ function serverSet() {
 function serverPending() {
   const server = state.server;
   return !!server?.running && (!sameSet(serverSet(), runningSet(server)) ||
-    engineChanged() || $("#serverBackground").checked !== !!server.background || !!server.settings_pending);
+    engineChanged() || $("#serverBackground").checked !== !!server.background ||
+    !!server.settings_pending || portWaits(server) || !!server.key_pending);
 }
 
 // The model fields of a start request.
@@ -537,3 +541,100 @@ function runningNames(server) {
   return `Running — ${runningSet(server).map(displayName).join(" and ")}`;
 }
 
+
+/* ───────────── the server card in the sidebar, the ready banner, the guide ───────────── */
+// "4bit", "8-bit" or "6-bit" in a model's name, said as "4-bit". Nothing when it has none.
+function quantOf(repo) {
+  const found = /(?:^|[-_.])(\d{1,2})-?bit(?![a-z0-9])/i.exec(shortName(repo));
+  return found ? `${found[1]}-bit` : "";
+}
+
+// A saved port that the running server has not taken yet.
+const portWaits = (server) =>
+  !!server?.running && server.wanted_port != null && server.port != null &&
+  server.wanted_port !== server.port;
+
+function connectionsWords(server) {
+  const n = server.connections;
+  if (!server.running || !server.ready || n == null) return "—";
+  return n === 0 ? "none connected" : `${n} connected`;
+}
+
+function renderSideServer(server) {
+  if (!server.running) state.stopping = false;
+  const failed = !!(server.running && server.load_failed);
+  const stopping = !!state.stopping && !!server.running;
+  const loading = !stopping && !failed && (!!server.starting || (!!server.running && !server.ready));
+  const ready = !!server.running && !!server.ready && !failed && !stopping;
+  const set = server.running ? runningSet(server) : serverSet();
+  const repo = set[0] || "";
+  const engine = server.running ? runningEngine() : engineId();
+  const engineName = engineInfo(engine)?.name || (engine === "mlx" ? "MLX" : engine);
+
+  const word = stopping ? "Stopping" : loading ? "Loading" : failed ? "Not loaded"
+    : server.running ? "Ready" : "Stopped";
+  setText($("#sideState"), word);
+  $("#sideDot").className = "dot " + (ready ? "dot-ok" : failed ? "dot-bad" : stopping || loading ? "dot-warn" : "");
+  const progress = $("#sideProgress");
+  progress.hidden = !(stopping || loading);
+  setText(progress, stopping ? "Stopping…" : loading ? `Loading ${repo ? displayName(repo) : "the model"}…` : "");
+
+  const button = $("#sideServerBtn");
+  setText(button, server.running || server.starting ? "Stop" : "Start");
+  button.disabled = !!state.stopping && !!server.running;
+  setText($("#sideEngine"), repo || server.running ? engineName : "—");
+  setText($("#sideModel"), repo ? displayName(repo) : "—");
+  const quant = $("#sideQuant");
+  const bits = repo ? quantOf(repo) : "";
+  quant.hidden = !bits;
+  setText(quant, bits);
+  setText($("#sideConnections"), connectionsWords(server));
+
+  // The banner on the Server page: only for a server that can answer.
+  $("#serverBanner").hidden = !ready;
+  setText($("#bannerText"), ready ? ` — ${repo ? displayName(repo) : "model"} on ${engineName}` : "");
+  paintGuide(server, ready);
+}
+
+function paintGuide(server, ready) {
+  const versions = state.snapshot?.versions || {};
+  const installed = !(versions.mlx_missing || versions.mlx_lm_missing);
+  const hasModel = (state.readyModels || []).length > 0;
+  const steps = { guideInstall: installed, guideModel: hasModel, guideStart: ready,
+    guideConnect: ready && (server.connections || 0) > 0 };
+  for (const [id, done] of Object.entries(steps)) $(`#${id}`).classList.toggle("done", done);
+  // A new user sees the guide once; the button brings it back.
+  if (!state.guideSeen && !(installed && hasModel)) {
+    state.guideSeen = true;
+    setGuide(true);
+  }
+}
+
+function setGuide(open) {
+  $("#guidePanel").hidden = !open;
+  $("#guideToggle").setAttribute("aria-expanded", String(open));
+}
+
+function pressSideServer() {
+  const server = state.server;
+  if (server?.running || server?.starting) {
+    state.stopping = true;
+    renderSideServer(server);
+    return stopServer();
+  }
+  showView("server");
+  if (serverSet().length) return openStartConfirm();
+}
+
+function wireServerCard() {
+  $("#sideServerBtn").addEventListener("click", pressSideServer);
+  $("#guideToggle").addEventListener("click", () => setGuide($("#guidePanel").hidden));
+  $("#guideGoInstall").addEventListener("click", () => showView("settings"));
+  $("#guideGoModel").addEventListener("click", () => showView("download"));
+  $("#guideGoStart").addEventListener("click", pressSideServer);
+  $("#guideGoConnect").addEventListener("click", async () => {
+    showView("server");
+    try { await navigator.clipboard.writeText($("#endpointText").textContent); toast("Endpoint copied"); }
+    catch (_) { toast("Copy failed", true); }
+  });
+}

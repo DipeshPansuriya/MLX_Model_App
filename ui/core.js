@@ -46,6 +46,10 @@ const state = {
   boxPick: {}, // clicks on that box, by engine
   serverStartError: "",
   serverSending: false,
+  stopping: false, // Stop was pressed and the server is still going down
+  guideSeen: false,
+  portTyped: false, // the port box holds an unsaved edit
+  openStartSaving: false,
   lastApplyNotice: null,
   view: "",
   // Test Connection: of the server with this pid, while it runs or what it found.
@@ -216,7 +220,7 @@ function showView(name) {
   paintShell(name);
   if (name === "chat" && state.view !== "chat" && typeof peekHistory === "function") peekHistory();
   if (location.hash.slice(1) !== name) location.hash = name;
-  if (name === "logs") loadLogs();
+  if (name === "logs") { loadLogs(); globalThis.loadRequests?.(); }
   if (name === "models") refreshModels();
   if (name === "download") loadCatalog();
   state.view = name;
