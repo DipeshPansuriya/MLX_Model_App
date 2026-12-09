@@ -138,6 +138,9 @@ BUNDLED = (
     "ui/download.css",
     "ui/features.js",
     "ui/features.css",
+    "ui/server.css",
+    "ui/activity.js",
+    "ui/activity.css",
 )
 
 VERSION_RE = re.compile(r"\d+\.\d+\.\d+")

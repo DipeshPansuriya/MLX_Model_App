@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="/controls.css" />
 <link rel="stylesheet" href="/chat.css" />
 <link rel="stylesheet" href="/panels.css" />
+<link rel="stylesheet" href="/server.css" />
+<link rel="stylesheet" href="/activity.css" />
 <link rel="stylesheet" href="/projects.css" />
 <link rel="stylesheet" href="/download.css" />
 <link rel="stylesheet" href="/features.css" />
@@ -90,6 +92,16 @@
     </div>
     <div class="side-group" data-section="server" role="group" aria-label="Server">
       <h2 class="side-label">Server</h2>
+      <div class="side-server" id="sideServer" role="group" aria-label="Server status">
+        <div class="side-server-top">
+          <span class="dot" id="sideDot" aria-hidden="true"></span><span class="side-state" id="sideState" role="status">Stopped</span>
+          <button type="button" class="btn btn-mini" id="sideServerBtn">Start</button>
+        </div>
+        <p class="side-progress" id="sideProgress" role="status" hidden></p>
+        <div class="side-fact"><span>Engine</span><span id="sideEngine">—</span></div>
+        <div class="side-fact"><span>Model</span><span class="side-model"><span id="sideModel">—</span><span class="quant mono" id="sideQuant" hidden></span></span></div>
+        <div class="side-fact"><span>Connections</span><span id="sideConnections">—</span></div>
+      </div>
       <button class="nav-item active" data-view="server" aria-current="page">
         <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3.5" width="14" height="5" rx="1.5"/><rect x="3" y="11.5" width="14" height="5" rx="1.5"/><path d="M6 6h.5M6 14h.5"/></svg><span>API Server</span>
       </button>
@@ -393,6 +405,22 @@
         </div>
       </header>
       <div class="scroll">
+        <div class="guide-bar">
+          <button type="button" class="btn btn-ghost" id="guideToggle" aria-expanded="false" aria-controls="guidePanel">Setup guide</button>
+        </div>
+        <div class="banner" id="serverBanner" role="status" hidden>
+          <span class="dot dot-ok" aria-hidden="true"></span>
+          <div><strong>Server is ready</strong><span class="banner-text" id="bannerText"></span></div>
+        </div>
+        <div class="panel guide" id="guidePanel" role="region" aria-label="Setup guide" hidden>
+          <div class="panel-head"><span>Get going in four steps</span></div>
+          <ol class="guide-steps">
+            <li id="guideInstall"><span class="guide-mark" aria-hidden="true"></span><span>Install MLX</span><button type="button" class="btn btn-mini" id="guideGoInstall">Open Setup</button></li>
+            <li id="guideModel"><span class="guide-mark" aria-hidden="true"></span><span>Get a model</span><button type="button" class="btn btn-mini" id="guideGoModel">Open Discover</button></li>
+            <li id="guideStart"><span class="guide-mark" aria-hidden="true"></span><span>Start the server</span><button type="button" class="btn btn-mini" id="guideGoStart">Start</button></li>
+            <li id="guideConnect"><span class="guide-mark" aria-hidden="true"></span><span>Connect your tool with the endpoint below</span><button type="button" class="btn btn-mini" id="guideGoConnect">Copy endpoint</button></li>
+          </ol>
+        </div>
         <div class="notice" id="serverNotice" role="alert" hidden>
           <div class="notice-body">
             <div class="notice-title">API server stopped</div>
@@ -619,7 +647,50 @@
         </div>
       </header>
       <div class="scroll">
-        <div class="panel">
+        <div class="panel form-card" id="cfgServerCard">
+          <div class="panel-head"><span>Server</span></div>
+          <div class="form-pair">
+            <div class="setting">
+              <label for="cfgHost">Host</label>
+              <select id="cfgHost" class="select" disabled aria-describedby="cfgHostNote"><option>127.0.0.1 (this Mac only)</option></select>
+            </div>
+            <div class="setting">
+              <label for="cfgPort">Port</label>
+              <input type="text" inputmode="numeric" class="input mono" id="cfgPort" maxlength="5" autocomplete="off" aria-describedby="cfgPortNote cfgPortError" />
+            </div>
+          </div>
+          <p class="hint" id="cfgHostNote">Other computers cannot connect. Only programs on this Mac can.</p>
+          <p class="hint" id="cfgPortNote" role="status"></p>
+          <p class="field-error" id="cfgPortError" role="alert"></p>
+          <div class="server-row">
+            <button type="button" class="btn btn-primary btn-soft" id="cfgPortSave">Save port</button>
+          </div>
+          <label class="check">
+            <input type="checkbox" role="switch" id="cfgOpenStart" aria-describedby="cfgOpenStartNote" />
+            <span>Start the server when MLX Studio opens</span>
+          </label>
+          <p class="hint" id="cfgOpenStartNote">The last model and engine start again. The memory check runs first, and nothing starts if the model does not fit.</p>
+        </div>
+        <div class="panel form-card" id="cfgKeyCard">
+          <div class="panel-head"><span>API key</span><span class="pill" id="cfgKeyPill"></span></div>
+          <p class="hint" id="cfgKeyState" role="status"></p>
+          <p class="hint" id="cfgKeyNote" role="status"></p>
+          <p class="field-error" id="cfgKeyEngine"></p>
+          <div class="setting">
+            <label for="cfgKeyInput">Use your own key</label>
+            <input type="password" class="input mono" id="cfgKeyInput" autocomplete="off" spellcheck="false" maxlength="140" placeholder="sk-optiq-…" aria-describedby="cfgKeyError" />
+            <p class="field-error" id="cfgKeyError" role="alert"></p>
+          </div>
+          <div class="server-row">
+            <button type="button" class="btn btn-soft" id="cfgKeySet">Use this key</button>
+            <button type="button" class="btn" id="cfgKeyGenerate">Generate a key</button>
+            <button type="button" class="btn" id="cfgKeyCopy">Copy key</button>
+            <button type="button" class="btn btn-ghost" id="cfgKeyForget">Forget my key</button>
+          </div>
+          <p class="hint">The key is saved in a private file on this Mac and is never shown. Only OptiQ uses a key; the MLX engine has none.</p>
+        </div>
+        <details class="panel" id="cfgAdvanced">
+          <summary class="panel-head"><span>Advanced: reply, cache and context limits</span></summary>
           <div class="setting page-picker">
             <label for="configModelSelectSearch">Settings for</label>
             <div class="picker">
@@ -766,7 +837,7 @@
               <button type="button" class="btn btn-primary btn-soft" id="configSaveBtn" disabled>Save</button>
               <button type="button" class="btn btn-ghost" id="configResetBtn" disabled>Reset this entry</button>
             </div>
-        </div>
+        </details>
       </div>
     </section>
 
@@ -899,6 +970,39 @@
         </div>
       </header>
       <div class="scroll">
+
+        <section class="req" id="requests" aria-labelledby="reqTitle">
+          <div class="req-head">
+            <h2 id="reqTitle">Requests from this app</h2>
+            <span class="hint">Chat requests this app sent to its own server. Other programs are not counted.</span>
+          </div>
+          <div class="req-tiles" id="reqTiles">
+            <div class="tile"><span class="tile-label">In flight</span><span class="tile-value mono" id="tile-in_flight">0</span><span class="tile-note">running now</span></div>
+            <div class="tile"><span class="tile-label">Requests</span><span class="tile-value mono" id="tile-requests">0</span><span class="tile-note">since start</span></div>
+            <div class="tile"><span class="tile-label">Completed</span><span class="tile-value mono" id="tile-completed">0</span><span class="tile-note">answered</span></div>
+            <div class="tile"><span class="tile-label">Errors</span><span class="tile-value mono" id="tile-errors">0</span><span class="tile-note">refused or cut short</span></div>
+            <div class="tile"><span class="tile-label">Average latency</span><span class="tile-value mono" id="tile-avg_latency_s">—</span><span class="tile-note">whole reply</span></div>
+            <div class="tile"><span class="tile-label">Throughput</span><span class="tile-value mono" id="tile-tokens_per_s">—</span><span class="tile-note">average speed</span></div>
+          </div>
+          <div class="req-bar" role="search">
+            <input type="search" class="input" id="reqSearch" maxlength="100" placeholder="Search model, engine or status" aria-label="Search requests" autocomplete="off" />
+            <select id="reqStatus" class="select" aria-label="Filter requests by status">
+              <option value="all">All</option>
+              <option value="completed">Completed</option>
+              <option value="errors">Errors</option>
+              <option value="running">In flight</option>
+            </select>
+            <button type="button" class="btn btn-ghost" id="reqRefresh">↻ Refresh</button>
+            <button type="button" class="btn btn-ghost" id="reqClear">Clear requests</button>
+          </div>
+          <div class="req-split">
+            <div class="req-listbox">
+              <ul class="req-list" id="reqList" aria-label="Requests"></ul>
+              <p class="hint" id="reqEmpty">No requests yet. Send a chat message and it appears here.</p>
+            </div>
+            <div class="req-detail panel" id="reqDetail" aria-live="polite"></div>
+          </div>
+        </section>
 
         <div class="panel">
           <div class="panel-head">
@@ -1268,6 +1372,7 @@
 <script src="/chat.js"></script>
 <script src="/history.js"></script>
 <script src="/start.js"></script>
+<script src="/activity.js"></script>
 <script src="/shell.js"></script>
 <script src="/settings.js"></script>
 <script src="/app.js"></script>

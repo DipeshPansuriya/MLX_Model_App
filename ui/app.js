@@ -2,6 +2,9 @@
 /* ───────────── wiring ───────────── */
 function wire() {
   wireEngines();
+  wireServerCard();
+  wireServerForms();
+  wireActivity();
   globalThis.wireFeatures?.();
   $("#testBtn").addEventListener("click", testConnection);
   $("#setDefault").addEventListener("click", setDefaultModel);

@@ -422,7 +422,7 @@ def environment_report() -> dict:
             "cache_dir": str(CACHE_DIR),
             "ui_dir": str(UI_DIR),
         },
-        "ports": {"app": PORT, "server": SERVER_PORT},
+        "ports": {"app": PORT, "server": _wanted_port()},
         "env": {
             "MLX_STUDIO_UPDATE_URL": APP_UPDATE_URL or "",
             "HF_TOKEN": "set" if os.environ.get("HF_TOKEN") else "",
@@ -1048,7 +1048,8 @@ class State:
         self.server_pid: int | None = None
         self.server_identity: str | None = None
         self.server_engine = "mlx"
-        self.server_port = SERVER_PORT  # of a direct engine's server; MLX: SERVER_PORT
+        self.server_port: int | None = None  # of the server that runs; None: SERVER_PORT
+        self.server_key_own = False  # the running server was given the user's own key
         self.server_snapshot: str | None = None  # the folder a direct engine serves
         # What --model was given, when not the repo id, and the alias if it is one.
         self.server_name: str | None = None
@@ -1168,6 +1169,11 @@ class State:
                     self.server_proc is not None or _pid_alive(self.server_pid)
                 ),
                 "port": _server_port(),
+                "wanted_port": _wanted_port(),
+                "connections": _server_connections(),
+                "open_start": server_prefs()["open_start"],
+                "key_mode": _key_mode(),
+                "key_pending": _key_pending(),
                 "endpoint": f"http://{HOST}:{_server_port()}/v1",
                 "engine": self.server_engine,
                 "anthropic": self.server_anthropic,
@@ -1376,12 +1382,13 @@ def _reply_stats(usage: dict, asked: float, first, ended: float, mode: str | Non
     }
 
 
-def stream_chat(
+def _stream_chat(
     repo: str,
     messages: list[dict],
     stop: threading.Event,
     system: str = "",
     own: dict | None = None,
+    track: dict | None = None,
 ):
     """Ask the running API server, yielding ``(event, data)`` for the browser.
 
@@ -1439,6 +1446,8 @@ def stream_chat(
                     return
                 continue
             tokens = data["usage"].get("completion_tokens") or pieces
+            if track is not None:  # what the request log shows and the reply does not
+                track.update(usage=data["usage"], finish=data["finish"])
             ended = time.monotonic()
             elapsed = max(ended - first, 1e-6) if first else 0
             mode = performance_in_force(repo)
@@ -1460,6 +1469,176 @@ def stream_chat(
             sock.shutdown(socket.SHUT_RDWR)
         conn.close()
         sock.close()
+
+
+def stream_chat(
+    repo: str,
+    messages: list[dict],
+    stop: threading.Event,
+    system: str = "",
+    own: dict | None = None,
+):
+    """``_stream_chat``, with the request written in this app's request log."""
+    shown = [{"role": "system", "content": system}, *messages] if system.strip() else messages
+    rid = request_begin("chat", repo, _running_engine().id, shown)
+    track: dict = {}
+    reply: list[str] = []
+    try:
+        for event, data in _stream_chat(repo, messages, stop, system, own, track):
+            if event == "token" and len(reply) < REQUEST_TEXT_MAX:
+                reply.append(data)  # kept only when request_end finds Save history on
+            elif event == "error":
+                request_end(rid, "error", error=str(data)[:300], text=["".join(reply), None])
+            elif event == "done":
+                request_end(
+                    rid,
+                    "stopped" if data["stopped"] else "completed",
+                    **_request_fields(data, track),
+                    text=["".join(reply), None],
+                )
+            yield event, data
+    finally:
+        request_end(rid, "stopped")  # the page went away before an answer: no change if ended
+
+
+# --------------------------------------------------------------------------- #
+# The request log: this app's own requests to its API server, in memory only
+# --------------------------------------------------------------------------- #
+REQUEST_LOG_MAX = 200
+REQUEST_TEXT_MAX = 20_000
+REQUEST_LOG: collections.deque = collections.deque(maxlen=REQUEST_LOG_MAX)
+REQUEST_LOCK = threading.Lock()
+REQUEST_TOTALS: dict = {}
+
+
+def _request_reset_totals() -> None:
+    REQUEST_TOTALS.update(
+        in_flight=0, requests=0, completed=0, errors=0, latency=[0.0, 0], speed=[0.0, 0]
+    )
+
+
+_request_reset_totals()
+
+
+def _text_kept() -> bool:
+    return ui_settings()["save_history"] == "on"
+
+
+def _clip(text: str) -> str:
+    return text if len(text) <= REQUEST_TEXT_MAX else "…" + text[-REQUEST_TEXT_MAX:]
+
+
+def request_begin(kind: str, repo: str, engine: str, messages: list[dict]) -> int:
+    """Open a row for a request just sent; returns its id."""
+    prompt = "\n\n".join(f"[{m.get('role')}] {m.get('content')}" for m in messages)
+    with REQUEST_LOCK:
+        REQUEST_TOTALS["requests"] += 1
+        REQUEST_TOTALS["in_flight"] += 1
+        rid = REQUEST_TOTALS["requests"]
+        REQUEST_LOG.append(
+            {
+                "id": rid,
+                "kind": kind,
+                "at": datetime.now().strftime("%H:%M:%S"),
+                "model": repo,
+                "engine": engine,
+                "status": "running",
+                "_prompt": _clip(prompt) if _text_kept() else "",
+                "_reply": "",
+            }
+        )
+    return rid
+
+
+def request_end(rid: int, status: str, text=None, **fields) -> None:
+    """Close the row. Only the first ending counts; later calls change nothing."""
+    with REQUEST_LOCK:
+        row = next((r for r in REQUEST_LOG if r["id"] == rid), None)
+        if row is None or row["status"] != "running":
+            return
+        row.update(fields, status=status)
+        if text and _text_kept():
+            row["_reply"] = _clip(text[0])
+        totals = REQUEST_TOTALS
+        totals["in_flight"] -= 1
+        totals["errors" if status == "error" else "completed"] += 1
+        if status != "error" and fields.get("elapsed_s") is not None:
+            totals["latency"][0] += fields["elapsed_s"]
+            totals["latency"][1] += 1
+        if status != "error" and fields.get("tps"):
+            totals["speed"][0] += fields["tps"]
+            totals["speed"][1] += 1
+
+
+def _request_fields(done: dict, track: dict) -> dict:
+    """The figures of an answered reply, from the done event and the server's usage."""
+    stats, usage = done.get("stats") or {}, track.get("usage") or {}
+    cached = (usage.get("prompt_tokens_details") or {}).get("cached_tokens")
+    return {
+        "first_s": stats.get("first_s"),
+        "elapsed_s": done.get("elapsed"),
+        "prompt_tokens": stats.get("prompt_tokens"),
+        "reply_tokens": stats.get("reply_tokens") or done.get("tokens"),
+        "cached_tokens": cached if type(cached) is int and cached >= 0 else None,
+        "tps": done.get("tps") or None,
+        "stop_reason": track.get("finish"),
+        "mode": stats.get("mode"),
+    }
+
+
+def request_tiles() -> dict:
+    with REQUEST_LOCK:
+        t = REQUEST_TOTALS
+        mean = lambda pair: round(pair[0] / pair[1], 2) if pair[1] else None  # noqa: E731
+        return {
+            "in_flight": t["in_flight"],
+            "requests": t["requests"],
+            "completed": t["completed"],
+            "errors": t["errors"],
+            "avg_latency_s": mean(t["latency"]),
+            "tokens_per_s": mean(t["speed"]),
+        }
+
+
+def _request_row(row: dict, text: bool = False) -> dict:
+    out = {k: v for k, v in row.items() if not k.startswith("_")}
+    if text:
+        kept = _text_kept()
+        out.update(
+            prompt=row["_prompt"] if kept else "",
+            reply=row["_reply"] if kept else "",
+            text_kept=kept,
+        )
+    return out
+
+
+def request_list() -> list[dict]:
+    """The newest request first, without the prompt and reply text."""
+    with REQUEST_LOCK:
+        return [_request_row(row) for row in reversed(REQUEST_LOG)]
+
+
+def request_detail(ident) -> tuple[int, dict]:
+    if not (isinstance(ident, str) and ident.isdigit() and len(ident) < 10):
+        return 400, {"error": "id must be a number"}
+    with REQUEST_LOCK:
+        row = next((r for r in REQUEST_LOG if r["id"] == int(ident)), None)
+        if row is None:
+            return 404, {"error": "That request is no longer in the list."}
+        return 200, _request_row(row, text=True)
+
+
+def request_forget_text() -> None:
+    """Drop every prompt and reply held: Save history was switched off."""
+    with REQUEST_LOCK:
+        for row in REQUEST_LOG:
+            row["_prompt"] = row["_reply"] = ""
+
+
+def request_clear() -> None:
+    with REQUEST_LOCK:
+        REQUEST_LOG.clear()
+        _request_reset_totals()
 
 
 # --------------------------------------------------------------------------- #
@@ -1828,7 +2007,220 @@ def _running_engine() -> engines.Engine:
 
 
 def _server_port() -> int:
-    return STATE.server_port if _running_engine().direct else SERVER_PORT
+    """The port of the running server; when none runs, the one the next start uses."""
+    if STATE.server_proc is not None or _pid_alive(STATE.server_pid):
+        return STATE.server_port or SERVER_PORT
+    return _wanted_port()
+
+
+# --------------------------------------------------------------------------- #
+# What the user chose for the server: port, start when the app opens (row 1843)
+# --------------------------------------------------------------------------- #
+SERVER_PREFS_MAX_BYTES = 4096
+PORT_LOWEST = 1024
+
+
+def _server_prefs_file() -> Path:
+    return APP_DIR / "server-prefs.json"
+
+
+def _port_value_problem(port) -> str | None:
+    """Why ``port`` can never be the server's, from its value alone."""
+    if type(port) is not int or not PORT_LOWEST <= port <= 65535:
+        return f"The port must be a whole number from {PORT_LOWEST} to 65535."
+    if port == PORT or port in engines.optiq_engine.RESERVED_PORTS:
+        return f"Port {port} is used by this app itself. Choose another port."
+    return None
+
+
+def server_prefs() -> dict:
+    """The saved choices, each falling back to its default. Never raises."""
+    prefs = {"port": None, "open_start": False}  # port None: the engine's own
+    try:
+        data = json.loads(_read_small(_server_prefs_file(), SERVER_PREFS_MAX_BYTES))
+    except Exception:  # parsing can fail in more ways than ValueError
+        return prefs
+    if isinstance(data, dict):
+        if _port_value_problem(data.get("port")) is None:
+            prefs["port"] = data["port"]
+        if type(data.get("open_start")) is bool:
+            prefs["open_start"] = data["open_start"]
+    return prefs
+
+
+def _write_server_prefs(changes: dict) -> None:
+    """Merge checked ``changes`` into the saved choices."""
+    with SETTINGS_LOCK:
+        APP_DIR.mkdir(parents=True, exist_ok=True)
+        _write_private(_server_prefs_file(), json.dumps({**server_prefs(), **changes}))
+
+
+def _wanted_port(engine: engines.Engine | None = None) -> int:
+    """The saved port, else the engine's own (MLX: SERVER_PORT)."""
+    saved = server_prefs()["port"]
+    if saved is not None:
+        return saved
+    return engine.port if engine is not None and engine.direct else SERVER_PORT
+
+
+def _port_choice_problem(port) -> tuple[int, str] | None:
+    """``(status, why)`` when ``port`` may not be saved: a bad value, or someone uses it."""
+    if why := _port_value_problem(port):
+        return 400, why
+    running = STATE.server_proc is not None or _pid_alive(STATE.server_pid)
+    mine = STATE.server_pid if running and (STATE.server_port or SERVER_PORT) == port else None
+    if why := engine_runtime.port_problem(port, ours=mine):
+        return 409, why
+    return None
+
+
+CONNECTIONS_KEPT_SECONDS = 5
+_CONNECTIONS_SEEN: dict = {"pid": None, "at": 0.0, "count": None}
+
+
+def _count_connections(pid: int, run=subprocess.run) -> int | None:
+    """Open connections of the server process ``pid``; None when ``lsof`` cannot say."""
+    try:
+        done = run(
+            [engine_runtime.LSOF, "-nP", "-a", "-p", str(pid), "-iTCP", "-sTCP:ESTABLISHED", "-Fn"],
+            capture_output=True,
+            text=True,
+            timeout=3,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode not in (0, 1):
+        return None
+    return sum(1 for line in done.stdout.splitlines() if line.startswith("n"))
+
+
+def _server_connections() -> int | None:
+    """The connections of a ready server, asked at most every few seconds."""
+    pid = STATE.server_pid
+    if not pid or STATE.server_verdict != "ready" or not _pid_alive(pid):
+        return None
+    now = time.monotonic()
+    seen = _CONNECTIONS_SEEN
+    if seen["pid"] != pid or now - seen["at"] >= CONNECTIONS_KEPT_SECONDS:
+        seen.update(pid=pid, at=now, count=_count_connections(pid))
+    return seen["count"]
+
+
+def server_config_view() -> dict:
+    prefs = server_prefs()
+    return {
+        **prefs,
+        "port": _wanted_port(),
+        "host": HOST,
+        "running_port": _server_port(),
+        "key_mode": _key_mode(),
+    }
+
+
+def server_config_change(body: dict) -> tuple[int, dict]:
+    """Save the port and the open-start choice. A running server keeps its port."""
+    changes = {}
+    if "port" in body:
+        if problem := _port_choice_problem(body["port"]):
+            return problem[0], {"error": problem[1]}
+        changes["port"] = body["port"]
+    if "open_start" in body:
+        if type(body["open_start"]) is not bool:
+            return 400, {"error": "open_start must be true or false"}
+        changes["open_start"] = body["open_start"]
+    if not changes:
+        return 400, {"error": "nothing to change"}
+    try:
+        _write_server_prefs(changes)
+    except OSError as exc:
+        return 500, {"error": f"could not save the choice: {exc.strerror}"}
+    log_app("info", "server choices saved", **{k: v for k, v in changes.items()})
+    return 200, {"ok": True, **server_config_view()}
+
+
+def start_when_opened() -> str | None:
+    """Start what ran last when the user asked for it. None: a start was begun.
+
+    Otherwise the reason it did not. The fit check runs first; a model that does not
+    fit, or a busy port, starts nothing and leaves its reason on the Server page.
+    """
+    if not server_prefs()["open_start"]:
+        return "off"
+    if STATE.server_proc is not None or _pid_alive(STATE.server_pid):
+        return "A server is already running."
+    repo = next(iter(_last_models()), "")
+    if not repo:
+        return "no model has been started yet"
+    app, engine_id = sys.modules[__name__], _last_engine()
+    why = (
+        login_agent._engine_problem(app, engine_id, repo)
+        or login_agent._memory_problem(app, repo)
+        or _port_refusal(_wanted_port(engines.get(engine_id)))
+    )
+    if why:
+        STATE.server_down_notice = f"The API server did not start when the app opened: {why}"
+        log_activity("server", repo, "failed", f"not started when the app opened: {why}")
+        return why
+    background = _saved_backgrounds().get(engine_id, engine_id != "mlx")
+    options = () if engine_id == "mlx" else (engine_id, _last_anthropic())
+    with STATE.lock:
+        STATE.server_pending.append(repo)
+        ticket = STATE.server_stops
+    threading.Thread(
+        target=worker_server_start, args=(repo, background, ticket, *options), daemon=True
+    ).start()
+    log_activity("server", repo, "info", "starting because the app opened")
+    return None
+
+
+# --------------------------------------------------------------------------- #
+# The server key the user made or typed (row 1843). Only OptiQ has a key.
+# --------------------------------------------------------------------------- #
+def _own_key_file() -> Path:
+    return APP_DIR / "server-own.key"
+
+
+def _own_key() -> str | None:
+    """The user's key, or None: none saved, or its file is open to others."""
+    return engines.OPTIQ.read_key(_own_key_file())
+
+
+def _key_mode() -> str:
+    return "own" if _own_key() else "new"
+
+
+def _key_pending() -> bool:
+    """The running server's key is not the one the next start would use."""
+    engine = _running_engine()
+    if not engine.direct or not (STATE.server_proc is not None or _pid_alive(STATE.server_pid)):
+        return False
+    own = _own_key()
+    if own is None:
+        return STATE.server_key_own
+    return engine.read_key(_key_file()) != own
+
+
+def server_key_change(path: str, body: dict) -> tuple[int, dict]:
+    """Make, set or forget the user's own key. The key is never in the answer."""
+    action = path.rsplit("/", 1)[1]
+    try:
+        if action == "generate":
+            engine_runtime.write_key(_own_key_file(), engines.OPTIQ.new_key())
+        elif action == "set":
+            key = body.get("key")
+            if not (isinstance(key, str) and engines.optiq_engine.KEY_SHAPE.fullmatch(key)):
+                return 400, {
+                    "error": "A key starts with sk-optiq- and has 32 to 128 letters, "
+                    "digits, dashes or underscores after it. Nothing was saved."
+                }
+            engine_runtime.write_key(_own_key_file(), key)
+        else:
+            _own_key_file().unlink(missing_ok=True)
+    except OSError as exc:
+        return 500, {"error": f"could not change the key: {exc.strerror}"}
+    log_app("info", f"server key {action}", mode=_key_mode())  # the word, never the key
+    return 200, {"ok": True, "mode": _key_mode(), "pending": _key_pending()}
 
 
 def _key_file() -> Path:
@@ -1840,14 +2232,17 @@ def _still_our_server(pid: int | None, repo: str | None) -> bool | None:
     """``_is_our_server`` for the engine that was started."""
     engine = _running_engine()
     if not engine.direct:
-        return _is_our_server(pid, repo, STATE.server_identity, name=STATE.server_name)
+        return _is_our_server(
+            pid, repo, STATE.server_identity, STATE.server_port, name=STATE.server_name
+        )
     # A server kept from 2.0.13 was given the snapshot folder itself.
     mark = engine.identity(STATE.server_name or STATE.server_snapshot)
     return _is_our_server(pid, repo, STATE.server_identity, STATE.server_port, direct=mark)
 
 
 def _reset_engine() -> None:
-    STATE.server_engine, STATE.server_port = "mlx", SERVER_PORT
+    STATE.server_engine, STATE.server_port = "mlx", None
+    STATE.server_key_own = False
     STATE.server_snapshot = STATE.server_verdict = None
     STATE.server_name = STATE.server_alias = None
     STATE.server_anthropic = False
@@ -1865,7 +2260,7 @@ def _engine_refusal(engine_id, repos: list[str], port_too: bool = True) -> str |
     if why := _install_refusal(engine):
         return why
     if not engine.direct:
-        return _port_refusal(SERVER_PORT) if port_too else None
+        return _port_refusal(_wanted_port()) if port_too else None
     if len(repos) > 1:
         return f"{engine.name} serves one model. Remove the second one."
     try:
@@ -1873,7 +2268,7 @@ def _engine_refusal(engine_id, repos: list[str], port_too: bool = True) -> str |
         engine.check_model(repos[0], _snapshot_dir(repos[0]))
     except engine_runtime.Refused as exc:
         return str(exc)
-    return _port_refusal(engine.port) if port_too else None
+    return _port_refusal(_wanted_port(engine)) if port_too else None
 
 
 def _install_refusal(engine: engines.Engine) -> str | None:
@@ -1984,7 +2379,7 @@ def _chat_problem(repo: str) -> str | None:
     elif _running_engine().direct:
         running = _still_our_server(pid, first)
     else:
-        running = _is_our_server(pid, first, identity, name=name)
+        running = _is_our_server(pid, first, identity, STATE.server_port, name=name)
     if not running:
         return "Start the API server first (API Server page)."
     # Chat is only for the model the server was started with.
@@ -2184,6 +2579,8 @@ def save_ui(changes: dict) -> None:
     with SETTINGS_LOCK:
         shared, models, load_test, ui = _read_all_settings()
         _store_settings(shared, models, load_test, {**ui, **changes})
+    if changes.get("save_history") == "off":
+        request_forget_text()
 
 
 # --------------------------------------------------------------------------- #
@@ -2968,7 +3365,8 @@ def _launch_server(
     # Before the alias is read: a save in between then asks for a restart.
     stamp = _launch_stamp(engines.MLX, settings, repo)
     alias = model_aliases().get(repo)
-    cmd = _server_command(alias or repo, settings, SERVER_PORT, performance_flags(repo)[0])
+    STATE.server_port = _wanted_port()
+    cmd = _server_command(alias or repo, settings, STATE.server_port, performance_flags(repo)[0])
     env = _server_env()
     # Its own folder as the working directory: ``-m`` looks for modules there first.
     cwd = APP_DIR
@@ -3007,10 +3405,11 @@ def _launch_direct(
     alias = model_aliases().get(repo)
     # Never the snapshot's path: the engine lists what --model was given.
     name = alias or model_info.served_name(repo)
+    port = _wanted_port(engine)
     command = engine.command(
         engine.program(APP_DIR),
         name,
-        engine.port,
+        port,
         settings=_direct_settings(settings),
         performance=performance_flags(repo)[0],
         origins=f"http://{HOST}:{PORT}",
@@ -3018,13 +3417,15 @@ def _launch_direct(
     )
     root = APP_DIR / "engines" / engine.id / "run"
     # The default model keeps one key while it starts at login, so clients stay set up.
-    key = login_agent.client_key(sys.modules[__name__], engine.id, repo) or engine.new_key()
+    own = _own_key() if engine.id == engines.OPTIQ.id else None
+    key = own or login_agent.client_key(sys.modules[__name__], engine.id, repo) or engine.new_key()
     env = engine.environment(root, key)
     engines.link_model(root, name, snapshot)
     engine_runtime.write_key(_key_file(), key)
     STATE.server_started_with = stamp
     STATE.server_name, STATE.server_alias = name, alias
-    STATE.server_engine, STATE.server_port = engine.id, engine.port
+    STATE.server_engine, STATE.server_port = engine.id, port
+    STATE.server_key_own = bool(own)
     STATE.server_snapshot, STATE.server_verdict = str(snapshot), None
     STATE.server_anthropic = engine.anthropic and anthropic
     proc = _spawn_server(command, env, [repo], background, previous, cwd=str(root))
@@ -3225,6 +3626,8 @@ def restore_server_state() -> None:
         STATE.server_engine, STATE.server_port = engine.id, data["port"]
         STATE.server_snapshot, STATE.server_verdict = data.get("snapshot"), None
         STATE.server_anthropic = data.get("anthropic") is True
+    elif type(data.get("port")) is int and _port_value_problem(data["port"]) is None:
+        STATE.server_port = data["port"]
     STATE.server_pid = pid
     STATE.server_identity = data.get("started")
     STATE.server_name = name
@@ -4160,6 +4563,16 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/autostart":
             self._json(login_agent.status(sys.modules[__name__]))
             return
+        if path == "/api/server/config":
+            self._json(server_config_view())
+            return
+        if path == "/api/requests":
+            if "id" in query:
+                code, answer = request_detail(query["id"][0])
+                self._json(answer, code)
+            else:
+                self._json({"tiles": request_tiles(), "requests": request_list()})
+            return
         if path == "/api/projects" or path.startswith("/api/projects/"):
             code, answer = project_routes.handle_get(sys.modules[__name__], path, query)
             self._json(answer, code)
@@ -4421,6 +4834,21 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"ok": True, "background": background})
             return
 
+        if path == "/api/server/config":
+            code, answer = server_config_change(body)
+            self._json(answer, code)
+            return
+
+        if path == "/api/requests/clear":
+            request_clear()
+            self._json({"ok": True})
+            return
+
+        if path in ("/api/server/key/generate", "/api/server/key/set", "/api/server/key/clear"):
+            code, answer = server_key_change(path, body)
+            self._json(answer, code)
+            return
+
         if path == "/api/server/stop":
             # worker_server_start logs the stop once its output pump exits.
             STATE.cancel_pending_starts()
@@ -4497,6 +4925,10 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/server/key":
             # Only when asked, only while our server alone holds the port; never logged.
+            running = STATE.server_proc is not None or _pid_alive(STATE.server_pid)
+            if not running and (own := _own_key()):
+                self._json({"key": own})  # the user's own key, before any start
+                return
             if not (_running_engine().direct and STATE.server_verdict == "ready"):
                 self._json(
                     {
@@ -4923,6 +5355,7 @@ def main() -> None:
     threading.Thread(target=worker_check_versions, daemon=True).start()
     log_activity("app", "-", "info", f"{APP_NAME} {APP_VERSION} launched")
     restore_server_state()
+    start_when_opened()
     login_agent.refresh(sys.modules[__name__])  # the app may have moved
     restore_loadtest()
 

@@ -455,7 +455,7 @@ def _start(app, record: dict, seconds: float, sleep) -> tuple[str, str | None]:
     if why := (
         _password_problem(engine)
         or _memory_problem(app, repo)
-        or app.engine_runtime.port_problem(engine.port)
+        or app.engine_runtime.port_problem(app._wanted_port(engine))
     ):
         return "skipped", why
     try:

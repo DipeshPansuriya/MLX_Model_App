@@ -45,7 +45,7 @@ fi
 rm -rf "$ROOT/__pycache__" 2>/dev/null
 
 if command -v node >/dev/null 2>&1; then
-    for f in ui/core.js ui/server.js ui/config.js ui/loadtest.js ui/connect.js ui/models.js ui/markdown.js ui/chat.js ui/history.js ui/start.js ui/shell.js ui/app.js ui/download.js ui/features.js ui/projects.js ui/settings.js; do
+    for f in ui/core.js ui/server.js ui/config.js ui/loadtest.js ui/connect.js ui/models.js ui/markdown.js ui/chat.js ui/history.js ui/start.js ui/shell.js ui/app.js ui/download.js ui/features.js ui/activity.js ui/projects.js ui/settings.js; do
         if ! node --check "$f" 2>/dev/null; then
             echo "pre-commit: $f has a syntax error" >&2
             exit 1

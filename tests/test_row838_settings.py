@@ -254,7 +254,7 @@ class TestChatReplyCap:
             write(app_module, {"chat_max_reply_tokens": value})
         assert app_module.chat_settings()["max_tokens"] == sent
         assert app_module.CHAT_SETTINGS["max_tokens"] == 2048
-        assert "chat_settings" in app_module.stream_chat.__code__.co_names
+        assert "chat_settings" in app_module._stream_chat.__code__.co_names
 
 
 class TestSnapshot:
