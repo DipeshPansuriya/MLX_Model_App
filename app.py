@@ -1159,6 +1159,7 @@ class State:
                 "mlx_lm_missing": not mlx_lm_v,
             },
             "models": models,
+            "favourites": favourite_models(),
             "server": {
                 "running": self.server_proc is not None or _pid_alive(self.server_pid),
                 "repo": self.server_repo,
@@ -2229,6 +2230,36 @@ def _cached_repos() -> list[str]:
         return []
     prefix = "models--"
     return sorted(n.removeprefix(prefix).replace("--", "/") for n in names if n.startswith(prefix))
+
+
+FAVOURITES_MAX = 200
+
+
+def _favourites_of(ui: dict) -> list[str]:
+    raw = ui.get("favourites")
+    if not isinstance(raw, list):
+        return []
+    return [repo for repo in raw if _valid_repo(repo)][:FAVOURITES_MAX]
+
+
+def favourite_models() -> list[str]:
+    """The model ids the user starred, in the order starred: ``ui.favourites``."""
+    return _favourites_of(_read_all_settings()[3])
+
+
+def save_favourite(repo, on: bool) -> str | None:
+    """Star or unstar ``repo``. Returns why not, changing nothing."""
+    if not _valid_repo(repo):
+        return "repo must be a model id"
+    with SETTINGS_LOCK:
+        shared, models, load_test, ui = _read_all_settings()
+        found = [other for other in _favourites_of(ui) if other != repo]
+        if on:
+            if len(found) >= FAVOURITES_MAX:
+                return f"at most {FAVOURITES_MAX} favourites: remove one first"
+            found.append(repo)
+        _store_settings(shared, models, load_test, {**ui, "favourites": found})
+    return None
 
 
 def save_alias(repo: str, alias: str | None) -> str | None:
@@ -3964,6 +3995,7 @@ REPO_ROUTES = frozenset(
         "/api/server/start",
         "/api/loadtest/start",
         "/api/models/alias",
+        "/api/models/favourite",
     }
 )
 
@@ -4497,6 +4529,21 @@ class Handler(BaseHTTPRequestHandler):
                 problem = str(exc)
             except OSError as exc:
                 self._json({"error": f"could not save the alias: {exc.strerror}"}, 500)
+                return
+            if problem:
+                self._json({"error": problem}, 400)
+                return
+            self._json({"ok": True})
+            return
+
+        if path == "/api/models/favourite":
+            if not isinstance(body.get("on"), bool):
+                self._json({"error": "on must be true or false"}, 400)
+                return
+            try:
+                problem = save_favourite(repo, body["on"])
+            except (ValueError, OSError) as exc:
+                self._json({"error": f"could not save the favourite: {exc}"}, 500)
                 return
             if problem:
                 self._json({"error": problem}, 400)

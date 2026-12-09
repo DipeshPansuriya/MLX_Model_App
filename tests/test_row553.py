@@ -45,8 +45,7 @@ def wait_for(check):
 CATALOG = (
     'state.catalog = [{ repo: "org/a", fit: "good", size_gb: 1, installed: false }];'
     " const wrap = document.querySelector('#catalogCards');"
-    " const btn = element('btn'); btn.dataset.catDownload = 'org/a';"
-    " wrap.querySelectorAll = (s) => s === '[data-cat-download]' ? [btn] : [];"
+    " const btn = { listeners: { click: () => wrap.querySelectorAll('[data-cat-download]')[0].listeners.click() } };"
     " const buttonHtml = () => wrap.innerHTML.match(/<button[^>]*data-cat-download[^>]*>[^<]*</)[0];"
     " const dl = (status) => snap({ downloads: [{ repo: 'org/a', status, pct: 1 }] });"
     " const show = (s) => { state.snapshot = s; render(s); renderCatalog(); };"
@@ -82,10 +81,11 @@ class TestCatalogueDownloadButton:
         out = run(
             tmp_path,
             CATALOG
-            + " respond = (path) => reply(path === '/api/catalog' ? { catalog: state.catalog, hardware: {} } : snap()); show(snap()); const before = wrap.writes;"
-            " await btn.listeners.click(); show(snap()); return [before, wrap.writes];",
+            + " respond = (path) => reply(path === '/api/catalog' ? { catalog: state.catalog, hardware: {} } : snap()); show(snap()); const before = buttonHtml();"
+            " await btn.listeners.click(); const clicked = buttonHtml(); show(snap());"
+            " return [before, clicked, buttonHtml()];",
         )
-        assert out[1] > out[0]
+        assert out[1].endswith(">Downloading…<") and out[2] == out[0]
 
 
 # V6 ------------------------------------------------------------------------- #

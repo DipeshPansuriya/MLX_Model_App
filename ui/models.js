@@ -270,7 +270,10 @@ function dom(tag, props = {}, ...kids) {
   const node = document.createElement(tag);
   if (props.cls) node.className = props.cls;
   if (props.text != null) node.textContent = String(props.text);
-  for (const [name, value] of Object.entries(props.attrs || {})) node.setAttribute(name, String(value));
+  for (const [name, value] of Object.entries(props.attrs || {})) {
+    if (name === "disabled") node.disabled = true;
+    else node.setAttribute(name, String(value));
+  }
   for (const [name, value] of Object.entries(props.data || {})) node.dataset[name] = String(value);
   for (const [name, fn] of Object.entries(props.on || {})) node.addEventListener(name, fn);
   for (const kid of kids.flat()) if (kid) node.appendChild(kid);
@@ -290,7 +293,10 @@ function fmtBytes(n) {
 function paintRows(wrap, signature, build) {
   if (wrap._sig === signature) return false;
   wrap._sig = signature;
+  const now = document.activeElement;
+  const key = wrap.contains?.(now) ? now.dataset?.key : "";
   wrap.replaceChildren(...build());
+  if (key) wrap.querySelector?.(`[data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
   return true;
 }
 

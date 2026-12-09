@@ -140,7 +140,8 @@ class TestSearchCards:
         out = searched(tmp_path, "{ repo: 'org/bare' }")
         assert "fit unknown" in out and "size not published" in out
         # The Hub was not asked, so nothing else is called unpublished.
-        assert out.count("not published") == 1
+        # Row 1844: the size is in the table cell and in the details line.
+        assert out.count("not published") == 2
         assert "undefined" not in out and "null" not in out
         assert re.search(r'data-cat-download="org/bare"\s*>Download<', out)
 

@@ -305,36 +305,40 @@
             <span class="muted" id="catalogHardware">—</span>
           </div>
           <div class="dl-controls">
+            <span class="muted" id="catalogCount" role="status"></span>
             <button class="btn btn-mini btn-ghost" type="button" id="picksBtn" hidden>Recommended only</button>
-            <select id="catalogFilter" class="select" aria-label="Filter models">
-              <option value="all">All models</option>
-              <optgroup label="This Mac">
-                <option value="best">Best for Mac</option>
-                <option value="great">Great fit</option>
-                <option value="good">Good fit</option>
-                <option value="tight">Tight fit</option>
-              </optgroup>
-              <optgroup label="Use">
-                <option value="Code">Code</option>
-                <option value="Reasoning">Reasoning</option>
-                <option value="Fast">Fast</option>
-              </optgroup>
-              <optgroup label="Task">
-                <option value="Text">Text</option>
-                <option value="Vision">Vision</option>
-                <option value="Speech to text">Speech to text</option>
-                <option value="Speech and audio">Speech and audio</option>
-                <option value="Embedding">Embedding</option>
-              </optgroup>
+            <select id="catalogFilter" class="select" aria-label="Type of model">
+              <option value="all">All types</option>
+              <option value="Text">Text</option>
+              <option value="Vision">Vision</option>
+              <option value="Speech to text">Speech to text</option>
+              <option value="Speech and audio">Speech and audio</option>
+              <option value="Embedding">Embedding</option>
             </select>
           </div>
         </div>
+        <div class="chips" id="catalogChips" role="group" aria-label="Filters"></div>
         <div class="dl-notice" id="catalogNotice" role="status"></div>
-        <div class="cards" id="catalogCards"></div>
+        <table class="mtable">
+          <thead id="catalogHead">
+            <tr>
+              <th class="mc-x"><span class="sr-only">Details</span></th>
+              <th data-sort-head="name" aria-sort="none"><button type="button" class="sort" data-sort="name">Model</button></th>
+              <th class="mc-fav"><span class="sr-only">Favourite</span></th>
+              <th data-sort-head="params" aria-sort="none"><button type="button" class="sort" data-sort="params">Parameters</button></th>
+              <th data-sort-head="format" aria-sort="none"><button type="button" class="sort" data-sort="format">Format</button></th>
+              <th data-sort-head="size" aria-sort="none"><button type="button" class="sort" data-sort="size">Size</button></th>
+              <th data-sort-head="fit" aria-sort="none"><button type="button" class="sort" data-sort="fit">Fit</button></th>
+              <th data-sort-head="engine" aria-sort="none"><button type="button" class="sort" data-sort="engine">Engine</button></th>
+              <th><span class="sr-only">Action</span></th>
+            </tr>
+          </thead>
+          <tbody id="catalogCards"></tbody>
+        </table>
         <div class="empty" id="catalogEmpty" hidden>
           <div class="empty-mark">🎯</div>
-          <h2>Nothing matches that filter</h2>
-          <p>Pick another fit or category.</p>
+          <h2>Nothing matches those filters</h2>
+          <p>Switch a filter off or pick another type.</p>
         </div>
         <div class="dl-more">
           <button class="btn" type="button" id="showAllBtn">More from Hugging Face</button>

@@ -12,7 +12,17 @@ const downloadScreen = {
   active: 0,
   unchecked: new Set(), // drawn cards that still have no size
   observer: null,
+  slots: [], // the action buttons drawn, watched for their size
+  chips: new Set(), // the filters switched on; a row must match all of them
+  sort: { key: "", dir: 1 }, // no key: the app's own order
+  open: new Set(), // repos whose details are shown
+  pending: new Set(), // favourite changes on their way
 };
+const DL_CHIPS = [
+  ["best", "Best for Mac"], ["great", "Great fit"], ["good", "Good fit"], ["tight", "Tight fit"],
+  ["Code", "Code"], ["Reasoning", "Reasoning"], ["Fast", "Fast"],
+  ["installed", "Installed"], ["favourite", "Favourites"],
+];
 const DL_SIZE_CALLS = 4; // the server's limit
 const DL_HUB_PAGE = /^https:\/\/huggingface\.co\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 const DL_SIZE_TEXT = {
@@ -77,9 +87,8 @@ function withSize(m) {
   return found ? { ...m, ...found } : m;
 }
 
-function watchSizes(wrap) {
+function watchSizes(buttons) {
   downloadScreen.observer?.disconnect();
-  const buttons = Array.from(wrap.querySelectorAll("[data-slot]"));
   if (typeof IntersectionObserver !== "function") {
     buttons.forEach((btn) => wantSize(btn.dataset.repo));
     return;
@@ -121,10 +130,71 @@ async function askSize(repo) {
 }
 
 /* ───────────── drawing ───────────── */
+function favourites() {
+  return new Set(state.snapshot?.favourites || []);
+}
+
 function matchesFilter(m, filter) {
   if (filter === "all") return true;
   if (filter === "best") return m.pick_tag === "Best for Mac";
+  if (filter === "installed") return !!m.installed;
+  if (filter === "favourite") return favourites().has(m.repo);
   return [m.fit, m.pick, m.category, ...(m.chips || [])].includes(filter);
+}
+
+// Sort keys: what a column holds, as a number or text.
+function paramsValue(text) {
+  const found = /^(\d+(?:\.\d+)?)([BM])$/.exec(String(text || ""));
+  return found ? Number(found[1]) * (found[2] === "B" ? 1e9 : 1e6) : null;
+}
+const DL_SORT = {
+  name: (m) => displayName(m.repo).toLowerCase(),
+  params: (m) => paramsValue(m.params),
+  format: (m) => m.bits ?? null,
+  size: (m) => (typeof m.size_gb === "number" ? m.size_gb : null),
+  fit: (m) => ({ great: 0, good: 1, tight: 2, "too-large": 3, unknown: 4 })[m.fit] ?? 5,
+  engine: (m) => engineWords(m).length,
+};
+
+// Empty values go last, whichever way the column runs.
+function sortedRows(rows) {
+  const { key, dir } = downloadScreen.sort;
+  const by = DL_SORT[key];
+  if (!by) return rows;
+  return rows.map((m, i) => [m, i, by(m)]).sort(([, ai, a], [, bi, b]) => {
+    if (a === null || b === null) return a === b ? ai - bi : a === null ? 1 : -1;
+    return (a < b ? -dir : a > b ? dir : 0) || ai - bi;
+  }).map(([m]) => m);
+}
+
+function sortBy(key) {
+  const now = downloadScreen.sort;
+  downloadScreen.sort = now.key !== key ? { key, dir: 1 } : now.dir === 1 ? { key, dir: -1 } : { key: "", dir: 1 };
+  renderCatalog();
+}
+
+function paintSortHeads() {
+  const { key, dir } = downloadScreen.sort;
+  $$("[data-sort-head]").forEach((th) => {
+    const on = th.dataset.sortHead === key;
+    th.setAttribute("aria-sort", on ? (dir === 1 ? "ascending" : "descending") : "none");
+  });
+}
+
+function toggleChip(value) {
+  const chips = downloadScreen.chips;
+  if (!chips.delete(value)) chips.add(value);
+  renderCatalog();
+}
+
+function paintChips() {
+  const wrap = $("#catalogChips");
+  paintRows(wrap, [...downloadScreen.chips].join("|"), () => DL_CHIPS.map(([value, label]) => dom("button", {
+    cls: "chip", text: label,
+    attrs: { type: "button", "aria-pressed": downloadScreen.chips.has(value) },
+    data: { chip: value, key: `chip-${value}` },
+    on: { click: () => toggleChip(value) },
+  })));
 }
 
 // Called after every poll too: setHTML and setText write only what changed.
@@ -135,7 +205,12 @@ function renderCatalog() {
   const list = loading ? null : state.search || state.catalog;
   const all = (list || []).map(withSize);
   const filter = $("#catalogFilter").value || "all";
-  const rows = all.filter((m) => matchesFilter(m, filter));
+  const chips = [...downloadScreen.chips];
+  const kept = all.filter((m) => matchesFilter(m, filter) && chips.every((c) => matchesFilter(m, c)));
+  const rows = sortedRows(kept);
+  paintChips();
+  paintSortHeads();
+  setText($("#catalogCount"), list ? `${rows.length} of ${all.length} models` : "");
 
   const more = $("#showAllBtn");
   const back = $("#picksBtn");
@@ -146,17 +221,17 @@ function renderCatalog() {
   if (held === more && more.hidden) back.focus();
   if (held === back && back.hidden) more.focus();
 
-  const waiting = DL_FIT_FILTERS.includes(filter)
+  const waiting = chips.some((c) => DL_FIT_FILTERS.includes(c) || c === "best")
     ? all.filter((m) => m.size_status === "unchecked").length : 0;
   setText($("#catalogNotice"), loading ? "Searching Hugging Face…" : [
     error,
-    waiting && `${waiting} ${waiting === 1 ? "model without a checked size is" : "models without a checked size are"} hidden by this filter. Choose All models and scroll to check sizes.`,
+    waiting && `${waiting} ${waiting === 1 ? "model without a checked size is" : "models without a checked size are"} hidden by this filter. Clear the filters and scroll to check sizes.`,
   ].filter(Boolean).join(" "));
 
   const empty = $("#catalogEmpty");
   empty.hidden = !list || rows.length > 0;
   if (!empty.hidden) {
-    const [title, text] = all.length ? ["Nothing matches that filter", "Pick another fit or category."]
+    const [title, text] = all.length ? ["Nothing matches those filters", "Switch a filter off or pick another type."]
       : error ? ["No recommended model matches", "Search again when Hugging Face can be reached."]
       : ["No results", "Try a different query."];
     setText(empty.querySelector("h2"), title);
@@ -165,72 +240,155 @@ function renderCatalog() {
 
   if (loading) {
     downloadScreen.observer?.disconnect();
-    setHTML(wrap, `<div class="card"><div class="card-sub">Searching…</div></div>`);
+    paintRows(wrap, "searching", () => [dom("tr", {},
+      dom("td", { cls: "card-sub", attrs: { colspan: 9 }, text: "Searching…" }))]);
   } else if (list) {
     renderOfferCards(wrap, rows);
   }
 }
 
 function dlTag(text, kind = "", title = "") {
-  return text
-    ? `<span class="card-tag ${kind}"${title ? ` title="${title}"` : ""}>${esc(text)}</span>`
-    : "";
+  if (!text) return null;
+  return dom("span", { cls: `card-tag ${kind}`.trim(), text, attrs: title ? { title } : {} });
 }
 
 function hubLink(url, repo, kind, text, label) {
-  if (typeof url !== "string" || !DL_HUB_PAGE.test(url)) return "";
-  return `<a class="dl-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer" ` +
-    `data-link="${esc(repo)}" data-kind="${kind}" aria-label="${esc(label)}">${esc(text)}</a>`;
+  if (typeof url !== "string" || !DL_HUB_PAGE.test(url)) return null;
+  return dom("a", {
+    cls: "dl-link", text,
+    attrs: { href: url, target: "_blank", rel: "noopener noreferrer", "aria-label": label },
+    data: { link: repo, kind },
+  });
 }
 
-// A model that can be downloaded: picks and search hits are the same card.
-function offerCard(m, busy, ready) {
-  const running = busy.has(m.repo);
-  const fit = Object.hasOwn(FIT_LABEL, m.fit) ? m.fit : "unknown";
-  const disabled = fit === "too-large";
-  const label = running ? "Downloading…" : disabled ? "Needs more RAM" : "Download";
-  // The snapshot is live; the catalogue flag is only used before the first one.
-  const installed = state.snapshot ? ready.has(m.repo) : m.installed;
-  const slot = `data-slot="main" data-repo="${esc(m.repo)}"`;
-  // category is null when the Hub was not asked: then nothing is called unpublished.
+// Which engines can run it. A model that reads images is refused by OptiQ.
+function engineWords(m) {
+  return m.category === "Text" || m.category === "Not published" || m.category == null
+    ? ["MLX", "OptiQ"] : ["MLX"];
+}
+
+const dlLine = (...parts) => {
+  const text = parts.filter(Boolean).join(" · ");
+  return text ? dom("div", { cls: "card-sub", text }) : null;
+};
+
+// The same model at other bit widths, from the list already on screen.
+function otherSizes(m, all) {
+  const stem = (repo) => repo.toLowerCase().replace(/[-_.](?:\d{1,2}-?bit|bf16|fp16|f16)\b/g, "");
+  return all.filter((o) => o.repo !== m.repo && stem(o.repo) === stem(m.repo));
+}
+
+function sizeText(m) {
+  return DL_SIZE_TEXT[m.size_status] || (m.size_gb != null ? `${m.size_gb} GB` : "size not published");
+}
+
+const detailId = (repo) => `more-${repo.replace(/[^A-Za-z0-9_-]/g, "_")}`;
+
+function detailRow(m, busy, ready, all) {
   const asked = m.category != null;
   const missing = (what) => (asked ? `${what} not published` : "");
   const count = (n, word) => (typeof n === "number" ? `${n.toLocaleString("en-US")} ${word}` : "");
-  const size = DL_SIZE_TEXT[m.size_status] ||
-    (m.size_gb != null ? `${m.size_gb} GB` : "size not published");
   const tags = [
     dlTag(m.pick_tag, m.pick_tag === "Best for Mac" ? "ok" : "dl-tag-warn",
       "A recommended pick and how it fits this Mac"),
     dlTag(m.pick && `Pick: ${m.pick}`, "run"),
     ...(m.chips || []).map((chip) => dlTag(chip)),
     dlTag(m.gated === true && "Gated", "dl-tag-warn", "Needs access approval on Hugging Face"),
-  ].join("");
+  ].filter(Boolean);
   const base = m.base_model
     ? hubLink(m.base_model_url, m.repo, "base", `Base model: ${m.base_model}`,
       `Base model: ${m.base_model} on Hugging Face (new window)`) ||
-      metaLine(`Base model: ${m.base_model}`)
-    : metaLine(asked && "Base model not published");
-  return modelCard(
-    m.repo,
-    `<span title="Rated on weight file size only; context memory is not included">${fitBadge(fit)}</span>`,
-    `${tags ? `<div class="dl-tags">${tags}</div>` : ""}
-       ${metaLine(m.params ? `${m.params} params` : missing("parameters"),
-    m.bits ? `${m.bits}-bit` : missing("bits"), size,
-    m.category === "Not published" ? "task not published" : m.category)}
-       ${metaLine(m.use)}
-       ${metaLine(m.license ? `license ${m.license}` : missing("license"), m.library,
-    count(m.downloads, "downloads"), count(m.likes, "likes"),
-    m.updated && `updated ${m.updated}`)}
-       ${base}
-       ${hubLink(m.url, m.repo, "model", "Open on Hugging Face",
-    `Open on Hugging Face: ${m.repo} (new window)`)}`,
-    (!running && installed
-      // aria-disabled keeps the focus the Download button had.
-      ? `<button class="btn btn-mini" type="button" ${slot} aria-disabled="true">Installed</button>`
-      // aria-disabled, not disabled: a busy button must keep keyboard focus.
-      : `<button class="btn btn-mini btn-primary" type="button" ${slot} data-cat-download="${esc(m.repo)}" ${disabled ? "disabled" : running ? 'aria-disabled="true"' : ""}>${label}</button>`) +
-      copyButton(m.repo),
-  );
+      dlLine(`Base model: ${m.base_model}`)
+    : dlLine(asked && "Base model not published");
+  const others = otherSizes(m, all);
+  const otherText = others.map((o) => `${o.bits ? `${o.bits}-bit` : displayName(o.repo)} ${sizeText(o)}`);
+  const cell = dom("td", { attrs: { colspan: 9 } },
+    tags.length ? dom("div", { cls: "dl-tags" }, tags) : null,
+    dlLine(m.params ? `${m.params} params` : missing("parameters"),
+      m.bits ? `${m.bits}-bit` : missing("bits"), sizeText(m),
+      m.category === "Not published" ? "task not published" : m.category),
+    dlLine(m.use),
+    dlLine(m.license ? `license ${m.license}` : missing("license"), m.library,
+      count(m.downloads, "downloads"), count(m.likes, "likes"), m.updated && `updated ${m.updated}`),
+    base,
+    dlLine(otherText.length && `Other sizes: ${otherText.join(", ")}`),
+    hubLink(m.url, m.repo, "model", "Open on Hugging Face", `Open on Hugging Face: ${m.repo} (new window)`));
+  const row = dom("tr", { cls: "mrow-more", attrs: { id: detailId(m.repo) } }, cell);
+  row.hidden = !downloadScreen.open.has(m.repo);
+  return row;
+}
+
+// One model: a table row, and a details row under it that opens on the chevron.
+function offerRows(m, busy, ready, all, favs) {
+  const running = busy.has(m.repo);
+  const fit = Object.hasOwn(FIT_LABEL, m.fit) ? m.fit : "unknown";
+  const disabled = fit === "too-large";
+  const label = running ? "Downloading…" : disabled ? "Needs more RAM" : "Download";
+  // The snapshot is live; the catalogue flag is only used before the first one.
+  const installed = state.snapshot ? ready.has(m.repo) : m.installed;
+  const slot = { slot: "main", repo: m.repo };
+  const open = downloadScreen.open.has(m.repo);
+  const detail = detailRow(m, busy, ready, all);
+  const [owner = "", ...rest] = m.repo.split("/");
+  const faved = favs.has(m.repo);
+  const act = (!running && installed)
+    // aria-disabled keeps the focus the Download button had.
+    ? dom("button", { cls: "btn btn-mini", text: "Installed", attrs: { type: "button", "aria-disabled": "true" }, data: slot })
+    : dom("button", {
+      cls: "btn btn-mini btn-primary", text: label,
+      attrs: { type: "button", ...(disabled ? { disabled: "" } : running ? { "aria-disabled": "true" } : {}) },
+      data: { ...slot, catDownload: m.repo },
+    });
+  downloadScreen.slots.push(act);
+  const main = dom("tr", { cls: "mrow", data: { repo: m.repo } },
+    dom("td", { cls: "mc-x" }, dom("button", {
+      cls: "chev", text: open ? "▾" : "▸", data: { key: `x-${m.repo}`, expand: m.repo },
+      attrs: { type: "button", "aria-expanded": open, "aria-controls": detailId(m.repo), "aria-label": `Details of ${m.repo}` },
+      on: { click: () => toggleOpen(m.repo) },
+    })),
+    dom("td", { cls: "mc-name" },
+      dom("div", { cls: "card-name", text: displayName(m.repo) }),
+      dom("div", { cls: "card-sub", text: rest.length ? owner : m.repo })),
+    dom("td", { cls: "mc-fav" }, dom("button", {
+      cls: "star", text: faved ? "★" : "☆", data: { key: `f-${m.repo}`, fav: m.repo },
+      attrs: { type: "button", "aria-pressed": faved, "aria-label": `Favourite ${m.repo}` },
+      on: { click: () => setFavourite(m.repo, !faved) },
+    })),
+    dom("td", { cls: "mono", text: m.params || "—" }),
+    dom("td", { cls: "mono", text: m.bits ? `${m.bits}-bit` : "—" }),
+    dom("td", { cls: "mono", text: sizeText(m) }),
+    dom("td", {}, dom("span", { cls: `fit fit-${fit}`, text: FIT_LABEL[fit],
+      attrs: { title: "Rated on weight file size only; context memory is not included" } })),
+    dom("td", { text: engineWords(m).join(", ") }),
+    dom("td", { cls: "mc-act" }, act, dom("button", {
+      cls: "btn btn-mini btn-ghost", text: COPY_LABEL, attrs: { type: "button", "aria-label": `${COPY_LABEL} ${clientName(m.repo)}` },
+      data: { copy: clientName(m.repo) },
+    })));
+  return [main, detail];
+}
+
+function toggleOpen(repo) {
+  const open = downloadScreen.open;
+  if (!open.delete(repo)) open.add(repo);
+  renderCatalog();
+}
+
+// The star is drawn at once and saved; a failed save puts it back.
+async function setFavourite(repo, on) {
+  if (downloadScreen.pending.has(repo)) return;
+  downloadScreen.pending.add(repo);
+  const before = state.snapshot?.favourites || [];
+  const next = on ? [...before.filter((r) => r !== repo), repo] : before.filter((r) => r !== repo);
+  if (state.snapshot) state.snapshot.favourites = next;
+  renderCatalog();
+  try {
+    await api("/api/models/favourite", { method: "POST", body: JSON.stringify({ repo, on }) });
+  } catch (err) {
+    if (state.snapshot) state.snapshot.favourites = before;
+    toast(err.message, true);
+  }
+  downloadScreen.pending.delete(repo);
+  renderCatalog();
 }
 
 function renderOfferCards(wrap, rows) {
@@ -241,17 +399,22 @@ function renderOfferCards(wrap, rows) {
     .filter((m) => m.complete !== false).map((m) => m.repo));
   downloadScreen.unchecked = new Set(rows
     .filter((m) => m.size_status === "unchecked").map((m) => m.repo));
-  if (!setHTML(wrap, rows.map((m) => offerCard(m, busy, ready)).join(""))) return;
-
-  wrap.querySelectorAll("[data-cat-download]").forEach((btn) => {
+  const favs = favourites();
+  downloadScreen.slots = [];
+  const signature = JSON.stringify([rows, [...busy], [...ready], [...favs],
+    [...downloadScreen.open]]);
+  if (!paintRows(wrap, signature, () => rows.flatMap((m) => offerRows(m, busy, ready, rows, favs)))) {
+    return;
+  }
+  downloadScreen.slots.filter((btn) => btn.dataset.catDownload).forEach((btn) => {
     btn.addEventListener("click", async () => {
       if (btn.getAttribute("aria-disabled") === "true") return;
       btn.setAttribute("aria-disabled", "true");
       btn.textContent = "Downloading…";
-      // The button no longer matches the cached markup: the next render redraws it.
-      wrap._lastHtml = null;
+      // The button no longer matches what is drawn: the next render redraws it.
+      wrap._sig = null;
       try {
-        // Switch to Download view so user can see progress
+        // Switch to the Downloads page so the user can see progress
         showView("downloads");
         await api("/api/download", { method: "POST", body: JSON.stringify({ repo: btn.dataset.catDownload }) });
         toast("Download started");
@@ -263,7 +426,11 @@ function renderOfferCards(wrap, rows) {
       }
     });
   });
-  watchSizes(wrap);
+  watchSizes(downloadScreen.slots);
 }
 
 document.querySelector("#picksBtn")?.addEventListener("click", showRecommended);
+document.querySelector("#catalogHead")?.addEventListener("click", (event) => {
+  const key = event.target?.closest?.("[data-sort]")?.dataset.sort;
+  if (key) sortBy(key);
+});

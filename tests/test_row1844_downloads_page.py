@@ -102,4 +102,4 @@ class TestScript:
         out = run(tmp_path, WALK + """
           go(snap({ models: [{ repo: "o/<img src=x onerror=1>", path: "/p", size_h: "1 GB", complete: true }] }));
           return [document.querySelector("#downloadDone").innerHTML, words(document.querySelector("#downloadDone"))];""")
-        assert out[0] == "" and "<img" in out[1]
+        assert "<img" not in out[0] and "&lt;img" in out[0] and "<img" in out[1]
