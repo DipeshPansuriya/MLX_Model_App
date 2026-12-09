@@ -49,7 +49,7 @@ def test_a_fresh_install_has_it_off(app_module):
 
 def test_with_it_on_the_last_model_and_engine_are_started(app_module, opened):
     assert app_module.start_when_opened() is None
-    (repo, background, ticket, engine, anthropic), = opened
+    ((repo, background, _ticket, engine, anthropic),) = opened
     assert (repo, engine) == (REPO, "optiq")
     assert background is True and anthropic is True
     assert REPO in app_module.STATE.server_pending
@@ -77,7 +77,9 @@ def test_the_fit_check_runs_before_anything_is_started(app_module, opened, monke
 
 
 def test_a_busy_port_is_not_started_and_is_said(app_module, opened, monkeypatch):
-    monkeypatch.setattr(app_module, "_port_refusal", lambda port: f"Another program uses port {port}.")
+    monkeypatch.setattr(
+        app_module, "_port_refusal", lambda port: f"Another program uses port {port}."
+    )
     assert "Another program uses port 8080" in app_module.start_when_opened()
     assert opened == []
     assert "Another program" in app_module.STATE.server_down_notice

@@ -1369,12 +1369,13 @@ def _reply_stats(usage: dict, asked: float, first, ended: float, mode: str | Non
     }
 
 
-def stream_chat(
+def _stream_chat(
     repo: str,
     messages: list[dict],
     stop: threading.Event,
     system: str = "",
     own: dict | None = None,
+    track: dict | None = None,
 ):
     """Ask the running API server, yielding ``(event, data)`` for the browser.
 
@@ -1432,6 +1433,8 @@ def stream_chat(
                     return
                 continue
             tokens = data["usage"].get("completion_tokens") or pieces
+            if track is not None:  # what the request log shows and the reply does not
+                track.update(usage=data["usage"], finish=data["finish"])
             ended = time.monotonic()
             elapsed = max(ended - first, 1e-6) if first else 0
             mode = performance_in_force(repo)
@@ -1453,6 +1456,176 @@ def stream_chat(
             sock.shutdown(socket.SHUT_RDWR)
         conn.close()
         sock.close()
+
+
+def stream_chat(
+    repo: str,
+    messages: list[dict],
+    stop: threading.Event,
+    system: str = "",
+    own: dict | None = None,
+):
+    """``_stream_chat``, with the request written in this app's request log."""
+    shown = [{"role": "system", "content": system}, *messages] if system.strip() else messages
+    rid = request_begin("chat", repo, _running_engine().id, shown)
+    track: dict = {}
+    reply: list[str] = []
+    try:
+        for event, data in _stream_chat(repo, messages, stop, system, own, track):
+            if event == "token" and len(reply) < REQUEST_TEXT_MAX:
+                reply.append(data)  # kept only when request_end finds Save history on
+            elif event == "error":
+                request_end(rid, "error", error=str(data)[:300], text=["".join(reply), None])
+            elif event == "done":
+                request_end(
+                    rid,
+                    "stopped" if data["stopped"] else "completed",
+                    **_request_fields(data, track),
+                    text=["".join(reply), None],
+                )
+            yield event, data
+    finally:
+        request_end(rid, "stopped")  # the page went away before an answer: no change if ended
+
+
+# --------------------------------------------------------------------------- #
+# The request log: this app's own requests to its API server, in memory only
+# --------------------------------------------------------------------------- #
+REQUEST_LOG_MAX = 200
+REQUEST_TEXT_MAX = 20_000
+REQUEST_LOG: collections.deque = collections.deque(maxlen=REQUEST_LOG_MAX)
+REQUEST_LOCK = threading.Lock()
+REQUEST_TOTALS: dict = {}
+
+
+def _request_reset_totals() -> None:
+    REQUEST_TOTALS.update(
+        in_flight=0, requests=0, completed=0, errors=0, latency=[0.0, 0], speed=[0.0, 0]
+    )
+
+
+_request_reset_totals()
+
+
+def _text_kept() -> bool:
+    return ui_settings()["save_history"] == "on"
+
+
+def _clip(text: str) -> str:
+    return text if len(text) <= REQUEST_TEXT_MAX else "…" + text[-REQUEST_TEXT_MAX:]
+
+
+def request_begin(kind: str, repo: str, engine: str, messages: list[dict]) -> int:
+    """Open a row for a request just sent; returns its id."""
+    prompt = "\n\n".join(f"[{m.get('role')}] {m.get('content')}" for m in messages)
+    with REQUEST_LOCK:
+        REQUEST_TOTALS["requests"] += 1
+        REQUEST_TOTALS["in_flight"] += 1
+        rid = REQUEST_TOTALS["requests"]
+        REQUEST_LOG.append(
+            {
+                "id": rid,
+                "kind": kind,
+                "at": datetime.now().strftime("%H:%M:%S"),
+                "model": repo,
+                "engine": engine,
+                "status": "running",
+                "_prompt": _clip(prompt) if _text_kept() else "",
+                "_reply": "",
+            }
+        )
+    return rid
+
+
+def request_end(rid: int, status: str, text=None, **fields) -> None:
+    """Close the row. Only the first ending counts; later calls change nothing."""
+    with REQUEST_LOCK:
+        row = next((r for r in REQUEST_LOG if r["id"] == rid), None)
+        if row is None or row["status"] != "running":
+            return
+        row.update(fields, status=status)
+        if text and _text_kept():
+            row["_reply"] = _clip(text[0])
+        totals = REQUEST_TOTALS
+        totals["in_flight"] -= 1
+        totals["errors" if status == "error" else "completed"] += 1
+        if status != "error" and fields.get("elapsed_s") is not None:
+            totals["latency"][0] += fields["elapsed_s"]
+            totals["latency"][1] += 1
+        if status != "error" and fields.get("tps"):
+            totals["speed"][0] += fields["tps"]
+            totals["speed"][1] += 1
+
+
+def _request_fields(done: dict, track: dict) -> dict:
+    """The figures of an answered reply, from the done event and the server's usage."""
+    stats, usage = done.get("stats") or {}, track.get("usage") or {}
+    cached = (usage.get("prompt_tokens_details") or {}).get("cached_tokens")
+    return {
+        "first_s": stats.get("first_s"),
+        "elapsed_s": done.get("elapsed"),
+        "prompt_tokens": stats.get("prompt_tokens"),
+        "reply_tokens": stats.get("reply_tokens") or done.get("tokens"),
+        "cached_tokens": cached if type(cached) is int and cached >= 0 else None,
+        "tps": done.get("tps") or None,
+        "stop_reason": track.get("finish"),
+        "mode": stats.get("mode"),
+    }
+
+
+def request_tiles() -> dict:
+    with REQUEST_LOCK:
+        t = REQUEST_TOTALS
+        mean = lambda pair: round(pair[0] / pair[1], 2) if pair[1] else None  # noqa: E731
+        return {
+            "in_flight": t["in_flight"],
+            "requests": t["requests"],
+            "completed": t["completed"],
+            "errors": t["errors"],
+            "avg_latency_s": mean(t["latency"]),
+            "tokens_per_s": mean(t["speed"]),
+        }
+
+
+def _request_row(row: dict, text: bool = False) -> dict:
+    out = {k: v for k, v in row.items() if not k.startswith("_")}
+    if text:
+        kept = _text_kept()
+        out.update(
+            prompt=row["_prompt"] if kept else "",
+            reply=row["_reply"] if kept else "",
+            text_kept=kept,
+        )
+    return out
+
+
+def request_list() -> list[dict]:
+    """The newest request first, without the prompt and reply text."""
+    with REQUEST_LOCK:
+        return [_request_row(row) for row in reversed(REQUEST_LOG)]
+
+
+def request_detail(ident) -> tuple[int, dict]:
+    if not (isinstance(ident, str) and ident.isdigit() and len(ident) < 10):
+        return 400, {"error": "id must be a number"}
+    with REQUEST_LOCK:
+        row = next((r for r in REQUEST_LOG if r["id"] == int(ident)), None)
+        if row is None:
+            return 404, {"error": "That request is no longer in the list."}
+        return 200, _request_row(row, text=True)
+
+
+def request_forget_text() -> None:
+    """Drop every prompt and reply held: Save history was switched off."""
+    with REQUEST_LOCK:
+        for row in REQUEST_LOG:
+            row["_prompt"] = row["_reply"] = ""
+
+
+def request_clear() -> None:
+    with REQUEST_LOCK:
+        REQUEST_LOG.clear()
+        _request_reset_totals()
 
 
 # --------------------------------------------------------------------------- #
@@ -1849,7 +2022,7 @@ def _port_value_problem(port) -> str | None:
 
 def server_prefs() -> dict:
     """The saved choices, each falling back to its default. Never raises."""
-    prefs = {"port": SERVER_PORT, "open_start": False}
+    prefs = {"port": None, "open_start": False}  # port None: the engine's own
     try:
         data = json.loads(_read_small(_server_prefs_file(), SERVER_PREFS_MAX_BYTES))
     except Exception:  # parsing can fail in more ways than ValueError
@@ -1869,8 +2042,12 @@ def _write_server_prefs(changes: dict) -> None:
         _write_private(_server_prefs_file(), json.dumps({**server_prefs(), **changes}))
 
 
-def _wanted_port() -> int:
-    return server_prefs()["port"]
+def _wanted_port(engine: engines.Engine | None = None) -> int:
+    """The saved port, else the engine's own (MLX: SERVER_PORT)."""
+    saved = server_prefs()["port"]
+    if saved is not None:
+        return saved
+    return engine.port if engine is not None and engine.direct else SERVER_PORT
 
 
 def _port_choice_problem(port) -> tuple[int, str] | None:
@@ -1886,7 +2063,13 @@ def _port_choice_problem(port) -> tuple[int, str] | None:
 
 def server_config_view() -> dict:
     prefs = server_prefs()
-    return {**prefs, "host": HOST, "running_port": _server_port(), "key_mode": _key_mode()}
+    return {
+        **prefs,
+        "port": _wanted_port(),
+        "host": HOST,
+        "running_port": _server_port(),
+        "key_mode": _key_mode(),
+    }
 
 
 def server_config_change(body: dict) -> tuple[int, dict]:
@@ -1927,7 +2110,7 @@ def start_when_opened() -> str | None:
     why = (
         login_agent._engine_problem(app, engine_id, repo)
         or login_agent._memory_problem(app, repo)
-        or _port_refusal(_wanted_port())
+        or _port_refusal(_wanted_port(engines.get(engine_id)))
     )
     if why:
         STATE.server_down_notice = f"The API server did not start when the app opened: {why}"
@@ -2039,7 +2222,7 @@ def _engine_refusal(engine_id, repos: list[str], port_too: bool = True) -> str |
         engine.check_model(repos[0], _snapshot_dir(repos[0]))
     except engine_runtime.Refused as exc:
         return str(exc)
-    return _port_refusal(_wanted_port()) if port_too else None
+    return _port_refusal(_wanted_port(engine)) if port_too else None
 
 
 def _install_refusal(engine: engines.Engine) -> str | None:
@@ -2350,6 +2533,8 @@ def save_ui(changes: dict) -> None:
     with SETTINGS_LOCK:
         shared, models, load_test, ui = _read_all_settings()
         _store_settings(shared, models, load_test, {**ui, **changes})
+    if changes.get("save_history") == "off":
+        request_forget_text()
 
 
 # --------------------------------------------------------------------------- #
@@ -3174,7 +3359,7 @@ def _launch_direct(
     alias = model_aliases().get(repo)
     # Never the snapshot's path: the engine lists what --model was given.
     name = alias or model_info.served_name(repo)
-    port = _wanted_port()
+    port = _wanted_port(engine)
     command = engine.command(
         engine.program(APP_DIR),
         name,
@@ -4335,6 +4520,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/server/config":
             self._json(server_config_view())
             return
+        if path == "/api/requests":
+            if "id" in query:
+                code, answer = request_detail(query["id"][0])
+                self._json(answer, code)
+            else:
+                self._json({"tiles": request_tiles(), "requests": request_list()})
+            return
         if path == "/api/projects" or path.startswith("/api/projects/"):
             code, answer = project_routes.handle_get(sys.modules[__name__], path, query)
             self._json(answer, code)
@@ -4590,6 +4782,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/server/config":
             code, answer = server_config_change(body)
             self._json(answer, code)
+            return
+
+        if path == "/api/requests/clear":
+            request_clear()
+            self._json({"ok": True})
             return
 
         if path in ("/api/server/key/generate", "/api/server/key/set", "/api/server/key/clear"):

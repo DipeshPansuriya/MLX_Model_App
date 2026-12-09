@@ -82,7 +82,7 @@ def test_a_port_that_cannot_be_used_is_refused(app_module, base_url, free_port, 
 def test_a_broken_file_reads_as_the_default(app_module):
     path = app_module._server_prefs_file()
     path.parent.mkdir(parents=True, exist_ok=True)
-    for text in ("not json", '{"port": 80}', '{"port": "9091"}', '[1]', '{"port": 8765}'):
+    for text in ("not json", '{"port": 80}', '{"port": "9091"}', "[1]", '{"port": 8765}'):
         path.write_text(text)
         assert app_module._wanted_port() == 8080, text
 
@@ -93,7 +93,6 @@ def test_the_server_is_started_on_the_saved_port(app_module, free_port, monkeypa
 
     def spawn(cmd, env, repos, background, previous=None, cwd=None):
         seen["cmd"], seen["port"] = cmd, app_module.STATE.server_port
-        return None
 
     monkeypatch.setattr(app_module, "_spawn_server", spawn)
     app_module._launch_server(REPO, False)
@@ -123,7 +122,7 @@ def test_a_direct_engine_is_started_on_the_saved_port(app_module, free_port, mon
 def test_the_start_check_looks_at_the_saved_port(app_module, monkeypatch):
     app_module._write_server_prefs({"port": CHOSEN})
     asked = []
-    monkeypatch.setattr(app_module, "_port_refusal", lambda port: asked.append(port))
+    monkeypatch.setattr(app_module, "_port_refusal", asked.append)
     app_module._engine_refusal("mlx", [REPO])
     assert asked == [CHOSEN]
 
@@ -155,7 +154,9 @@ def test_a_kept_server_is_adopted_with_its_own_port(app_module, monkeypatch):
     command = f"/py -m mlx_lm server --model {REPO} --host 127.0.0.1 --port {CHOSEN} --x"
     monkeypatch.setattr(app_module, "_pid_alive", lambda pid: True)
     monkeypatch.setattr(app_module, "_ps_field", lambda pid, field: command)
-    monkeypatch.setattr(app_module.threading, "Thread", lambda *a, **k: type("T", (), {"start": lambda s: None})())
+    monkeypatch.setattr(
+        app_module.threading, "Thread", lambda *a, **k: type("T", (), {"start": lambda s: None})()
+    )
     app_module.APP_DIR.mkdir(parents=True, exist_ok=True)
     app_module._server_pidfile().write_text(
         json.dumps({"pid": 7, "repo": REPO, "background": True, "port": CHOSEN})

@@ -17,9 +17,7 @@ OWN = "sk-optiq-" + "A1b2C3d4" * 5  # 40 characters after the prefix: a valid sh
 
 def everything_logged(app_module) -> str:
     return "".join(
-        path.read_text(errors="replace")
-        for path in app_module.LOG_DIR.rglob("*")
-        if path.is_file()
+        path.read_text(errors="replace") for path in app_module.LOG_DIR.rglob("*") if path.is_file()
     )
 
 
@@ -110,7 +108,6 @@ def test_the_next_optiq_start_uses_the_own_key(app_module, free_port, monkeypatc
     def spawn(cmd, env, repos, background, previous=None, cwd=None):
         seen["env"], seen["cmd"] = env, cmd
         seen["own"] = app_module.STATE.server_key_own
-        return None
 
     monkeypatch.setattr(app_module, "_spawn_server", spawn)
     app_module._launch_direct(engine, REPO, False, None, True)
