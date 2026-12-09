@@ -197,6 +197,7 @@ function wire() {
   wireDownloadsPage();
   wireImport();
   wireEnginesPage();
+  wireToolCards();
 }
 
 /* ───────────── boot ───────────── */

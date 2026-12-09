@@ -440,6 +440,7 @@ function paintClientSettings(picked) {
     : direct ? "Switch on the Anthropic route, then apply, to use Claude Code."
       : "Not available: the MLX engine has no Anthropic route. Choose OptiQ.");
   $("#copyClaude").hidden = !claude;
+  paintToolCards();
 }
 
 async function changeEngine(engine, action) {

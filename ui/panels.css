@@ -213,3 +213,15 @@
 .engine-install .btn { margin-right: 8px; }
 .start-confirm { margin-top: 12px; }
 .start-confirm[hidden] { display: none; }
+
+/* Tool cards: icon, title, text, Copy setup. */
+.tool-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+.tool-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin-bottom: 12px; }
+.tool-card { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.tool-head { display: flex; align-items: center; gap: 8px; width: 100%; }
+.tool-head .ico { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; color: var(--text-2); }
+.tool-head .card-name { flex: 1; min-width: 0; word-break: normal; }
+.tool-card .hint { margin: 0; }
+.tool-card .tool-copy { margin-top: auto; }
+.tool-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
+.tool-dot.on { background: var(--green); }

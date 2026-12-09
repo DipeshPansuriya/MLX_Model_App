@@ -593,6 +593,17 @@
           <p class="field-error" id="mlxOpenWarn" hidden>Open server: no password. Any program on this Mac, and a website open in your browser, can send it requests. Press Stop when you are not using it.</p>
           <p class="hint">Copy these into your tool yourself: MLX Studio does not change any other app's settings files. The key is never shown here; use Copy key.</p>
           <p class="hint" id="keyUse"></p>
+          <div class="tool-bar">
+            <div class="search-field">
+              <svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" /></svg>
+              <input type="search" class="input picker-input" id="toolSearch" aria-label="Search tools" placeholder="Search tools…" autocomplete="off" spellcheck="false" />
+            </div>
+            <button class="btn btn-mini" type="button" id="toolMore" aria-expanded="false" aria-controls="toolGrid">Show all</button>
+          </div>
+          <div class="tool-grid" id="toolGrid" role="list"></div>
+          <p class="hint" id="toolEmpty" role="status" hidden>No tool matches. Try fewer letters.</p>
+          <details class="engine-details" id="toolText">
+            <summary>Settings text and context window</summary>
           <p class="hint">Claude Code</p>
           <pre class="code" id="claudeSettings"></pre>
           <button class="btn btn-mini" type="button" id="copyClaude">Copy Claude Code settings</button>
@@ -607,6 +618,7 @@
           <p class="hint">Other OpenAI-compatible clients</p>
           <pre class="code" id="openaiSettings"></pre>
           <button class="btn btn-mini" type="button" id="copyOpenai">Copy OpenAI settings</button>
+          </details>
         </div>
         <div class="panel" id="autostartPanel">
           <div class="panel-head">

@@ -69,7 +69,7 @@ def _post(app, path="/api/install/all"):
 
 
 def test_the_route_lists_name_what_is_handled_and_other_paths_are_left_alone(app):
-    assert routes.GET_ROUTES == ("/api/install/plan",)
+    assert routes.GET_ROUTES == ("/api/install/plan", "/api/tools")
     assert routes.POST_ROUTES == ("/api/install/all", "/api/update/check")
     assert routes.handle_get(app, "/api/state") is None
     assert routes.handle_post(app, "/api/install", {}) is None

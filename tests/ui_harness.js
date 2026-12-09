@@ -136,6 +136,7 @@ const ctx = {
     querySelectorAll: () => [],
     getElementById: (id) => get(`#${id}`),
     createElement: (tag) => Object.assign(element(`<${tag}>${Math.random()}`), { tag }),
+    createElementNS: (_ns, tag) => Object.assign(element(`<${tag}>${Math.random()}`), { tag }),
     createTextNode: (text) => Object.assign(element(`#text${Math.random()}`),
       { tag: "#text", _text: String(text) }),
     body: Object.assign(element("body"), { keepsRemoved: true }),

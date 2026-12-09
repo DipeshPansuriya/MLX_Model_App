@@ -6,6 +6,8 @@ it. The engine comparison and the tool "null" check need no route.
 
 from __future__ import annotations
 
+import os
+import shutil
 import sys
 import threading
 import time
@@ -16,8 +18,12 @@ import live_stats
 import mlx_loadtest
 import update_check
 
-GET_ROUTES = ("/api/install/plan",)
+GET_ROUTES = ("/api/install/plan", "/api/tools")
 POST_ROUTES = ("/api/install/all", "/api/update/check")
+# Tools whose presence can be seen from a program name: card id -> command. Read only.
+TOOL_COMMANDS = {"claude-code": "claude"}
+# Where a Finder-launched app still finds a command line tool.
+TOOL_DIRS = ("~/.local/bin", "~/.claude/local", "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin")
 INSTALL_KIND = "all"
 PACKAGES = "mlx + mlx-lm"  # the activity log's name for the pinned packages
 SERVER_BUSY = "Stop the API server first."
@@ -31,7 +37,18 @@ def handle_get(app, path: str) -> tuple[int, dict] | None:
     """``(status, answer)`` for a path of ``GET_ROUTES``, else None."""
     if path == "/api/install/plan":
         return 200, install_plan(app)
+    if path == "/api/tools":
+        return 200, {"installed": installed_tools()}
     return None
+
+
+def installed_tools(folders: list[str] | None = None) -> dict[str, bool]:
+    """Which known tools have a program on the path. Looks only; nothing is run or written."""
+    found = folders if folders is not None else [os.path.expanduser(d) for d in TOOL_DIRS]
+    where = os.pathsep.join(found)
+    return {
+        tool: bool(shutil.which(command, path=where)) for tool, command in TOOL_COMMANDS.items()
+    }
 
 
 def handle_post(app, path: str, body: dict) -> tuple[int, dict] | None:
