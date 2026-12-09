@@ -21,6 +21,7 @@ import json
 import os
 import plistlib
 import re
+import sys
 import tempfile
 import time
 from datetime import datetime
@@ -239,7 +240,8 @@ def _login_item(launcher: Path | None) -> str:
             found = plistlib.load(handle)["ProgramArguments"]
     except FileNotFoundError:
         return "missing"
-    except Exception:  # plistlib raises many kinds for a damaged file
+    except Exception as exc:  # plistlib raises many kinds for a damaged file
+        print(f"login item unreadable: {type(exc).__name__}", file=sys.stderr)
         return "unreadable"
     return "ok" if launcher and found == _arguments(launcher) else "other app"
 

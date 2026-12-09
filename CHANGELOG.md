@@ -78,6 +78,8 @@ of these changes. The update manifest still points at 2.0.13.
 ### Changed
 - The saved Hugging Face token is sent only to download a gated or private model, not for
   model search or public downloads.
+- Setup pins `mlx` 0.32.5 (with its matching `mlx-metal`) and `huggingface-hub` 2.5.0;
+  `mlx-lm` stays 0.32.2. The OptiQ engine keeps its own reviewed package lock at `mlx` 0.32.4.
 
 ### What was and was not tried
 - One Mac (Apple M6, 32 GB), through the app's functions, not its window, on an earlier

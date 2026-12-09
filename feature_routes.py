@@ -186,7 +186,8 @@ def _saved_runs(app, repo: str, engine: str) -> list[dict]:
         ]
         app.STATE.speed_runs = (key, runs)
         return runs
-    except Exception:  # a speed figure must never break GET /api/state
+    except Exception as exc:  # a speed figure must never break GET /api/state
+        app.log_app("debug", "saved speed runs not read", error=type(exc).__name__)
         return []
 
 

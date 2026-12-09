@@ -215,9 +215,9 @@ diagnostic bundle before sharing: it includes the logs, local paths, model names
 | No authentication on the MLX server on 8080; local processes can generate and load other models, folders and adapters | Open | Stop the server when not in use |
 | App bundle is ad-hoc signed, the `.pkg` is unsigned, nothing is notarised | Accepted | No Apple Developer account, [ADR-007](adr/ADR-007-adhoc-signing.md) |
 | One-line installer runs a script from `main` and takes checksums from the same repository | Accepted | Proves the download is intact, not who published it. Read the script first |
-| The update manifest URL is not forced to HTTPS. A download link is shown only if it is HTTPS; its checksum is displayed, not enforced | Accepted | Set an HTTPS URL; compare the checksum yourself |
-| Package versions are pinned; `pip` is not run with hash checking | Accepted | — |
-| No extra integrity check on model weights beyond `huggingface_hub` | Accepted | — |
+| The update manifest URL must be HTTPS (other schemes, including `file://`, are refused and logged). A download link is shown only if it is HTTPS; its checksum is displayed, not enforced | Fixed in the unreleased source (row 1875) | Compare the checksum yourself |
+| Package versions are pinned; `pip` is not run with hash checking | Open | Design and plan: [DESIGN-hashed-app-install.md](DESIGN-hashed-app-install.md) |
+| No extra integrity check on model weights beyond `huggingface_hub` | Accepted | Every file is fetched at the revision listed when the download starts (row 1875) |
 | A background server started by an older build is adopted and keeps that build's behaviour until restarted | Release step | Press Stop, then Start Server |
 | The page's Content-Security-Policy only sets `frame-ancestors 'none'`; no `default-src` or `script-src`, so an unescaped value would be able to run inline script. No such place was found in the new cards, search fields or download cards | Known issue in 2.0.9; fixed in the unreleased source (section 4.1) | Not in any released build |
 | Unreleased source (I6): the policy keeps `style-src-attr 'unsafe-inline'` for inline styles (progress bar width and fixed `style` attributes) | Known limit, documented (Info); scripts are not affected | None needed |
