@@ -1037,7 +1037,8 @@ class State:
         self.server_pid: int | None = None
         self.server_identity: str | None = None
         self.server_engine = "mlx"
-        self.server_port = SERVER_PORT  # of a direct engine's server; MLX: SERVER_PORT
+        self.server_port: int | None = None  # of the server that runs; None: SERVER_PORT
+        self.server_key_own = False  # the running server was given the user's own key
         self.server_snapshot: str | None = None  # the folder a direct engine serves
         # What --model was given, when not the repo id, and the alias if it is one.
         self.server_name: str | None = None
@@ -1158,6 +1159,8 @@ class State:
                 ),
                 "port": _server_port(),
                 "wanted_port": _wanted_port(),
+                "key_mode": _key_mode(),
+                "key_pending": _key_pending(),
                 "endpoint": f"http://{HOST}:{_server_port()}/v1",
                 "engine": self.server_engine,
                 "anthropic": self.server_anthropic,
@@ -1820,7 +1823,7 @@ def _running_engine() -> engines.Engine:
 def _server_port() -> int:
     """The port of the running server; when none runs, the one the next start uses."""
     if STATE.server_proc is not None or _pid_alive(STATE.server_pid):
-        return STATE.server_port
+        return STATE.server_port or SERVER_PORT
     return _wanted_port()
 
 
@@ -1829,7 +1832,6 @@ def _server_port() -> int:
 # --------------------------------------------------------------------------- #
 SERVER_PREFS_MAX_BYTES = 4096
 PORT_LOWEST = 1024
-SERVER_PREFS_DEFAULTS = {"port": SERVER_PORT, "open_start": False}
 
 
 def _server_prefs_file() -> Path:
@@ -1847,7 +1849,7 @@ def _port_value_problem(port) -> str | None:
 
 def server_prefs() -> dict:
     """The saved choices, each falling back to its default. Never raises."""
-    prefs = dict(SERVER_PREFS_DEFAULTS)
+    prefs = {"port": SERVER_PORT, "open_start": False}
     try:
         data = json.loads(_read_small(_server_prefs_file(), SERVER_PREFS_MAX_BYTES))
     except Exception:  # parsing can fail in more ways than ValueError
@@ -1876,7 +1878,7 @@ def _port_choice_problem(port) -> tuple[int, str] | None:
     if why := _port_value_problem(port):
         return 400, why
     running = STATE.server_proc is not None or _pid_alive(STATE.server_pid)
-    mine = STATE.server_pid if running and STATE.server_port == port else None
+    mine = STATE.server_pid if running and (STATE.server_port or SERVER_PORT) == port else None
     if why := engine_runtime.port_problem(port, ours=mine):
         return 409, why
     return None
@@ -1884,7 +1886,7 @@ def _port_choice_problem(port) -> tuple[int, str] | None:
 
 def server_config_view() -> dict:
     prefs = server_prefs()
-    return {**prefs, "host": HOST, "running_port": _server_port()}
+    return {**prefs, "host": HOST, "running_port": _server_port(), "key_mode": _key_mode()}
 
 
 def server_config_change(body: dict) -> tuple[int, dict]:
@@ -1908,6 +1910,55 @@ def server_config_change(body: dict) -> tuple[int, dict]:
     return 200, {"ok": True, **server_config_view()}
 
 
+# --------------------------------------------------------------------------- #
+# The server key the user made or typed (row 1843). Only OptiQ has a key.
+# --------------------------------------------------------------------------- #
+def _own_key_file() -> Path:
+    return APP_DIR / "server-own.key"
+
+
+def _own_key() -> str | None:
+    """The user's key, or None: none saved, or its file is open to others."""
+    return engines.OPTIQ.read_key(_own_key_file())
+
+
+def _key_mode() -> str:
+    return "own" if _own_key() else "new"
+
+
+def _key_pending() -> bool:
+    """The running server's key is not the one the next start would use."""
+    engine = _running_engine()
+    if not engine.direct or not (STATE.server_proc is not None or _pid_alive(STATE.server_pid)):
+        return False
+    own = _own_key()
+    if own is None:
+        return STATE.server_key_own
+    return engine.read_key(_key_file()) != own
+
+
+def server_key_change(path: str, body: dict) -> tuple[int, dict]:
+    """Make, set or forget the user's own key. The key is never in the answer."""
+    action = path.rsplit("/", 1)[1]
+    try:
+        if action == "generate":
+            engine_runtime.write_key(_own_key_file(), engines.OPTIQ.new_key())
+        elif action == "set":
+            key = body.get("key")
+            if not (isinstance(key, str) and engines.optiq_engine.KEY_SHAPE.fullmatch(key)):
+                return 400, {
+                    "error": "A key starts with sk-optiq- and has 32 to 128 letters, "
+                    "digits, dashes or underscores after it. Nothing was saved."
+                }
+            engine_runtime.write_key(_own_key_file(), key)
+        else:
+            _own_key_file().unlink(missing_ok=True)
+    except OSError as exc:
+        return 500, {"error": f"could not change the key: {exc.strerror}"}
+    log_app("info", f"server key {action}", mode=_key_mode())  # the word, never the key
+    return 200, {"ok": True, "mode": _key_mode(), "pending": _key_pending()}
+
+
 def _key_file() -> Path:
     """The running direct engine's key: private, new at each launch, gone at stop."""
     return APP_DIR / "server.key"
@@ -1926,7 +1977,8 @@ def _still_our_server(pid: int | None, repo: str | None) -> bool | None:
 
 
 def _reset_engine() -> None:
-    STATE.server_engine, STATE.server_port = "mlx", SERVER_PORT
+    STATE.server_engine, STATE.server_port = "mlx", None
+    STATE.server_key_own = False
     STATE.server_snapshot = STATE.server_verdict = None
     STATE.server_name = STATE.server_alias = None
     STATE.server_anthropic = False
@@ -3099,13 +3151,15 @@ def _launch_direct(
     )
     root = APP_DIR / "engines" / engine.id / "run"
     # The default model keeps one key while it starts at login, so clients stay set up.
-    key = login_agent.client_key(sys.modules[__name__], engine.id, repo) or engine.new_key()
+    own = _own_key() if engine.id == engines.OPTIQ.id else None
+    key = own or login_agent.client_key(sys.modules[__name__], engine.id, repo) or engine.new_key()
     env = engine.environment(root, key)
     engines.link_model(root, name, snapshot)
     engine_runtime.write_key(_key_file(), key)
     STATE.server_started_with = stamp
     STATE.server_name, STATE.server_alias = name, alias
     STATE.server_engine, STATE.server_port = engine.id, port
+    STATE.server_key_own = bool(own)
     STATE.server_snapshot, STATE.server_verdict = str(snapshot), None
     STATE.server_anthropic = engine.anthropic and anthropic
     proc = _spawn_server(command, env, [repo], background, previous, cwd=str(root))
@@ -4503,6 +4557,11 @@ class Handler(BaseHTTPRequestHandler):
             self._json(answer, code)
             return
 
+        if path in ("/api/server/key/generate", "/api/server/key/set", "/api/server/key/clear"):
+            code, answer = server_key_change(path, body)
+            self._json(answer, code)
+            return
+
         if path == "/api/server/stop":
             # worker_server_start logs the stop once its output pump exits.
             STATE.cancel_pending_starts()
@@ -4579,6 +4638,10 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/server/key":
             # Only when asked, only while our server alone holds the port; never logged.
+            running = STATE.server_proc is not None or _pid_alive(STATE.server_pid)
+            if not running and (own := _own_key()):
+                self._json({"key": own})  # the user's own key, before any start
+                return
             if not (_running_engine().direct and STATE.server_verdict == "ready"):
                 self._json(
                     {
