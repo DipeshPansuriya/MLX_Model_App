@@ -55,6 +55,7 @@ import loadtest_compare  # noqa: E402
 import login_agent  # noqa: E402
 import model_info  # noqa: E402
 import project_routes  # noqa: E402
+import settings_routes  # noqa: E402
 
 APP_NAME = "MLX Studio"
 APP_VERSION = "2.0.14"
@@ -4167,6 +4168,10 @@ class Handler(BaseHTTPRequestHandler):
             code, answer = feature_routes.handle_get(sys.modules[__name__], path)
             self._json(answer, code)
             return
+        if path in settings_routes.GET_ROUTES:
+            code, answer = settings_routes.handle_get(sys.modules[__name__], path)
+            self._json(answer, code)
+            return
         if path in ("/api/chats", "/api/chats/get"):
             try:
                 if path == "/api/chats":
@@ -4270,6 +4275,11 @@ class Handler(BaseHTTPRequestHandler):
 
         if path in feature_routes.POST_ROUTES:
             code, answer = feature_routes.handle_post(sys.modules[__name__], path, body)
+            self._json(answer, code)
+            return
+
+        if path in settings_routes.POST_ROUTES:
+            code, answer = settings_routes.handle_post(sys.modules[__name__], path, body)
             self._json(answer, code)
             return
 

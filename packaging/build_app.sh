@@ -64,6 +64,7 @@ cp "$ROOT/engine_plan.py" "$APP/Contents/Resources/engine_plan.py"
 cp "$ROOT/update_check.py" "$APP/Contents/Resources/update_check.py"
 cp "$ROOT/catalog_routes.py" "$APP/Contents/Resources/catalog_routes.py"
 cp "$ROOT/project_routes.py" "$APP/Contents/Resources/project_routes.py"
+cp "$ROOT/settings_routes.py" "$APP/Contents/Resources/settings_routes.py"
 cp "$ROOT/feature_routes.py" "$APP/Contents/Resources/feature_routes.py"
 # The only packages Setup may install for OptiQ, by hash.
 mkdir -p "$APP/Contents/Resources/packaging"

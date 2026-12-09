@@ -222,6 +222,7 @@ function showView(name) {
   state.view = name;
   if (name === "config") loadConfig();
   if (name === "loadtest") loadLoadTest();
+  watchMac(name === "mac");
 }
 $$(".nav-item").forEach((btn) => btn.addEventListener("click", () => showView(btn.dataset.view)));
 window.addEventListener("hashchange", () => showView(location.hash.slice(1)));

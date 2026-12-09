@@ -30,3 +30,9 @@ html[data-font-size="larger"] #app, html[data-font-size="larger"] #toast { zoom:
   font: 12px/1 var(--mono); color: var(--text); background: var(--panel-2);
   border: 1px solid var(--line); border-radius: 6px;
 }
+
+/* This Mac: figures and two meters. */
+.meter-row { gap: 12px; }
+.meter { flex: 1 1 auto; height: 8px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
+.meter-fill { height: 100%; width: 0; border-radius: 999px; background: var(--green); }
+.meter-value { flex: 0 0 auto; min-width: 40px; text-align: right; }

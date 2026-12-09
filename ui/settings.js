@@ -117,6 +117,106 @@ function paintShortcuts() {
   }));
 }
 
+/* ───────────── This Mac ───────────── */
+const MAC_EVERY = 3000;
+state.macTimer = null;
+state.macShown = "";
+
+const dash = "\u2014";
+const gb = (bytes) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+const known = (value) => value !== null && value !== undefined;
+
+function meter(label, percent) {
+  const bar = textNode("div", "meter");
+  bar.setAttribute("role", "progressbar");
+  bar.setAttribute("aria-label", label);
+  bar.setAttribute("aria-valuemin", "0");
+  bar.setAttribute("aria-valuemax", "100");
+  const fill = textNode("div", "meter-fill");
+  if (known(percent)) {
+    const value = Math.round(percent);
+    bar.setAttribute("aria-valuenow", String(value));
+    fill.style.width = `${value}%`;
+  }
+  bar.appendChild(fill);
+  return bar;
+}
+
+function factRow(title, value, extra) {
+  const row = textNode("div", "set-row");
+  row.appendChild(textNode("div", "set-title", title));
+  const side = textNode("div", "set-control");
+  side.appendChild(textNode("span", "mono", value));
+  if (extra) side.appendChild(extra);
+  row.appendChild(side);
+  return row;
+}
+
+function meterRow(label, percent) {
+  const row = textNode("div", "set-row meter-row");
+  row.appendChild(meter(label, percent));
+  row.appendChild(textNode("span", "mono meter-value", known(percent) ? `${Math.round(percent)}%` : dash));
+  return row;
+}
+
+function paintMac(info) {
+  const shown = JSON.stringify(info);
+  if (shown === state.macShown) return;
+  state.macShown = shown;
+  const system = [info.os_name, info.os_version].filter(Boolean).join(" ");
+  const cores = known(info.cores) ? `${info.cores} cores` : dash;
+  const threads = known(info.threads) ? `${info.threads} threads` : "";
+  const cards = [
+    [factRow("System", system || dash)],
+    [
+      factRow("Chip", info.chip || dash),
+      factRow("Architecture", info.arch || dash),
+      factRow("Cores", [cores, threads].filter((t) => t !== dash && t).join(", ") || dash),
+      meterRow("Processor use", info.cpu_percent),
+    ],
+    [
+      factRow("Memory", known(info.ram_total_bytes) ? gb(info.ram_total_bytes) : dash),
+      factRow("Free memory", known(info.ram_free_bytes) ? `${gb(info.ram_free_bytes)} free` : dash),
+      meterRow("Memory use", info.ram_used_percent),
+    ],
+  ];
+  $("#macPanel").replaceChildren(...cards.map((rows) => {
+    const card = textNode("div", "set-card");
+    rows.forEach((row) => card.appendChild(row));
+    return card;
+  }));
+}
+
+async function loadMac() {
+  try {
+    paintMac(await api("/api/mac"));
+  } catch (err) {
+    if (!state.macShown) toast(`Could not read this Mac: ${err.message}`, true);
+  }
+}
+
+// Asks now and every few seconds, only while the page is open.
+state.macRun = 0;
+function watchMac(on) {
+  clearTimeout(state.macTimer);
+  state.macTimer = null;
+  const visit = ++state.macRun; // a request still on its way from an earlier visit stops there
+  if (!on) return;
+  const tick = async () => {
+    await loadMac();
+    if (visit === state.macRun) state.macTimer = setTimeout(tick, MAC_EVERY);
+  };
+  tick();
+}
+
+async function openMonitor() {
+  try {
+    await api("/api/mac/monitor", { method: "POST", body: "{}" });
+  } catch (err) {
+    toast(`Could not open the system monitor: ${err.message}`, true);
+  }
+}
+
 function wireAppearance() {
   $("#fontSize").addEventListener("change", (event) => chooseFont(event.target.value));
   $("#appearanceReset").addEventListener("click", resetAppearance);
@@ -125,6 +225,7 @@ function wireAppearance() {
 function wireSettings() {
   wireLinks();
   wireAppearance();
+  $("#macMonitor").addEventListener("click", openMonitor);
   document.addEventListener("keydown", onShortcut);
   paintShortcuts();
 }
