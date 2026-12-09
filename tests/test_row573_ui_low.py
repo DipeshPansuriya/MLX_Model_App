@@ -57,22 +57,21 @@ class TestBackgroundBox:
 # The browser rules the stub lacks: a disabled or removed control loses focus,
 # and a disabled one cannot take it.
 def focus_dom(wrap: str, draw: str) -> str:
+    # The rows are DOM nodes. The stub lacks the browser rule that a removed control
+    # loses its focus and that a disabled one cannot take it; both are added here.
     return (
         f"{draw} const wrap = document.querySelector('{wrap}');"
         " const body = element('body'); document.activeElement = body;"
-        " let markup = ''; Object.defineProperty(wrap, 'innerHTML', { get: () => markup,"
-        " set(v) { markup = v; this._html = v; document.activeElement = body; } });"
-        " wrap.contains = (n) => n === document.activeElement;"
-        " const camelKey = (k) => k.replace(/-([a-z])/g, (_, c) => c.toUpperCase());"
-        ' const off = (tag) => / disabled[ >=]/.test(tag.replace(/"[^"]*"/g, \'""\'));'
+        " const all = (n, out = []) => { for (const c of n.children) { out.push(c); all(c, out); }"
+        " return out; };"
+        " const replace = wrap.replaceChildren.bind(wrap);"
+        " wrap.replaceChildren = (...kids) => { replace(...kids); document.activeElement = body; };"
+        " wrap.contains = (n) => all(wrap).includes(n);"
         " wrap.querySelector = (sel) => {"
-        ' const want = [...sel.matchAll(/\\[data-([a-z-]+)="([^"]*)"\\]/g)];'
-        " const tag = (markup.match(/<button\\b[^>]*>/g) || []).find((t) =>"
-        ' want.length && want.every(([, k, v]) => t.includes(`data-${k}="${v}"`)));'
-        " if (!tag) return null; return { focus() { if (off(tag)) return;"
-        " document.activeElement = { tag, dataset: Object.fromEntries("
-        '[...tag.matchAll(/ data-([a-z-]+)="([^"]*)"/g)].map(([, k, v]) => [camelKey(k), v])) };'
-        " } }; };"
+        ' const key = /\\[data-key="([^"]*)"\\]/.exec(sel)?.[1];'
+        " const hit = all(wrap).find((n) => n.dataset.key === key);"
+        " if (!hit) return null;"
+        " return { focus() { if (hit.disabled) return; document.activeElement = hit; } }; };"
         # Focus the Download button the way a keyboard user would.
         " const focusDownload = () => {"
         " const b = wrap.querySelectorAll('[data-cat-download]')[0]; let dis = b.disabled;"

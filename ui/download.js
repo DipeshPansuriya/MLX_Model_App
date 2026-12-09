@@ -326,7 +326,8 @@ function offerRows(m, busy, ready, all, favs) {
   const label = running ? "Downloading…" : disabled ? "Needs more RAM" : "Download";
   // The snapshot is live; the catalogue flag is only used before the first one.
   const installed = state.snapshot ? ready.has(m.repo) : m.installed;
-  const slot = { slot: "main", repo: m.repo };
+  // One key for both states, so the focus follows Download to Installed.
+  const slot = { slot: "main", repo: m.repo, key: `s-${m.repo}` };
   const open = downloadScreen.open.has(m.repo);
   const detail = detailRow(m, busy, ready, all);
   const [owner = "", ...rest] = m.repo.split("/");
