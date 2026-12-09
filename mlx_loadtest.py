@@ -364,7 +364,8 @@ class Runner:
     def run(self) -> tuple[str, str]:
         try:
             self.base_swap = self.probe(None).swap
-        except Exception:
+        except Exception as exc:
+            print(f"load test: memory probe failed: {type(exc).__name__}", file=sys.stderr)
             return "failed", "memory could not be read"
         sizes = sorted(self.job["sizes"])
         ended = None

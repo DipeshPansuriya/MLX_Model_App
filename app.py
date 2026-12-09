@@ -467,10 +467,13 @@ def run_cmd(cmd: list[str], timeout: int | None = None) -> tuple[bool, str]:
 
 def pkg_version(name: str) -> str | None:
     try:
-        from importlib.metadata import version
+        from importlib.metadata import PackageNotFoundError, version
 
         return version(name)
-    except Exception:
+    except PackageNotFoundError:  # not installed: the normal answer
+        return None
+    except Exception as exc:
+        log_app("warning", "package version lookup failed", package=name, error=type(exc).__name__)
         return None
 
 
@@ -484,7 +487,8 @@ def latest_pypi_version(package: str) -> str | None:
             print(f"truststore unavailable, using default CA bundle: {exc}")
         with urllib.request.urlopen(f"https://pypi.org/pypi/{package}/json", timeout=12) as resp:
             return json.loads(resp.read().decode())["info"]["version"]
-    except Exception:
+    except Exception as exc:  # offline is routine: logged quietly, the caller reads None
+        log_app("debug", "PyPI version lookup failed", package=package, error=type(exc).__name__)
         return None
 
 
@@ -1582,6 +1586,9 @@ def worker_download(repo: str) -> None:
                 cache_dir=str(CACHE_DIR),
                 tqdm_class=_byte_progress(cancel, report),
                 token=token,
+                # The revision that was listed, so a push mid-download cannot mix two.
+                # None (no revision named) keeps the library's own default.
+                revision=getattr(repo_info, "sha", None),
             )
             done += size
 
@@ -1684,6 +1691,10 @@ def latest_app_version() -> str | None:
     """
     if not APP_UPDATE_URL:
         return None
+    if urllib.parse.urlparse(APP_UPDATE_URL).scheme != "https":
+        # urlopen would also read file:// and http://; only a TLS channel is used.
+        log_app("warning", "update channel ignored: it is not an https URL")
+        return None
     try:
         try:
             import truststore
@@ -1703,7 +1714,8 @@ def latest_app_version() -> str | None:
             "sha256": sha256 if re.fullmatch(r"[0-9a-f]{64}", sha256) else None,
         }
         return data.get("version")
-    except Exception:
+    except Exception as exc:
+        log_app("warning", "update manifest could not be read", error=type(exc).__name__)
         return None
 
 
@@ -2354,7 +2366,8 @@ def _performance_problem(repo: str, changes: dict) -> str | None:
 def _model_config(repo: str) -> dict:
     try:
         return model_info.read_config(_snapshot_dir(repo))
-    except Exception:  # not downloaded or unreadable: nothing is known
+    except Exception as exc:  # not downloaded or unreadable: nothing is known
+        log_app("debug", "model config not read", repo=repo, error=type(exc).__name__)
         return {}
 
 
@@ -2551,7 +2564,8 @@ def _last_models() -> list[str]:
             for name in repos
         ):
             return []
-    except Exception:  # parsing can fail in more ways than ValueError
+    except Exception as exc:  # parsing can fail in more ways than ValueError
+        log_app("debug", "saved models not read", error=type(exc).__name__)
         return []
     return repos[:1]
 
@@ -2562,7 +2576,8 @@ def _last_engine() -> str:
         raw = _read_small(_last_models_file(), LAST_MODELS_MAX_BYTES)
         # A saved start that names no engine was an MLX one.
         engine = engines.get(json.loads(raw.decode("utf-8")).get("engine"))
-    except Exception:  # parsing can fail in more ways than ValueError
+    except Exception as exc:  # parsing can fail in more ways than ValueError
+        log_app("debug", "saved engine not read", error=type(exc).__name__)
         return engines.OPTIQ.id
     return engine.id if engine and engine.selectable else engines.OPTIQ.id
 
@@ -2572,7 +2587,8 @@ def _last_anthropic() -> bool:
     try:
         raw = _read_small(_last_models_file(), LAST_MODELS_MAX_BYTES)
         return json.loads(raw.decode("utf-8")).get("anthropic") is not False
-    except Exception:  # parsing can fail in more ways than ValueError
+    except Exception as exc:  # parsing can fail in more ways than ValueError
+        log_app("debug", "saved Anthropic choice not read", error=type(exc).__name__)
         return True
 
 
@@ -2582,7 +2598,8 @@ def _saved_backgrounds() -> dict[str, bool]:
         raw = _read_small(_last_models_file(), LAST_MODELS_MAX_BYTES)
         saved = json.loads(raw.decode("utf-8"))["backgrounds"]
         return {k: v for k, v in saved.items() if engines.get(k) and isinstance(v, bool)}
-    except Exception:  # parsing can fail in more ways than ValueError
+    except Exception as exc:  # parsing can fail in more ways than ValueError
+        log_app("debug", "saved background choice not read", error=type(exc).__name__)
         return {}
 
 
@@ -3975,6 +3992,8 @@ def autostart_change(path: str, body: dict) -> tuple[int, dict]:
 class Handler(BaseHTTPRequestHandler):
     server_version = f"{APP_NAME}/{APP_VERSION}"
     protocol_version = "HTTP/1.1"
+    # An idle keep-alive connection is dropped after this long (one thread each).
+    timeout = 30
 
     def log_message(self, fmt, *args):  # quieter console
         """Keep the console clean but record failed requests in app.log.
@@ -4698,7 +4717,8 @@ def instance_is_running() -> bool:
         with urllib.request.urlopen(f"http://{HOST}:{PORT}/api/ping", timeout=2) as resp:
             data = json.loads(resp.read().decode())
         return bool(data.get("ok"))
-    except Exception:
+    except Exception as exc:  # nobody on the port is the usual case
+        log_app("debug", "no running instance answered", error=type(exc).__name__)
         return False
 
 
@@ -4713,7 +4733,8 @@ def request_focus_from_running_instance() -> bool:
         )
         with urllib.request.urlopen(req, timeout=3) as resp:
             return bool(json.loads(resp.read().decode()).get("ok"))
-    except Exception:
+    except Exception as exc:
+        log_app("warning", "focus request not answered", error=type(exc).__name__)
         return False
 
 
