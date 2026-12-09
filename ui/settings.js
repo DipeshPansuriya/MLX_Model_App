@@ -158,6 +158,111 @@ async function askPreload(snap) {
   }
 }
 
+/* ───────────── assistants: a name and instructions, kept on this Mac ───────────── */
+state.assistants = [];
+state.assistantEdit = null; // the id being edited, or null for a new one
+const PREVIEW_MAX = 90;
+
+function paintAssistants(list) {
+  state.assistants = Array.isArray(list) ? list : [];
+  const rows = state.assistants.map((one) => {
+    const row = textNode("div", "set-row");
+    const text = textNode("div", "set-text");
+    text.appendChild(textNode("span", "set-title", one.name));
+    const first = one.prompt.split("\n")[0];
+    text.appendChild(textNode("p", "set-help",
+      first.length > PREVIEW_MAX ? `${first.slice(0, PREVIEW_MAX)}\u2026` : first));
+    const side = textNode("div", "set-control");
+    side.appendChild(rowButton("btn btn-mini", "Edit", `Edit ${one.name}`, () => editAssistant(one.id)));
+    side.appendChild(rowButton("btn btn-mini btn-danger", "Delete", `Delete ${one.name}`,
+      () => deleteAssistant(one.id)));
+    row.appendChild(text);
+    row.appendChild(side);
+    return row;
+  });
+  if (!rows.length) {
+    const none = textNode("div", "set-row");
+    none.appendChild(textNode("p", "set-help", "No assistants yet. Press New assistant to make one."));
+    rows.push(none);
+  }
+  $("#assistantList").replaceChildren(...rows);
+  const pick = $("#chatAssistant");
+  const chosen = pick.value;
+  const none = textNode("option", "", "None");
+  none.value = "";
+  pick.replaceChildren(none, ...state.assistants.map((one) => {
+    const option = textNode("option", "", one.name);
+    option.value = one.id;
+    return option;
+  }));
+  pick.value = state.assistants.some((one) => one.id === chosen) ? chosen : "";
+}
+
+function resetAssistantForm() {
+  state.assistantEdit = null;
+  $("#assistantName").value = "";
+  $("#assistantPrompt").value = "";
+  setText($("#assistantError"), "");
+  setText($("#assistantFormTitle"), "New assistant");
+}
+
+async function loadAssistants() {
+  try {
+    const found = await api("/api/assistants");
+    paintAssistants(found.assistants);
+    setText($("#assistantError"), found.problem || "");
+  } catch (_) { /* the list stays as it was */ }
+}
+
+function editAssistant(id) {
+  const one = state.assistants.find((item) => item.id === id);
+  if (!one) return;
+  state.assistantEdit = id;
+  $("#assistantName").value = one.name;
+  $("#assistantPrompt").value = one.prompt;
+  setText($("#assistantError"), "");
+  setText($("#assistantFormTitle"), `Edit ${one.name}`);
+  $("#assistantName").focus();
+}
+
+async function saveAssistant() {
+  const name = $("#assistantName").value.trim();
+  const prompt = $("#assistantPrompt").value.trim();
+  if (!name || !prompt) {
+    setText($("#assistantError"), "Give the assistant a name and instructions.");
+    return;
+  }
+  const body = { action: "save", name, prompt };
+  if (state.assistantEdit) body.id = state.assistantEdit;
+  try {
+    const found = await api("/api/assistants", { method: "POST", body: JSON.stringify(body) });
+    resetAssistantForm();
+    paintAssistants(found.assistants);
+    toast("Assistant saved");
+  } catch (err) {
+    setText($("#assistantError"), err.message); // the form keeps what was typed
+  }
+}
+
+async function deleteAssistant(id) {
+  const one = state.assistants.find((item) => item.id === id);
+  if (!one || !confirm(`Delete the assistant "${one.name}"?`)) return;
+  try {
+    const found = await api("/api/assistants", {
+      method: "POST", body: JSON.stringify({ action: "delete", id }) });
+    if (state.assistantEdit === id) resetAssistantForm();
+    paintAssistants(found.assistants);
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
+// Choosing one fills the system prompt; None leaves what is typed.
+function pickAssistant() {
+  const one = state.assistants.find((item) => item.id === $("#chatAssistant").value);
+  if (one) $("#chatSystem").value = one.prompt;
+}
+
 /* ───────────── what each refresh paints ───────────── */
 // render() is wrapped once, so that server.js stays as it is.
 const renderBase = render;
@@ -325,6 +430,10 @@ function wireSettings() {
     if (event.target.getAttribute("aria-disabled") === "true") event.preventDefault();
   });
   $("#preloadSwitch").addEventListener("change", switchPreload);
+  $("#assistantSave").addEventListener("click", saveAssistant);
+  $("#assistantCancel").addEventListener("click", resetAssistantForm);
+  $("#assistantNew").addEventListener("click", () => { resetAssistantForm(); $("#assistantName").focus(); });
+  $("#chatAssistant").addEventListener("change", pickAssistant);
   document.addEventListener("keydown", onShortcut);
   paintShortcuts();
 }

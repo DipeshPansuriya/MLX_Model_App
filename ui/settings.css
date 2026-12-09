@@ -36,3 +36,7 @@ html[data-font-size="larger"] #app, html[data-font-size="larger"] #toast { zoom:
 .meter { flex: 1 1 auto; height: 8px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
 .meter-fill { height: 100%; width: 0; border-radius: 999px; background: var(--green); }
 .meter-value { flex: 0 0 auto; min-width: 40px; text-align: right; }
+
+/* Assistants: room between the note, the list, its button and the form. */
+#view-assistants > .scroll > .hint { margin: 0 0 12px; }
+#view-assistants .card-actions { margin: 0 0 12px; }

@@ -196,6 +196,11 @@
           <button class="btn btn-mini btn-ghost" type="button" id="chatSettingsClose">Close</button>
         </div>
         <div id="chatSettingsFields">
+          <div class="setting">
+            <label for="chatAssistant">Assistant</label>
+            <select class="select" id="chatAssistant"><option value="">None</option></select>
+            <span class="hint">Fills the system prompt below with the assistant's instructions.</span>
+          </div>
           <div class="setting chat-system">
             <label for="chatSystem">System prompt</label>
             <textarea class="input" id="chatSystem" maxlength="8000" rows="3" aria-describedby="chatSettingsNote"></textarea>
@@ -1187,7 +1192,27 @@
         <div class="topbar-right"></div>
       </header>
       <div class="scroll">
-        <div class="panel" id="assistantPanel"></div>
+        <p class="hint">An assistant is a name with instructions for the model. Pick one in the chat settings to use its instructions in a chat.</p>
+        <div class="set-card" id="assistantList" aria-label="Saved assistants"></div>
+        <div class="card-actions">
+          <button class="btn btn-mini" type="button" id="assistantNew">New assistant</button>
+        </div>
+        <div class="panel" id="assistantForm">
+          <div class="panel-head"><span id="assistantFormTitle">New assistant</span></div>
+          <div class="setting">
+            <label for="assistantName">Name</label>
+            <input type="text" class="input" id="assistantName" maxlength="60" autocomplete="off" />
+          </div>
+          <div class="setting">
+            <label for="assistantPrompt">Instructions</label>
+            <textarea class="input" id="assistantPrompt" maxlength="8000" rows="6"></textarea>
+          </div>
+          <p class="hint" id="assistantError" role="alert"></p>
+          <div class="card-actions">
+            <button class="btn btn-primary" type="button" id="assistantSave">Save</button>
+            <button class="btn btn-ghost" type="button" id="assistantCancel">Cancel</button>
+          </div>
+        </div>
       </div>
     </section>
 
