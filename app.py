@@ -1159,6 +1159,7 @@ class State:
                 ),
                 "port": _server_port(),
                 "wanted_port": _wanted_port(),
+                "connections": _server_connections(),
                 "key_mode": _key_mode(),
                 "key_pending": _key_pending(),
                 "endpoint": f"http://{HOST}:{_server_port()}/v1",
@@ -2059,6 +2060,39 @@ def _port_choice_problem(port) -> tuple[int, str] | None:
     if why := engine_runtime.port_problem(port, ours=mine):
         return 409, why
     return None
+
+
+CONNECTIONS_KEPT_SECONDS = 5
+_CONNECTIONS_SEEN: dict = {"pid": None, "at": 0.0, "count": None}
+
+
+def _count_connections(pid: int, run=subprocess.run) -> int | None:
+    """Open connections of the server process ``pid``; None when ``lsof`` cannot say."""
+    try:
+        done = run(
+            [engine_runtime.LSOF, "-nP", "-a", "-p", str(pid), "-iTCP", "-sTCP:ESTABLISHED", "-Fn"],
+            capture_output=True,
+            text=True,
+            timeout=3,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode not in (0, 1):
+        return None
+    return sum(1 for line in done.stdout.splitlines() if line.startswith("n"))
+
+
+def _server_connections() -> int | None:
+    """The connections of a ready server, asked at most every few seconds."""
+    pid = STATE.server_pid
+    if not pid or STATE.server_verdict != "ready" or not _pid_alive(pid):
+        return None
+    now = time.monotonic()
+    seen = _CONNECTIONS_SEEN
+    if seen["pid"] != pid or now - seen["at"] >= CONNECTIONS_KEPT_SECONDS:
+        seen.update(pid=pid, at=now, count=_count_connections(pid))
+    return seen["count"]
 
 
 def server_config_view() -> dict:
