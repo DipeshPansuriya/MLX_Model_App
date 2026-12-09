@@ -21,6 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
@@ -32,7 +33,7 @@ jobs:
           node-version: "20"
 
       - name: Install tooling
-        run: python3 -m pip install --upgrade pip ruff pip-audit
+        run: python3 -m pip install --upgrade pip ruff==0.17.6 pip-audit==2.10.1
 
       - name: Collect findings
         id: collect
@@ -78,15 +79,17 @@ jobs:
 
       - name: Changed files
         id: files
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
-          git fetch --no-tags origin "${{ github.event.pull_request.base.ref }}" --depth=1 || true
+          git fetch --no-tags origin "$BASE_REF" --depth=1 || true
           {
             echo ""
             echo "### Changed files"
             echo ""
             echo "| File | +/- |"
             echo "|---|---|"
-            git diff --numstat "origin/${{ github.event.pull_request.base.ref }}...HEAD" \
+            git diff --numstat "origin/$BASE_REF...HEAD" \
               | awk '{printf "| `%s` | +%s / -%s |\n", $3, $1, $2}'
           } >> /tmp/review.md
           cat /tmp/review.md
