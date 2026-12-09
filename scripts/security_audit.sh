@@ -66,7 +66,7 @@ PY
 
 # Python files that ship inside the app; every source check covers all of them.
 SOURCES=(app.py model_info.py mlx_loadtest.py optiq_engine.py engine_runtime.py engines.py login_agent.py
-         chat_store.py projects.py hub_catalog.py live_stats.py tool_null_text.py loadtest_compare.py engine_plan.py update_check.py catalog_routes.py project_routes.py feature_routes.py settings_routes.py)
+         chat_store.py projects.py hub_catalog.py live_stats.py tool_null_text.py loadtest_compare.py engine_plan.py update_check.py catalog_routes.py project_routes.py feature_routes.py settings_routes.py model_import.py)
 
 # ── SA-01 static patterns ────────────────────────────────────────────────────
 section "SA-01  Dangerous code patterns"
@@ -404,7 +404,7 @@ for src in "${SOURCES[@]}"; do
     fi
 done
 if command -v node >/dev/null 2>&1; then
-    for f in ui/core.js ui/server.js ui/config.js ui/loadtest.js ui/connect.js ui/models.js ui/markdown.js ui/chat.js ui/history.js ui/start.js ui/shell.js ui/app.js ui/download.js ui/features.js ui/activity.js ui/projects.js ui/settings.js; do
+    for f in ui/core.js ui/server.js ui/config.js ui/loadtest.js ui/connect.js ui/models.js ui/markdown.js ui/chat.js ui/history.js ui/start.js ui/shell.js ui/app.js ui/download.js ui/features.js ui/engines.js ui/activity.js ui/projects.js ui/settings.js; do
         if node --check "$f" 2>/dev/null; then
             ok SA-14 "$f parses"
         else

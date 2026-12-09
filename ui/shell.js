@@ -2,7 +2,7 @@
 const SECTION_VIEWS = {
   workspace: ["chat"],
   server: ["server", "logs", "config"],
-  models: ["models", "download", "loadtest"],
+  models: ["downloads", "download", "engines", "models", "loadtest"],
   settings: ["settings", "files", "appearance", "shortcuts", "mac", "assistants"],
   help: ["help"],
 };
@@ -54,11 +54,6 @@ function wireShell() {
   $$(".rail-btn").forEach((button) =>
     button.addEventListener("click", () => openSection(button.dataset.section)));
   $("#sideToggle").addEventListener("click", () => setSidebar($("#sidebar").hidden));
-  $("#navDownloads").addEventListener("click", () => {
-    showView("download");
-    setDownloadsOpen(true);
-    $("#toggleDownloads").focus();
-  });
   let width = Number(recall("mlx-sidebar-width")) || SIDE.start;
   const resize = (next) => {
     width = Math.min(SIDE.max, Math.max(SIDE.min, next));

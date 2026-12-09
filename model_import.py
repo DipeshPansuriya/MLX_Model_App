@@ -1,0 +1,131 @@
+"""Import a local MLX model folder into the model cache (read-only on the user's folder).
+
+The path text comes from the user, so it is checked before anything is read: it must be
+absolute with no ``..``, name a real folder (not a link), and hold ``config.json`` and
+``model*.safetensors``. A link anywhere inside that points out of the folder refuses the
+whole import. Only the files the engines read are brought in, never hidden files or
+files whose name looks like a secret, and never sub folders. The files are hard linked
+when the cache is on the same disk, copied otherwise, into a folder made beside the
+final one and renamed into place, so a failure leaves nothing half done.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import hashlib
+import os
+import re
+import shutil
+import tempfile
+from pathlib import Path
+
+NAME_MAX = 80
+REPO_OWNER = "local"
+MARGIN = 256 * 1024 * 1024  # room left after the copy
+SECRET_NAME = re.compile(
+    r"(^\.)|\.(pem|key|p12|pfx|crt|cer|keystore)$|^id_(rsa|dsa|ecdsa|ed25519)|"
+    r"secret|password|passwd|credential|\.netrc|(^|[-_.])(api[-_]?key|token)([-_.]|$)|^hf_token",
+    re.IGNORECASE,
+)
+
+
+class ImportRefused(Exception):
+    """The folder cannot be imported; the message says why."""
+
+
+def free_bytes(path: Path) -> int:
+    return shutil.disk_usage(path).free
+
+
+def _folder(text) -> Path:
+    if not isinstance(text, str) or not text.strip():
+        raise ImportRefused("path required: the full path of the model folder")
+    text = text.strip()
+    if "\0" in text or len(text) > 1024:
+        raise ImportRefused("path is not usable")
+    if text.startswith("~/"):
+        text = os.path.expanduser(text)
+    path = Path(text)
+    if not path.is_absolute() or ".." in path.parts:
+        raise ImportRefused("path must be a full path without '..'")
+    if path.is_symlink():
+        raise ImportRefused("the folder is a link: give the real folder")
+    if not path.is_dir():
+        raise ImportRefused("path is not a folder")
+    return path
+
+
+def _inside(root: Path, target: Path) -> bool:
+    return target == root or root in target.parents
+
+
+def _files(root: Path, patterns) -> list[Path]:
+    real = root.resolve()
+    found = []
+    for entry in sorted(root.iterdir()):
+        if entry.is_symlink() and not _inside(real, entry.resolve()):
+            raise ImportRefused(f"{entry.name} is a link that leaves the folder")
+        if entry.is_dir():
+            if entry.is_symlink():
+                raise ImportRefused(f"{entry.name} is a linked folder")
+            continue  # sub folders are not part of a model
+        if SECRET_NAME.search(entry.name):
+            continue
+        if entry.is_file() and any(fnmatch.fnmatch(entry.name, p) for p in patterns):
+            found.append(entry)
+    # Links in sub folders matter too: nothing in the tree may reach outside.
+    for folder, folders, names in os.walk(root):
+        for name in (*folders, *names):
+            item = Path(folder, name)
+            if item.is_symlink() and not _inside(real, item.resolve()):
+                raise ImportRefused(f"{item.relative_to(root)} is a link that leaves the folder")
+    return found
+
+
+def _name(root: Path) -> str:
+    name = re.sub(r"[^A-Za-z0-9._-]+", "-", root.name).strip("-._")[:NAME_MAX]
+    if not name:
+        raise ImportRefused("the folder name has no usable letters")
+    return name
+
+
+def import_folder(text, cache_dir: Path, patterns) -> str:
+    """Bring the folder into ``cache_dir``; returns its model id (``local/<name>``)."""
+    root = _folder(text)
+    try:
+        files = _files(root, patterns)
+    except (OSError, RuntimeError):  # a loop of links, or a file that cannot be read
+        raise ImportRefused("the folder cannot be read safely") from None
+    names = {f.name for f in files}
+    if "config.json" not in names:
+        raise ImportRefused("this is not a model folder: config.json is missing")
+    if not any(fnmatch.fnmatch(n, "model*.safetensors") for n in names):
+        raise ImportRefused("no weights: model*.safetensors files are missing")
+    name = _name(root)
+    entry = cache_dir / f"models--{REPO_OWNER}--{name}"
+    if entry.exists():
+        raise ImportRefused(f"{REPO_OWNER}/{name} is already imported")
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    size = sum(f.stat().st_size for f in files)
+    if free_bytes(cache_dir) < size + MARGIN:
+        raise ImportRefused("not enough room on the disk for this model")
+    revision = hashlib.sha256(f"{name}:{size}:{len(files)}".encode()).hexdigest()[:40]
+    work = Path(tempfile.mkdtemp(prefix=".import-", dir=cache_dir))
+    try:
+        snapshot = work / "snapshots" / revision
+        snapshot.mkdir(parents=True)
+        (work / "refs").mkdir()
+        (work / "blobs").mkdir()
+        (work / "refs" / "main").write_text(revision, "utf-8")
+        for source in files:
+            target = snapshot / source.name
+            real = source.resolve()
+            try:
+                os.link(real, target)
+            except OSError:
+                shutil.copyfile(real, target)
+        work.rename(entry)
+    except BaseException:
+        shutil.rmtree(work, ignore_errors=True)
+        raise
+    return f"{REPO_OWNER}/{name}"

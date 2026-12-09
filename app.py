@@ -53,6 +53,7 @@ import engines  # noqa: E402
 import feature_routes  # noqa: E402
 import loadtest_compare  # noqa: E402
 import login_agent  # noqa: E402
+import model_import  # noqa: E402
 import model_info  # noqa: E402
 import project_routes  # noqa: E402
 import settings_routes  # noqa: E402
@@ -683,6 +684,18 @@ def _scan_model(entry: Path) -> dict:
     }
 
 
+def _disk_space() -> dict:
+    """Free bytes on the disk that holds the model cache; zero when it cannot be read."""
+    folder = CACHE_DIR
+    while not folder.exists() and folder != folder.parent:
+        folder = folder.parent
+    try:
+        free = shutil.disk_usage(folder).free
+    except OSError:
+        free = 0
+    return {"free": free, "free_h": human_size(free)}
+
+
 def installed_models() -> list[dict]:
     """Every model folder in the cache; ``complete`` is False for partial downloads."""
     if not CACHE_DIR.exists():
@@ -1138,6 +1151,7 @@ class State:
                 "release": self.app_release,
             },
             "hardware": hw,
+            "disk": _disk_space(),
             "python": platform.python_version(),
             "versions": {
                 "mlx": mlx_v,
@@ -1158,6 +1172,7 @@ class State:
                 "mlx_lm_missing": not mlx_lm_v,
             },
             "models": models,
+            "favourites": favourite_models(),
             "server": {
                 "running": self.server_proc is not None or _pid_alive(self.server_pid),
                 "repo": self.server_repo,
@@ -1179,7 +1194,7 @@ class State:
                 "anthropic": self.server_anthropic,
                 # The alias the running server answers to, which a later save leaves.
                 "alias": self.server_alias,
-                "engines": [engine.view(APP_DIR) for engine in engines.REGISTRY],
+                "engines": _engine_cards(),
                 "last_engine": _last_engine(),
                 "last_anthropic": _last_anthropic(),
                 "last_background": _saved_backgrounds(),
@@ -1648,9 +1663,24 @@ class DownloadCancelled(Exception):
     pass
 
 
-def _set_download(repo: str, status: str, detail: str, pct: int) -> None:
+def _set_download(
+    repo: str,
+    status: str,
+    detail: str,
+    pct: int,
+    done: int | None = None,
+    total: int | None = None,
+) -> None:
+    """``done`` and ``total`` are bytes written and expected; None when not known."""
     with STATE.lock:
-        STATE.downloads[repo] = {"repo": repo, "status": status, "detail": detail, "pct": pct}
+        STATE.downloads[repo] = {
+            "repo": repo,
+            "status": status,
+            "detail": detail,
+            "pct": pct,
+            "done_bytes": done,
+            "total_bytes": total or None,
+        }
 
 
 def _byte_progress(cancel: threading.Event, report):
@@ -1758,13 +1788,14 @@ def worker_download(repo: str) -> None:
             # Without sizes from the Hub, fall back to counting files.
             pct = int(done * 100 / total) if total else int(index * 100 / len(files))
             label = f"Downloading {filename}"
-            _set_download(repo, "running", label, pct)
+            _set_download(repo, "running", label, pct, done, total)
 
             def report(received, done=done, size=size, label=label):
                 nonlocal pct
                 if total and not cancel.is_set():
-                    pct = max(pct, min(99, int((done + min(received, size)) * 100 / total)))
-                    _set_download(repo, "running", label, pct)
+                    written = done + min(received, size)
+                    pct = max(pct, min(99, int(written * 100 / total)))
+                    _set_download(repo, "running", label, pct, written, total)
 
             hf_hub_download(
                 repo_id=repo,
@@ -1776,7 +1807,7 @@ def worker_download(repo: str) -> None:
             done += size
 
         marker.unlink(missing_ok=True)
-        _set_download(repo, "success", "complete", 100)
+        _set_download(repo, "success", "complete", 100, total, total)
         log_activity("download", repo, "success", "download complete")
     except Exception as exc:
         if cancel.is_set():
@@ -2291,6 +2322,44 @@ def _port_refusal(port: int) -> str | None:
     return engine_runtime.port_problem(port, ours=STATE.server_pid if running else None)
 
 
+_engine_fit: dict[tuple, bool] = {}
+
+
+def _engine_model_count(engine: engines.Engine, repos: list[str]) -> int | None:
+    """How many installed models the engine could serve; None for one that never starts."""
+    if not engine.selectable:
+        return None
+    if not engine.direct:
+        return len(repos)
+    count = 0
+    for repo in repos:
+        snapshot = _snapshot_dir(repo)
+        try:
+            stamp = (engine.id, repo, snapshot.name, snapshot.stat().st_mtime_ns)
+        except OSError:
+            continue
+        if stamp not in _engine_fit:
+            try:
+                engine.check_model(repo, snapshot)
+                _engine_fit[stamp] = True
+            except engine_runtime.Refused:
+                _engine_fit[stamp] = False
+        count += _engine_fit[stamp]
+    return count
+
+
+def _engine_cards() -> list[dict]:
+    """Each engine for the Engines page: its state, build and how many models fit."""
+    repos = sorted(_complete_models())
+    cards = []
+    for engine in engines.REGISTRY:
+        view = engine.view(APP_DIR)
+        # The built in engine's build is the mlx-lm package it runs on.
+        build = view["version"] or (pkg_version("mlx-lm") if engine.id == "mlx" else None)
+        cards.append({**view, "build": build, "models": _engine_model_count(engine, repos)})
+    return cards
+
+
 def _engines_view(repo: str) -> list[dict]:
     """Each engine and, for ``repo``, whether it could serve it and why not."""
     views = []
@@ -2608,6 +2677,52 @@ def _cached_repos() -> list[str]:
         return []
     prefix = "models--"
     return sorted(n.removeprefix(prefix).replace("--", "/") for n in names if n.startswith(prefix))
+
+
+FAVOURITES_MAX = 200
+
+
+def _favourites_of(ui: dict) -> list[str]:
+    raw = ui.get("favourites")
+    if not isinstance(raw, list):
+        return []
+    return [repo for repo in raw if _valid_repo(repo)][:FAVOURITES_MAX]
+
+
+def favourite_models() -> list[str]:
+    """The model ids the user starred, in the order starred: ``ui.favourites``."""
+    return _favourites_of(_read_all_settings()[3])
+
+
+def save_favourite(repo, on: bool) -> str | None:
+    """Star or unstar ``repo``. Returns why not, changing nothing."""
+    if not _valid_repo(repo):
+        return "repo must be a model id"
+    with SETTINGS_LOCK:
+        shared, models, load_test, ui = _read_all_settings()
+        found = [other for other in _favourites_of(ui) if other != repo]
+        if on:
+            if len(found) >= FAVOURITES_MAX:
+                return f"at most {FAVOURITES_MAX} favourites: remove one first"
+            found.append(repo)
+        _store_settings(shared, models, load_test, {**ui, "favourites": found})
+    return None
+
+
+def import_local_model(body: dict) -> tuple[int, dict]:
+    """Bring a local MLX model folder into the cache: ``(status, answer)``."""
+    try:
+        repo = model_import.import_folder(body.get("path"), CACHE_DIR, RUNTIME_PATTERNS)
+    except model_import.ImportRefused as exc:
+        log_activity("import", "local model", "failed", str(exc)[:300])
+        return 400, {"error": str(exc)}
+    except OSError as exc:
+        log_app("error", "model import failed", error=str(exc)[:300])
+        return 500, {"error": f"could not import: {exc.strerror}"}
+    finally:
+        invalidate_models()
+    log_activity("import", repo, "success", "imported from a local folder")
+    return 200, {"ok": True, "repo": repo}
 
 
 def save_alias(repo: str, alias: str | None) -> str | None:
@@ -4349,6 +4464,7 @@ REPO_ROUTES = frozenset(
         "/api/server/start",
         "/api/loadtest/start",
         "/api/models/alias",
+        "/api/models/favourite",
     }
 )
 
@@ -4916,6 +5032,26 @@ class Handler(BaseHTTPRequestHandler):
                 problem = str(exc)
             except OSError as exc:
                 self._json({"error": f"could not save the alias: {exc.strerror}"}, 500)
+                return
+            if problem:
+                self._json({"error": problem}, 400)
+                return
+            self._json({"ok": True})
+            return
+
+        if path == "/api/models/import":
+            code, answer = import_local_model(body)
+            self._json(answer, code)
+            return
+
+        if path == "/api/models/favourite":
+            if not isinstance(body.get("on"), bool):
+                self._json({"error": "on must be true or false"}, 400)
+                return
+            try:
+                problem = save_favourite(repo, body["on"])
+            except (ValueError, OSError) as exc:
+                self._json({"error": f"could not save the favourite: {exc}"}, 500)
                 return
             if problem:
                 self._json({"error": problem}, 400)

@@ -21,7 +21,8 @@ function element(selector) {
         return next;
       },
     },
-    get innerHTML() { return this._html; },
+    // Built with createElement: read back as the markup it would make.
+    get innerHTML() { return this.children.length ? this.children.map(serialize).join("") : this._html; },
     set innerHTML(v) { this._html = String(v); this.writes += 1; },
     get textContent() {
       return this.children.length ? this.children.map((c) => c.textContent).join("") : this._text;
@@ -55,6 +56,22 @@ function element(selector) {
   };
   return el;
 }
+const dashed = (k) => k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+const escape = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function serialize(node) {
+  if (node.tag === "#text") return escape(node._text);
+  const attrs = [];
+  if (node.className) attrs.push(`class="${escape(node.className)}"`);
+  for (const [k, v] of Object.entries(node.attrs)) attrs.push(`${k}="${escape(v)}"`);
+  for (const [k, v] of Object.entries(node.dataset)) attrs.push(`data-${dashed(k)}="${escape(v)}"`);
+  if (node.disabled) attrs.push("disabled");
+  const inner = node.children.length ? node.children.map(serialize).join("") : node._html || escape(node._text);
+  return `<${node.tag}${attrs.length ? " " : ""}${attrs.join(" ")}>${inner}</${node.tag}>`;
+}
+function descendants(el, out = []) {
+  for (const c of el.children) { out.push(c); descendants(c, out); }
+  return out;
+}
 // [data-x] finds the buttons in the element's markup. The same objects come back
 // until the markup changes, so a scenario can click what app.js wired up.
 const ENTITIES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
@@ -63,6 +80,8 @@ const camel = (k) => k.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
 function buttons(el, selector) {
   const wanted = /^\[data-([a-z-]+)\]$/.exec(selector)?.[1];
   if (!wanted) return [];
+  // Built with createElement: the nodes themselves, so their listeners are reachable.
+  if (el.children.length) return descendants(el).filter((n) => camel(wanted) in n.dataset);
   if (el._parsed !== el._html) {
     el._parsed = el._html;
     el._buttons = [...el._html.matchAll(/<button\b([^>]*)>/g)].map(([, attrs]) => {
@@ -117,6 +136,7 @@ const ctx = {
     querySelectorAll: () => [],
     getElementById: (id) => get(`#${id}`),
     createElement: (tag) => Object.assign(element(`<${tag}>${Math.random()}`), { tag }),
+    createElementNS: (_ns, tag) => Object.assign(element(`<${tag}>${Math.random()}`), { tag }),
     createTextNode: (text) => Object.assign(element(`#text${Math.random()}`),
       { tag: "#text", _text: String(text) }),
     body: Object.assign(element("body"), { keepsRemoved: true }),

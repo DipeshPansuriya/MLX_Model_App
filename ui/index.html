@@ -114,14 +114,18 @@
     </div>
     <div class="side-group" data-section="models" role="group" aria-label="Models" hidden>
       <h2 class="side-label">Models</h2>
+      <button class="nav-item" data-view="downloads">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 9.5l4 4 4-4M4 17h12"/></svg><span>Downloads</span>
+      </button>
+      <h3 class="side-sub">Discover</h3>
+      <button class="nav-item" data-view="download">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></svg><span>Models</span>
+      </button>
+      <button class="nav-item" data-view="engines">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="4" width="12" height="12" rx="2.5"/><path d="M8 8h4v4H8zM2.5 8h1.5M2.5 12h1.5M16 8h1.5M16 12h1.5"/></svg><span>Engines</span>
+      </button>
       <button class="nav-item" data-view="models">
         <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg><span>Installed</span><span class="nav-count" id="navModelCount">0</span>
-      </button>
-      <button class="nav-item" data-view="download">
-        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></svg><span>Discover</span>
-      </button>
-      <button type="button" class="side-row" id="navDownloads">
-        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 9.5l4 4 4-4M4 17h12"/></svg><span>Downloads</span>
       </button>
       <button class="nav-item" data-view="loadtest">
         <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 14.5a7 7 0 1 1 14 0M10 14.5l4-5"/></svg><span>Load Test</span>
@@ -338,56 +342,60 @@
         </div>
       </header>
       <div class="scroll">
-        <div class="catalog-head" id="downloadSection">
-          <div>
-            <h2>Active Downloads</h2>
-            <span class="muted" id="downloadCount">0 downloads</span>
-          </div>
-          <button class="btn btn-mini btn-toggle" type="button" id="toggleDownloads" aria-expanded="false" aria-controls="downloadCards downloadEmpty" aria-label="Active downloads" title="Collapse or expand"><span id="toggleDownloadsIcon" aria-hidden="true">▶</span></button>
-        </div>
-        <div class="cards collapsed" id="downloadCards"></div>
-        <div class="empty collapsed" id="downloadEmpty" hidden>
-          <div class="empty-mark">⬇</div>
-          <h2>No downloads</h2>
-          <p>Downloads will appear here.</p>
-        </div>
-
         <div class="catalog-head">
           <div>
             <h2>Models</h2>
             <span class="muted" id="catalogHardware">—</span>
           </div>
           <div class="dl-controls">
+            <span class="muted" id="catalogCount" role="status"></span>
+            <button class="btn btn-mini btn-soft" type="button" id="importBtn" aria-expanded="false" aria-controls="importPanel">Import a model folder</button>
             <button class="btn btn-mini btn-ghost" type="button" id="picksBtn" hidden>Recommended only</button>
-            <select id="catalogFilter" class="select" aria-label="Filter models">
-              <option value="all">All models</option>
-              <optgroup label="This Mac">
-                <option value="best">Best for Mac</option>
-                <option value="great">Great fit</option>
-                <option value="good">Good fit</option>
-                <option value="tight">Tight fit</option>
-              </optgroup>
-              <optgroup label="Use">
-                <option value="Code">Code</option>
-                <option value="Reasoning">Reasoning</option>
-                <option value="Fast">Fast</option>
-              </optgroup>
-              <optgroup label="Task">
-                <option value="Text">Text</option>
-                <option value="Vision">Vision</option>
-                <option value="Speech to text">Speech to text</option>
-                <option value="Speech and audio">Speech and audio</option>
-                <option value="Embedding">Embedding</option>
-              </optgroup>
+            <select id="catalogFilter" class="select" aria-label="Type of model">
+              <option value="all">All types</option>
+              <option value="Text">Text</option>
+              <option value="Vision">Vision</option>
+              <option value="Speech to text">Speech to text</option>
+              <option value="Speech and audio">Speech and audio</option>
+              <option value="Embedding">Embedding</option>
             </select>
           </div>
         </div>
+        <div class="panel" id="importPanel" role="group" aria-labelledby="importTitle" hidden>
+          <div class="panel-head"><span id="importTitle">Import a model folder</span></div>
+          <div class="setting">
+            <label for="importPath">Full path of a folder with an MLX model</label>
+            <input type="text" class="input mono" id="importPath" placeholder="/Users/you/models/my-model" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="importNote" />
+            <span class="hint" id="importNote">The folder needs config.json and model*.safetensors. Only the files the engines read are brought in; hidden files, files with secret-like names and sub folders are left out. A folder with a link that points outside it is refused. Your folder is not changed.</span>
+          </div>
+          <p class="field-error" id="importError" role="alert"></p>
+          <div class="card-actions">
+            <button class="btn btn-mini btn-primary" type="button" id="importGoBtn">Import</button>
+            <button class="btn btn-mini btn-ghost" type="button" id="importCancelBtn">Cancel</button>
+          </div>
+        </div>
+        <div class="chips" id="catalogChips" role="group" aria-label="Filters"></div>
         <div class="dl-notice" id="catalogNotice" role="status"></div>
-        <div class="cards" id="catalogCards"></div>
+        <table class="mtable">
+          <thead id="catalogHead">
+            <tr>
+              <th class="mc-x"><span class="sr-only">Details</span></th>
+              <th data-sort-head="name" aria-sort="none"><button type="button" class="sort" data-sort="name">Model</button></th>
+              <th class="mc-fav"><span class="sr-only">Favourite</span></th>
+              <th data-sort-head="params" aria-sort="none"><button type="button" class="sort" data-sort="params">Parameters</button></th>
+              <th data-sort-head="format" aria-sort="none"><button type="button" class="sort" data-sort="format">Format</button></th>
+              <th data-sort-head="size" aria-sort="none"><button type="button" class="sort" data-sort="size">Size</button></th>
+              <th data-sort-head="fit" aria-sort="none"><button type="button" class="sort" data-sort="fit">Fit</button></th>
+              <th data-sort-head="engine" aria-sort="none"><button type="button" class="sort" data-sort="engine">Engine</button></th>
+              <th><span class="sr-only">Action</span></th>
+            </tr>
+          </thead>
+          <tbody id="catalogCards"></tbody>
+        </table>
         <div class="empty" id="catalogEmpty" hidden>
           <div class="empty-mark">🎯</div>
-          <h2>Nothing matches that filter</h2>
-          <p>Pick another fit or category.</p>
+          <h2>Nothing matches those filters</h2>
+          <p>Switch a filter off or pick another type.</p>
         </div>
         <div class="dl-more">
           <button class="btn" type="button" id="showAllBtn">More from Hugging Face</button>
@@ -395,6 +403,52 @@
       </div>
     </section>
 
+
+    <!-- ══════════ Downloads ══════════ -->
+    <section class="view" id="view-downloads">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="title">Downloads</h1>
+          <span class="muted" id="downloadCount">0 downloads</span>
+        </div>
+      </header>
+      <div class="scroll">
+        <div class="tiles" id="dlTiles" role="group" aria-label="Disk space and models"></div>
+        <div class="dl-bar">
+          <input class="input search" type="search" id="dlSearch" aria-label="Search downloads" placeholder="Search downloads…" autocomplete="off" />
+          <select id="dlFilter" class="select" aria-label="Show downloads">
+            <option value="all">All</option>
+            <option value="running">In progress</option>
+            <option value="done">Done</option>
+            <option value="failed">Failed or stopped</option>
+          </select>
+        </div>
+        <div class="cards" id="downloadCards"></div>
+        <div class="cards" id="downloadDone"></div>
+        <div class="empty" id="downloadEmpty" hidden>
+          <div class="empty-mark">⬇</div>
+          <h2>No downloads</h2>
+          <p id="downloadEmptyText">Downloads will appear here.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ Engines ══════════ -->
+    <section class="view" id="view-engines">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="title">Engines</h1>
+          <span class="muted" id="engineSummary"></span>
+        </div>
+        <div class="topbar-right">
+          <button class="btn" type="button" id="engineCheckBtn">Check for updates</button>
+        </div>
+      </header>
+      <div class="scroll">
+        <div class="cards" id="engineCards"></div>
+        <p class="hint">Install and Update take only the reviewed packages listed in this app, from PyPI. A newer engine comes with a newer MLX Studio. Remove keeps your models. Install output appears under Runtime packages.</p>
+      </div>
+    </section>
 
     <!-- ══════════ Server ══════════ -->
     <section class="view active" id="view-server">
@@ -598,6 +652,17 @@
           <p class="field-error" id="mlxOpenWarn" hidden>Open server: no password. Any program on this Mac, and a website open in your browser, can send it requests. Press Stop when you are not using it.</p>
           <p class="hint">Copy these into your tool yourself: MLX Studio does not change any other app's settings files. The key is never shown here; use Copy key.</p>
           <p class="hint" id="keyUse"></p>
+          <div class="tool-bar">
+            <div class="search-field">
+              <svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" /></svg>
+              <input type="search" class="input picker-input" id="toolSearch" aria-label="Search tools" placeholder="Search tools…" autocomplete="off" spellcheck="false" />
+            </div>
+            <button class="btn btn-mini" type="button" id="toolMore" aria-expanded="false" aria-controls="toolGrid">Show all</button>
+          </div>
+          <div class="tool-grid" id="toolGrid" role="list"></div>
+          <p class="hint" id="toolEmpty" role="status" hidden>No tool matches. Try fewer letters.</p>
+          <details class="engine-details" id="toolText">
+            <summary>Settings text and context window</summary>
           <p class="hint">Claude Code</p>
           <pre class="code" id="claudeSettings"></pre>
           <button class="btn btn-mini" type="button" id="copyClaude">Copy Claude Code settings</button>
@@ -612,6 +677,7 @@
           <p class="hint">Other OpenAI-compatible clients</p>
           <pre class="code" id="openaiSettings"></pre>
           <button class="btn btn-mini" type="button" id="copyOpenai">Copy OpenAI settings</button>
+          </details>
         </div>
         <div class="panel" id="autostartPanel">
           <div class="panel-head">
@@ -1190,12 +1256,6 @@
           <pre class="console" id="installLog" hidden></pre>
         </div>
 
-        <div class="panel">
-          <div class="panel-head"><span>Other engines</span></div>
-          <div class="kv" id="engineCards"></div>
-          <p class="hint">Install / Update takes only the reviewed packages listed in this app, from PyPI. A newer engine comes with a newer MLX Studio. Remove keeps your models. Output appears under Runtime packages.</p>
-        </div>
-
       </div>
     </section>
 
@@ -1368,6 +1428,7 @@
 <script src="/loadtest.js"></script>
 <script src="/connect.js"></script>
 <script src="/models.js"></script>
+<script src="/engines.js"></script>
 <script src="/markdown.js"></script>
 <script src="/chat.js"></script>
 <script src="/history.js"></script>

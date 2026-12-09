@@ -205,8 +205,8 @@ function notify(title, body) {
 }
 
 /* ───────────── navigation ───────────── */
-const VIEWS = ["server", "chat", "models", "download", "config", "loadtest",
-  "logs", "settings", "files", "appearance", "shortcuts", "mac", "assistants", "help"];
+const VIEWS = ["server", "chat", "models", "download", "downloads", "engines", "config",
+  "loadtest", "logs", "settings", "files", "appearance", "shortcuts", "mac", "assistants", "help"];
 
 function showView(name) {
   if (!VIEWS.includes(name)) name = VIEWS[0];

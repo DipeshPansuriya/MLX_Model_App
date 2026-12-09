@@ -197,8 +197,10 @@ function wire() {
 
   $("#installBtn").addEventListener("click", () => installEngine("mlx"));
 
-  // Toggle Active Downloads section
-  $("#toggleDownloads").addEventListener("click", () => setDownloadsOpen(!state.downloadsOpen));
+  wireDownloadsPage();
+  wireImport();
+  wireEnginesPage();
+  wireToolCards();
 }
 
 /* ───────────── boot ───────────── */

@@ -191,7 +191,8 @@ class TestHistory:
             """,
         )
         assert out["open"] and out["expanded"] == "true" and out["focus"] == "#historyQuery"
-        assert out["rows"][0][0] == "<img src=x>" and out["markup"] == ""
+        # Nodes, not markup: the title reads back escaped, never as a tag.
+        assert out["rows"][0][0] == "<img src=x>" and "<img" not in out["markup"]
         assert "2 messages" in out["rows"][0][1]
         assert out["labels"] == [
             "Open chat: <img src=x>",
