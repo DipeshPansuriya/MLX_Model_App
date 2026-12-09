@@ -11,7 +11,7 @@ PAGE = (UI / "index.html").read_text("utf-8")
 SECTIONS = {
     "workspace": ["chat"],
     "server": ["server", "logs", "config"],
-    "models": ["models", "download", "loadtest"],
+    "models": ["downloads", "download", "engines", "models", "loadtest"],
     "settings": ["settings"],
 }
 

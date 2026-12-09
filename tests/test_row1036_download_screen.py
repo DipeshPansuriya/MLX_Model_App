@@ -522,7 +522,6 @@ class TestPage:
             "showAllBtn",
             "picksBtn",
             "downloadCards",
-            "toggleDownloads",
         ):
             assert page.count(f'id="{one}"') == 1, one
         assert re.search(r'id="catalogNotice"[^>]*role="status"', page)

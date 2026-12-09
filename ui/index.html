@@ -98,14 +98,18 @@
     </div>
     <div class="side-group" data-section="models" role="group" aria-label="Models" hidden>
       <h2 class="side-label">Models</h2>
+      <button class="nav-item" data-view="downloads">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 9.5l4 4 4-4M4 17h12"/></svg><span>Downloads</span>
+      </button>
+      <h3 class="side-sub">Discover</h3>
+      <button class="nav-item" data-view="download">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></svg><span>Models</span>
+      </button>
+      <button class="nav-item" data-view="engines">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="4" width="12" height="12" rx="2.5"/><path d="M8 8h4v4H8zM2.5 8h1.5M2.5 12h1.5M16 8h1.5M16 12h1.5"/></svg><span>Engines</span>
+      </button>
       <button class="nav-item" data-view="models">
         <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg><span>Installed</span><span class="nav-count" id="navModelCount">0</span>
-      </button>
-      <button class="nav-item" data-view="download">
-        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></svg><span>Discover</span>
-      </button>
-      <button type="button" class="side-row" id="navDownloads">
-        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 9.5l4 4 4-4M4 17h12"/></svg><span>Downloads</span>
       </button>
       <button class="nav-item" data-view="loadtest">
         <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 14.5a7 7 0 1 1 14 0M10 14.5l4-5"/></svg><span>Load Test</span>
@@ -295,20 +299,6 @@
         </div>
       </header>
       <div class="scroll">
-        <div class="catalog-head" id="downloadSection">
-          <div>
-            <h2>Active Downloads</h2>
-            <span class="muted" id="downloadCount">0 downloads</span>
-          </div>
-          <button class="btn btn-mini btn-toggle" type="button" id="toggleDownloads" aria-expanded="false" aria-controls="downloadCards downloadEmpty" aria-label="Active downloads" title="Collapse or expand"><span id="toggleDownloadsIcon" aria-hidden="true">▶</span></button>
-        </div>
-        <div class="cards collapsed" id="downloadCards"></div>
-        <div class="empty collapsed" id="downloadEmpty" hidden>
-          <div class="empty-mark">⬇</div>
-          <h2>No downloads</h2>
-          <p>Downloads will appear here.</p>
-        </div>
-
         <div class="catalog-head">
           <div>
             <h2>Models</h2>
@@ -352,6 +342,52 @@
       </div>
     </section>
 
+
+    <!-- ══════════ Downloads ══════════ -->
+    <section class="view" id="view-downloads">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="title">Downloads</h1>
+          <span class="muted" id="downloadCount">0 downloads</span>
+        </div>
+      </header>
+      <div class="scroll">
+        <div class="tiles" id="dlTiles" role="group" aria-label="Disk space and models"></div>
+        <div class="dl-bar">
+          <input class="input search" type="search" id="dlSearch" aria-label="Search downloads" placeholder="Search downloads…" autocomplete="off" />
+          <select id="dlFilter" class="select" aria-label="Show downloads">
+            <option value="all">All</option>
+            <option value="running">In progress</option>
+            <option value="done">Done</option>
+            <option value="failed">Failed or stopped</option>
+          </select>
+        </div>
+        <div class="cards" id="downloadCards"></div>
+        <div class="cards" id="downloadDone"></div>
+        <div class="empty" id="downloadEmpty" hidden>
+          <div class="empty-mark">⬇</div>
+          <h2>No downloads</h2>
+          <p id="downloadEmptyText">Downloads will appear here.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ Engines ══════════ -->
+    <section class="view" id="view-engines">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="title">Engines</h1>
+          <span class="muted" id="engineSummary"></span>
+        </div>
+        <div class="topbar-right">
+          <button class="btn" type="button" id="engineCheckBtn">Check for updates</button>
+        </div>
+      </header>
+      <div class="scroll">
+        <div class="cards" id="enginePageCards"></div>
+        <p class="hint">Install and Update take only the reviewed packages listed in this app, from PyPI. A newer engine comes with a newer MLX Studio. Remove keeps your models. Install output appears under Runtime packages.</p>
+      </div>
+    </section>
 
     <!-- ══════════ Server ══════════ -->
     <section class="view active" id="view-server">
@@ -1053,6 +1089,7 @@
 <script src="/loadtest.js"></script>
 <script src="/connect.js"></script>
 <script src="/models.js"></script>
+<script src="/engines.js"></script>
 <script src="/markdown.js"></script>
 <script src="/chat.js"></script>
 <script src="/history.js"></script>

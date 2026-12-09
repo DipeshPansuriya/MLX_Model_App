@@ -66,7 +66,7 @@ class TestModelCardButtons:
             tmp_path,
             MODELS + " draw(false); await press(act('download')); return [posts(), location.hash];",
         )
-        assert out == [[["/api/download", {"repo": "org/a&b"}]], "download"]
+        assert out == [[["/api/download", {"repo": "org/a&b"}]], "downloads"]
 
     def test_a_refused_action_shows_the_app_error(self, tmp_path):
         out = go(
@@ -107,7 +107,7 @@ class TestOfferCardButtons:
             " draw([{ repo: 'org/n', fit: 'good' }]); const b = dl(); await press(b);"
             " return [posts(), location.hash, b.getAttribute('aria-disabled'), b.textContent];",
         )
-        assert out == [[["/api/download", {"repo": "org/n"}]], "download", "true", "Downloading…"]
+        assert out == [[["/api/download", {"repo": "org/n"}]], "downloads", "true", "Downloading…"]
 
     def test_a_refused_download_gives_the_button_back(self, tmp_path, where):
         out = self.offers(

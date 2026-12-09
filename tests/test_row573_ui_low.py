@@ -176,25 +176,6 @@ class TestInstalledFollowsTheSnapshot:
         assert "data-cat-load" not in out and "Installed" in out
 
 
-# V27 ------------------------------------------------------------------------ #
-@needs_node
-def test_download_toggle_name_never_contradicts_its_state(tmp_path):
-    tag = re.search(r'<button[^>]*id="toggleDownloads"[^>]*>', HTML).group(0)
-    label = re.search(r'aria-label="([^"]*)"', tag).group(1)
-    states = run(
-        tmp_path,
-        "const btn = document.querySelector('#toggleDownloads');"
-        " const view = () => [btn.attrs['aria-expanded'], btn.attrs['aria-label'] ?? null];"
-        " setDownloadsOpen(true); const open = view(); setDownloadsOpen(false);"
-        " return [open, view()];",
-    )
-    for expanded, renamed in states:
-        name = (renamed or label).lower()
-        # The state is announced by aria-expanded; the name only says what it is.
-        assert "downloads" in name
-        assert not re.search(r"\b(show|hide|expand|collapse)", name), (expanded, name)
-
-
 # Favicon -------------------------------------------------------------------- #
 def test_the_page_asks_for_no_missing_icon(base_url):
     with urllib.request.urlopen(f"{base_url}/", timeout=5) as page:

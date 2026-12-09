@@ -17,6 +17,7 @@ SCREEN_SCRIPTS = {
     "loadtest.js",
     "connect.js",
     "models.js",
+    "engines.js",
     "markdown.js",
     "chat.js",
     "history.js",
@@ -57,7 +58,7 @@ def test_scripts_load_one_by_one_as_in_a_browser(tmp_path):
         check=False,
     )
     assert proc.returncode == 0, proc.stderr
-    assert json.loads(proc.stdout) == ["function", "function", 8]
+    assert json.loads(proc.stdout) == ["function", "function", 10]
 
 
 @pytest.mark.parametrize("name", page_scripts() + page_styles() + ["index.html"])

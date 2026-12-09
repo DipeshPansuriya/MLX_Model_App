@@ -252,7 +252,7 @@ function renderOfferCards(wrap, rows) {
       wrap._lastHtml = null;
       try {
         // Switch to Download view so user can see progress
-        showView("download");
+        showView("downloads");
         await api("/api/download", { method: "POST", body: JSON.stringify({ repo: btn.dataset.catDownload }) });
         toast("Download started");
         refreshState();

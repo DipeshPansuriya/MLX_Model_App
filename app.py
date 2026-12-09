@@ -672,6 +672,18 @@ def _scan_model(entry: Path) -> dict:
     }
 
 
+def _disk_space() -> dict:
+    """Free bytes on the disk that holds the model cache; zero when it cannot be read."""
+    folder = CACHE_DIR
+    while not folder.exists() and folder != folder.parent:
+        folder = folder.parent
+    try:
+        free = shutil.disk_usage(folder).free
+    except OSError:
+        free = 0
+    return {"free": free, "free_h": human_size(free)}
+
+
 def installed_models() -> list[dict]:
     """Every model folder in the cache; ``complete`` is False for partial downloads."""
     if not CACHE_DIR.exists():
@@ -1126,6 +1138,7 @@ class State:
                 "release": self.app_release,
             },
             "hardware": hw,
+            "disk": _disk_space(),
             "python": platform.python_version(),
             "versions": {
                 "mlx": mlx_v,
@@ -1458,9 +1471,24 @@ class DownloadCancelled(Exception):
     pass
 
 
-def _set_download(repo: str, status: str, detail: str, pct: int) -> None:
+def _set_download(
+    repo: str,
+    status: str,
+    detail: str,
+    pct: int,
+    done: int | None = None,
+    total: int | None = None,
+) -> None:
+    """``done`` and ``total`` are bytes written and expected; None when not known."""
     with STATE.lock:
-        STATE.downloads[repo] = {"repo": repo, "status": status, "detail": detail, "pct": pct}
+        STATE.downloads[repo] = {
+            "repo": repo,
+            "status": status,
+            "detail": detail,
+            "pct": pct,
+            "done_bytes": done,
+            "total_bytes": total or None,
+        }
 
 
 def _byte_progress(cancel: threading.Event, report):
@@ -1568,13 +1596,14 @@ def worker_download(repo: str) -> None:
             # Without sizes from the Hub, fall back to counting files.
             pct = int(done * 100 / total) if total else int(index * 100 / len(files))
             label = f"Downloading {filename}"
-            _set_download(repo, "running", label, pct)
+            _set_download(repo, "running", label, pct, done, total)
 
             def report(received, done=done, size=size, label=label):
                 nonlocal pct
                 if total and not cancel.is_set():
-                    pct = max(pct, min(99, int((done + min(received, size)) * 100 / total)))
-                    _set_download(repo, "running", label, pct)
+                    written = done + min(received, size)
+                    pct = max(pct, min(99, int(written * 100 / total)))
+                    _set_download(repo, "running", label, pct, written, total)
 
             hf_hub_download(
                 repo_id=repo,
@@ -1586,7 +1615,7 @@ def worker_download(repo: str) -> None:
             done += size
 
         marker.unlink(missing_ok=True)
-        _set_download(repo, "success", "complete", 100)
+        _set_download(repo, "success", "complete", 100, total, total)
         log_activity("download", repo, "success", "download complete")
     except Exception as exc:
         if cancel.is_set():
