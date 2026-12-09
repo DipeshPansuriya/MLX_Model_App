@@ -75,6 +75,48 @@ render = (snap) => {
   if (!state.fontSaving) paintFont(snap.ui?.font_size);
 };
 
+/* ───────────── shortcuts: one table drives the keys and the page ───────────── */
+// Only Command with a plain letter or comma. Never Command+P (print) or the system's own
+// keys; never Control (on a Mac, Control+B moves the cursor in a text field).
+const CMD = "\u2318";
+const SHORTCUTS = [
+  { key: "n", label: "New chat", caps: [CMD, "N"],
+    run() { showView("chat"); newChat(); } },
+  { key: "b", label: "Show or hide the sidebar", caps: [CMD, "B"],
+    run() { setSidebar($("#sidebar").hidden); } },
+  { key: "k", label: "Search saved chats", caps: [CMD, "K"],
+    run() { openSection("workspace"); showView("chat"); showChatPanel("history"); } },
+  { key: ",", label: "Open settings", caps: [CMD, ","],
+    run() { openSection("settings"); } },
+];
+// Typed in the message box, so they are listed but not handled here.
+const TYPING_KEYS = [
+  { label: "Send message", caps: ["\u21A9"] },
+  { label: "New line", caps: ["\u21E7", "\u21A9"] },
+];
+
+function onShortcut(event) {
+  if (!event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.isComposing) return;
+  const found = SHORTCUTS.find((item) => item.key === String(event.key).toLowerCase());
+  if (!found) return;
+  event.preventDefault();
+  if (!event.repeat) found.run();
+}
+
+function paintShortcuts() {
+  const card = $("#shortcutList");
+  card.replaceChildren(...[...SHORTCUTS, ...TYPING_KEYS].map((item) => {
+    const row = textNode("div", "set-row");
+    const text = textNode("div", "set-text");
+    text.appendChild(textNode("div", "set-title", item.label));
+    const caps = textNode("div", "set-control");
+    for (const cap of item.caps) caps.appendChild(textNode("kbd", "keycap", cap));
+    row.appendChild(text);
+    row.appendChild(caps);
+    return row;
+  }));
+}
+
 function wireAppearance() {
   $("#fontSize").addEventListener("change", (event) => chooseFont(event.target.value));
   $("#appearanceReset").addEventListener("click", resetAppearance);
@@ -83,5 +125,7 @@ function wireAppearance() {
 function wireSettings() {
   wireLinks();
   wireAppearance();
+  document.addEventListener("keydown", onShortcut);
+  paintShortcuts();
 }
 wireSettings();

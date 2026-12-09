@@ -23,3 +23,10 @@
 html[data-font-size="small"] #app, html[data-font-size="small"] #toast { zoom: .92; }
 html[data-font-size="large"] #app, html[data-font-size="large"] #toast { zoom: 1.1; }
 html[data-font-size="larger"] #app, html[data-font-size="larger"] #toast { zoom: 1.25; }
+
+/* Shortcut key caps. */
+.keycap {
+  min-width: 26px; height: 26px; padding: 0 8px; display: inline-grid; place-items: center;
+  font: 12px/1 var(--mono); color: var(--text); background: var(--panel-2);
+  border: 1px solid var(--line); border-radius: 6px;
+}
