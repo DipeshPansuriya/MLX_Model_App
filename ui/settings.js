@@ -67,12 +67,105 @@ async function resetAppearance() {
   refreshState();
 }
 
+/* ───────────── general: open at login, load the last model ───────────── */
+state.loginOpen = null;
+state.loginOpenBusy = false;
+
+// It can always be switched off; it can be switched on only from the installed app.
+function paintLoginOpen(found) {
+  const info = found || { available: true, enabled: false };
+  state.loginOpen = info;
+  const box = $("#loginOpenSwitch");
+  box.checked = !!info.enabled;
+  const blocked = state.loginOpenBusy || (!info.available && !info.enabled);
+  if (blocked) box.setAttribute("aria-disabled", "true");
+  else box.removeAttribute("aria-disabled");
+  if (!info.available && !info.enabled && info.unavailable_reason) {
+    setText($("#loginOpenHelp"), info.unavailable_reason);
+  }
+  setText($("#loginOpenProblem"), info.problem || "");
+}
+
+async function loadLoginOpen() {
+  try {
+    const found = await api("/api/login-open");
+    if (!state.loginOpenBusy) paintLoginOpen(found);
+  } catch (_) { /* the switch stays as it was */ }
+}
+
+async function switchLoginOpen() {
+  const box = $("#loginOpenSwitch");
+  if (box.getAttribute("aria-disabled") === "true") {
+    paintLoginOpen(state.loginOpen); // puts the box back
+    return;
+  }
+  const wanted = box.checked;
+  state.loginOpenBusy = true;
+  paintLoginOpen(state.loginOpen);
+  box.checked = wanted;
+  try {
+    const found = await api("/api/login-open", {
+      method: "POST", body: JSON.stringify({ enabled: wanted }) });
+    state.loginOpenBusy = false;
+    paintLoginOpen(found);
+  } catch (err) {
+    state.loginOpenBusy = false;
+    paintLoginOpen(state.loginOpen);
+    toast(err.message, true);
+  }
+}
+
+state.preloadSaving = 0;
+state.preloadAsked = false;
+
+function paintPreload(value) {
+  $("#preloadSwitch").checked = value === "on";
+}
+
+async function switchPreload() {
+  const before = !$("#preloadSwitch").checked;
+  const wanted = $("#preloadSwitch").checked;
+  state.preloadSaving += 1;
+  try {
+    await api("/api/ui/settings", {
+      method: "POST", body: JSON.stringify({ preload_last: wanted ? "on" : "off" }) });
+  } catch (err) {
+    $("#preloadSwitch").checked = before;
+    toast(`Could not save this choice: ${err.message}`, true);
+  } finally {
+    state.preloadSaving -= 1;
+  }
+  refreshState();
+}
+
+// Once per run of the app, at the first state. The app checks the model fits this Mac;
+// the start is the normal one. A reason is shown only when it was asked for and cannot be done.
+async function askPreload(snap) {
+  if (state.preloadAsked) return;
+  state.preloadAsked = true; // the first state decides; a switch turned on later waits for the next launch
+  if (snap.ui?.preload_last !== "on") return;
+  let answer;
+  try {
+    answer = await api("/api/preload/last", { method: "POST", body: "{}" });
+  } catch (_) { return; }
+  if (answer?.start) {
+    try {
+      await sendStart({ repo: answer.repo, engine: answer.engine, anthropic: answer.anthropic,
+        background: false }, "Loading the last model\u2026");
+    } catch (err) { toast(err.message, true); }
+  } else if (answer?.reason) {
+    toast(answer.reason, true);
+  }
+}
+
 /* ───────────── what each refresh paints ───────────── */
 // render() is wrapped once, so that server.js stays as it is.
 const renderBase = render;
 render = (snap) => {
   renderBase(snap);
   if (!state.fontSaving) paintFont(snap.ui?.font_size);
+  if (!state.preloadSaving) paintPreload(snap.ui?.preload_last);
+  askPreload(snap);
 };
 
 /* ───────────── shortcuts: one table drives the keys and the page ───────────── */
@@ -226,6 +319,12 @@ function wireSettings() {
   wireLinks();
   wireAppearance();
   $("#macMonitor").addEventListener("click", openMonitor);
+  $("#loginOpenSwitch").addEventListener("change", switchLoginOpen);
+  $("#loginOpenSwitch").addEventListener("click", (event) => {
+    // aria-disabled keeps the focus but not the box: stop it flipping.
+    if (event.target.getAttribute("aria-disabled") === "true") event.preventDefault();
+  });
+  $("#preloadSwitch").addEventListener("change", switchPreload);
   document.addEventListener("keydown", onShortcut);
   paintShortcuts();
 }

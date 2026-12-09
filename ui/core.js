@@ -223,6 +223,7 @@ function showView(name) {
   if (name === "config") loadConfig();
   if (name === "loadtest") loadLoadTest();
   watchMac(name === "mac");
+  if (name === "settings") loadLoginOpen();
 }
 $$(".nav-item").forEach((btn) => btn.addEventListener("click", () => showView(btn.dataset.view)));
 window.addEventListener("hashchange", () => showView(location.hash.slice(1)));

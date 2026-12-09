@@ -6,16 +6,20 @@ it. What cannot be read is None, never zero or a guess (as in live_stats.py).
 
 from __future__ import annotations
 
+import contextlib
 import os
 import platform
+import plistlib
 import re
+import tempfile
 import threading
 import time
+from pathlib import Path
 
 import login_agent
 
-GET_ROUTES = ("/api/mac",)
-POST_ROUTES = ("/api/mac/monitor",)
+GET_ROUTES = ("/api/mac", "/api/login-open")
+POST_ROUTES = ("/api/mac/monitor", "/api/login-open", "/api/preload/last")
 
 SYSCTL = "/usr/sbin/sysctl"
 TOP = "/usr/bin/top"
@@ -32,6 +36,8 @@ def handle_get(app, path: str) -> tuple[int, dict] | None:
     """``(status, answer)`` for a path of ``GET_ROUTES``, else None."""
     if path == "/api/mac":
         return 200, mac_info(app)
+    if path == "/api/login-open":
+        return 200, login_open_status(app)
     return None
 
 
@@ -39,6 +45,15 @@ def handle_post(app, path: str, body: dict) -> tuple[int, dict] | None:
     """``(status, answer)`` for a path of ``POST_ROUTES``, else None."""
     if path == "/api/mac/monitor":
         return open_monitor(app)
+    if path == "/api/login-open":
+        if type(body.get("enabled")) is not bool:
+            return 400, {"error": "enabled must be true or false"}
+        try:
+            return 200, set_login_open(app, body["enabled"])
+        except app.engine_runtime.Refused as exc:
+            return 409, {"error": str(exc)}
+    if path == "/api/preload/last":
+        return preload_last(app)
     return None
 
 
@@ -99,3 +114,120 @@ def open_monitor(app) -> tuple[int, dict]:
     if ok:
         return 200, {"ok": True}
     return 500, {"error": f"could not open {MONITOR_APP}: {out.strip()[:200]}"}
+
+
+# -- open the app at login (F54) -------------------------------------------------- #
+OPEN_LABEL = "com.mlxstudio.app.login-open"
+LAUNCHCTL = "/bin/launchctl"
+
+
+def _item_path() -> Path:
+    return Path.home() / "Library" / "LaunchAgents" / f"{OPEN_LABEL}.plist"
+
+
+def _item_state(launcher: Path | None) -> str:
+    """``ok``, ``missing``, ``other app`` or ``unreadable``."""
+    try:
+        with open(_item_path(), "rb") as handle:
+            found = plistlib.load(handle)["ProgramArguments"]
+    except FileNotFoundError:
+        return "missing"
+    except Exception:  # plistlib raises many kinds for a damaged file
+        return "unreadable"
+    return "ok" if launcher and found == [str(launcher)] else "other app"
+
+
+def login_open_status(app, resources: Path | None = None) -> dict:
+    """What the switch shows."""
+    try:
+        launcher, unavailable = login_agent.bundle_executable(app, resources), None
+    except app.engine_runtime.Refused as exc:
+        launcher, unavailable = None, str(exc)
+    state = _item_state(launcher)
+    enabled = state != "missing"
+    problem = None
+    if enabled and state != "ok":
+        problem = "Open at login is on, but its login item is not right. Switch it off and on again."
+    return {
+        "available": launcher is not None,
+        "unavailable_reason": unavailable,
+        "enabled": enabled,
+        "problem": problem,
+    }
+
+
+def _write_item(launcher: Path) -> None:
+    path = _item_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    content = plistlib.dumps(
+        {
+            "Label": OPEN_LABEL,
+            "ProgramArguments": [str(launcher)],  # no flag: the window opens as usual
+            "RunAtLoad": True,
+            "KeepAlive": False,  # one open per login, never a restart loop
+        }
+    )
+    handle, temp = tempfile.mkstemp(prefix=f"{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(handle, "wb") as out:
+            out.write(content)
+            os.fchmod(out.fileno(), 0o644)  # launchd refuses a file others can write
+        os.replace(temp, path)
+    finally:
+        with contextlib.suppress(OSError):  # already gone after a good replace
+            os.unlink(temp)
+
+
+def set_login_open(app, enabled: bool, resources: Path | None = None) -> dict:
+    """Switch the login item on or off; it takes effect at the next login."""
+    refused = app.engine_runtime.Refused
+    if enabled:
+        launcher = login_agent.bundle_executable(app, resources)  # refuses a source run
+        try:
+            _write_item(launcher)
+        except OSError as exc:
+            raise refused(f"The login item could not be written: {exc.strerror}.") from exc
+    else:
+        try:
+            _item_path().unlink(missing_ok=True)
+        except OSError as exc:
+            raise refused(f"The login item could not be removed: {exc.strerror}.") from exc
+        # Fails when launchd has not loaded it, which is as good.
+        app.run_cmd([LAUNCHCTL, "bootout", f"gui/{os.getuid()}/{OPEN_LABEL}"], timeout=10)
+    return login_open_status(app, resources)
+
+
+# -- load the last model at start (F55) ------------------------------------------- #
+PRELOAD: dict = {}
+PRELOAD_LOCK = threading.Lock()
+
+
+def preload_last(app) -> tuple[int, dict]:
+    """Say whether the window should start the last served model, once per run of the app.
+
+    The window then starts it through the normal start. Every check the login start
+    makes comes first: the engine, the model's size against memory, and the port.
+    A reason is given only when the user asked for this and it cannot be done.
+    """
+    with PRELOAD_LOCK:
+        if PRELOAD.get("asked"):
+            return 200, {"start": False}
+        PRELOAD["asked"] = True  # the switch turned on later waits for the next launch
+    if app.ui_settings().get("preload_last") != "on":
+        return 200, {"start": False}
+    state = app.STATE
+    if state.server_pending or state.server_proc is not None or app._pid_alive(state.server_pid):
+        return 200, {"start": False}
+    repos = app._last_models()
+    if not repos:
+        return 200, {"start": False, "reason": "No model has been served on this Mac yet."}
+    repo, engine = repos[0], app._last_engine()
+    chosen = app.engines.get(engine)
+    why = (
+        login_agent._engine_problem(app, engine, repo)
+        or login_agent._memory_problem(app, repo)
+        or (chosen and app.engine_runtime.port_problem(chosen.port))
+    )
+    if why:
+        return 200, {"start": False, "reason": why}
+    return 200, {"start": True, "repo": repo, "engine": engine, "anthropic": app._last_anthropic()}

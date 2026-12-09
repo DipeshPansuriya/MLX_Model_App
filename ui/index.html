@@ -973,6 +973,38 @@
       </header>
       <div class="scroll">
 
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <label class="set-title" for="loginOpenSwitch">Open MLX Studio when I log in</label>
+              <p class="set-help" id="loginOpenHelp">Opens the window at your next login. It does not start a model.</p>
+            </div>
+            <input type="checkbox" role="switch" id="loginOpenSwitch" aria-describedby="loginOpenHelp loginOpenProblem" aria-disabled="true" />
+          </div>
+          <p class="set-help" id="loginOpenProblem" role="status"></p>
+          <div class="set-row">
+            <div class="set-text">
+              <label class="set-title" for="preloadSwitch">Load the last model at start</label>
+              <p class="set-help" id="preloadHelp">When the app opens, start the model you served last. It checks the model fits this Mac first.</p>
+            </div>
+            <input type="checkbox" role="switch" id="preloadSwitch" aria-describedby="preloadHelp" />
+          </div>
+        </div>
+
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Project and help</div>
+              <p class="set-help">These open in your browser only when you press them.</p>
+            </div>
+            <div class="set-control">
+              <button class="btn btn-mini" type="button" data-link="project">Project page</button>
+              <button class="btn btn-mini" type="button" data-link="issues">Issues</button>
+              <button class="btn btn-mini" type="button" data-link="bug">Report a bug</button>
+            </div>
+          </div>
+        </div>
+
         <div class="panel">
           <div class="panel-head">
             <span>Application</span>
