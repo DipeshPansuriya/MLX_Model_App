@@ -7,6 +7,7 @@ it. What cannot be read is None, never zero or a guess (as in live_stats.py).
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import platform
 import plistlib
@@ -14,12 +15,13 @@ import re
 import tempfile
 import threading
 import time
+import uuid
 from pathlib import Path
 
 import login_agent
 
-GET_ROUTES = ("/api/mac", "/api/login-open")
-POST_ROUTES = ("/api/mac/monitor", "/api/login-open", "/api/preload/last")
+GET_ROUTES = ("/api/mac", "/api/login-open", "/api/assistants")
+POST_ROUTES = ("/api/mac/monitor", "/api/login-open", "/api/preload/last", "/api/assistants")
 
 SYSCTL = "/usr/sbin/sysctl"
 TOP = "/usr/bin/top"
@@ -38,6 +40,8 @@ def handle_get(app, path: str) -> tuple[int, dict] | None:
         return 200, mac_info(app)
     if path == "/api/login-open":
         return 200, login_open_status(app)
+    if path == "/api/assistants":
+        return 200, read_assistants(app)[1]
     return None
 
 
@@ -54,6 +58,8 @@ def handle_post(app, path: str, body: dict) -> tuple[int, dict] | None:
             return 409, {"error": str(exc)}
     if path == "/api/preload/last":
         return preload_last(app)
+    if path == "/api/assistants":
+        return change_assistants(app, body)
     return None
 
 
@@ -231,3 +237,86 @@ def preload_last(app) -> tuple[int, dict]:
     if why:
         return 200, {"start": False, "reason": why}
     return 200, {"start": True, "repo": repo, "engine": engine, "anthropic": app._last_anthropic()}
+
+
+# -- saved assistants (F76) -------------------------------------------------------- #
+ASSISTANT_MAX = 50
+NAME_MAX = 60
+PROMPT_MAX = 8000
+ASSISTANT_FILE_MAX = 1024 * 1024
+
+
+def _clean(value, limit: int, lines: bool) -> str | None:
+    """The trimmed text, or None when it is empty, too long, not text or holds control characters."""
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    allowed = "\n\t" if lines else ""
+    if not text or len(text) > limit or any(c < " " and c not in allowed for c in text):
+        return None
+    return text
+
+
+def _assistant(entry) -> dict | None:
+    if not isinstance(entry, dict):
+        return None
+    ident, name, prompt = entry.get("id"), _clean(entry.get("name"), NAME_MAX, False), _clean(
+        entry.get("prompt"), PROMPT_MAX, True)
+    if not (isinstance(ident, str) and ident.isalnum() and len(ident) <= 32 and name and prompt):
+        return None
+    return {"id": ident, "name": name, "prompt": prompt}
+
+
+def read_assistants(app) -> tuple[bool, dict]:
+    """``(file usable, {"assistants": [...]})``. A damaged file reads as empty with a ``problem``."""
+    path = app.APP_DIR / "assistants.json"
+    try:
+        data = json.loads(app._read_small(path, ASSISTANT_FILE_MAX).decode("utf-8"))
+        found = data["assistants"]
+        if not isinstance(found, list):
+            raise ValueError("not a list")
+    except FileNotFoundError:
+        return True, {"assistants": []}
+    except (OSError, ValueError, KeyError, TypeError):
+        return False, {"assistants": [], "problem": "The saved assistants file cannot be read, so it is left as it is."}
+    return True, {"assistants": [one for one in map(_assistant, found) if one]}
+
+
+def change_assistants(app, body: dict) -> tuple[int, dict]:
+    """Save (new when there is no ``id``, else an edit) or delete one assistant."""
+    usable, state = read_assistants(app)
+    if not usable:
+        return 409, {"error": state["problem"]}
+    kept, action = state["assistants"], body.get("action")
+    if action == "delete":
+        ident = body.get("id")
+        if not isinstance(ident, str):
+            return 400, {"error": "id is required"}
+        if not any(one["id"] == ident for one in kept):
+            return 404, {"error": "That assistant is not saved."}
+        kept = [one for one in kept if one["id"] != ident]
+    elif action == "save":
+        name, prompt = _clean(body.get("name"), NAME_MAX, False), _clean(body.get("prompt"), PROMPT_MAX, True)
+        if not name:
+            return 400, {"error": f"The name needs 1 to {NAME_MAX} characters, on one line."}
+        if not prompt:
+            return 400, {"error": f"The instructions need 1 to {PROMPT_MAX} characters."}
+        ident = body.get("id")
+        if ident is not None and not (isinstance(ident, str) and any(one["id"] == ident for one in kept)):
+            return 404, {"error": "That assistant is not saved."}
+        if any(one["name"].lower() == name.lower() and one["id"] != ident for one in kept):
+            return 400, {"error": "An assistant with this name already exists."}
+        if ident is None:
+            if len(kept) >= ASSISTANT_MAX:
+                return 400, {"error": f"At most {ASSISTANT_MAX} assistants can be saved."}
+            kept = [*kept, {"id": uuid.uuid4().hex[:16], "name": name, "prompt": prompt}]
+        else:
+            kept = [{"id": ident, "name": name, "prompt": prompt} if one["id"] == ident else one for one in kept]
+    else:
+        return 400, {"error": "action must be save or delete"}
+    try:
+        app.APP_DIR.mkdir(parents=True, exist_ok=True)
+        app._write_private(app.APP_DIR / "assistants.json", json.dumps({"assistants": kept}, indent=2))
+    except OSError as exc:
+        return 500, {"error": f"The assistants could not be saved: {exc.strerror}."}
+    return 200, {"assistants": kept}
