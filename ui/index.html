@@ -306,6 +306,7 @@
           </div>
           <div class="dl-controls">
             <span class="muted" id="catalogCount" role="status"></span>
+            <button class="btn btn-mini btn-soft" type="button" id="importBtn" aria-expanded="false" aria-controls="importPanel">Import a model folder</button>
             <button class="btn btn-mini btn-ghost" type="button" id="picksBtn" hidden>Recommended only</button>
             <select id="catalogFilter" class="select" aria-label="Type of model">
               <option value="all">All types</option>
@@ -315,6 +316,19 @@
               <option value="Speech and audio">Speech and audio</option>
               <option value="Embedding">Embedding</option>
             </select>
+          </div>
+        </div>
+        <div class="panel" id="importPanel" role="group" aria-labelledby="importTitle" hidden>
+          <div class="panel-head"><span id="importTitle">Import a model folder</span></div>
+          <div class="setting">
+            <label for="importPath">Full path of a folder with an MLX model</label>
+            <input type="text" class="input mono" id="importPath" placeholder="/Users/you/models/my-model" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="importNote" />
+            <span class="hint" id="importNote">The folder needs config.json and model*.safetensors. Only the files the engines read are brought in; hidden files, files with secret-like names and sub folders are left out. A folder with a link that points outside it is refused. Your folder is not changed.</span>
+          </div>
+          <p class="field-error" id="importError" role="alert"></p>
+          <div class="card-actions">
+            <button class="btn btn-mini btn-primary" type="button" id="importGoBtn">Import</button>
+            <button class="btn btn-mini btn-ghost" type="button" id="importCancelBtn">Cancel</button>
           </div>
         </div>
         <div class="chips" id="catalogChips" role="group" aria-label="Filters"></div>

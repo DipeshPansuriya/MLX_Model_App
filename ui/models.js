@@ -446,3 +446,45 @@ function wireDownloadsPage() {
   $("#dlSearch").addEventListener("input", again);
   $("#dlFilter").addEventListener("change", again);
 }
+
+/* ───────────── import a local model folder ───────────── */
+function showImport(open) {
+  $("#importPanel").hidden = !open;
+  $("#importBtn").setAttribute("aria-expanded", String(open));
+  setText($("#importError"), "");
+  if (open) $("#importPath").focus();
+  else $("#importBtn").focus();
+}
+
+async function importFolder() {
+  const path = $("#importPath").value.trim();
+  setText($("#importError"), "");
+  if (!path) {
+    setText($("#importError"), "path required: the full path of the model folder");
+    return;
+  }
+  if (state.importing) return;
+  state.importing = true;
+  try {
+    const { repo } = await api("/api/models/import", { method: "POST", body: JSON.stringify({ path }) });
+    toast(`Imported ${repo}`);
+    $("#importPath").value = "";
+    showImport(false);
+    refreshState();
+  } catch (err) {
+    setText($("#importError"), err.message);
+  } finally {
+    state.importing = false;
+  }
+}
+
+function wireImport() {
+  $("#importBtn").addEventListener("click", () => showImport($("#importPanel").hidden));
+  $("#importGoBtn").addEventListener("click", importFolder);
+  $("#importCancelBtn").addEventListener("click", () => showImport(false));
+  $("#importPath").addEventListener("keydown", (e) => {
+    if (e.isComposing) return;
+    if (e.key === "Enter") { e.preventDefault(); importFolder(); }
+    if (e.key === "Escape") { e.preventDefault(); showImport(false); }
+  });
+}

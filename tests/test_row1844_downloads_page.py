@@ -57,49 +57,73 @@ class TestPage:
 @needs_node
 class TestScript:
     def test_tiles_show_used_count_and_free(self, tmp_path):
-        out = run(tmp_path, WALK + """
+        out = run(
+            tmp_path,
+            WALK
+            + """
           const models = [{ repo: "org/custom", path: "/c", size: 4509715660, size_h: "4.2 GB", complete: true },
                           { repo: "org/other", path: "/o", size: 1073741824, size_h: "1.0 GB", complete: true }];
           go(snap({ models, disk: { free: 5e9, free_h: "4.7 GB" } }));
-          return words(document.querySelector("#dlTiles"));""")
+          return words(document.querySelector("#dlTiles"));""",
+        )
         assert "5.2 GB" in out and "2" in out and "4.7 GB" in out
 
     def test_running_row_shows_percent_bytes_and_cancel(self, tmp_path):
-        out = run(tmp_path, WALK + """
+        out = run(
+            tmp_path,
+            WALK
+            + """
           const d = { repo: "org/big", status: "running", detail: "d", pct: 40,
                       done_bytes: 400e6, total_bytes: 1e9 };
           go(snap({ downloads: [d] }));
-          return document.querySelector("#downloadCards").children[0].innerHTML;""")
+          return document.querySelector("#downloadCards").children[0].innerHTML;""",
+        )
         assert "40%" in out and "381.5 MB of 953.7 MB" in out
         assert 'data-cancel="org/big"' in out and 'aria-valuenow="40"' in out
 
     def test_search_hides_other_rows(self, tmp_path):
-        out = run(tmp_path, WALK + """
+        out = run(
+            tmp_path,
+            WALK
+            + """
           go(snap());
           document.querySelector("#dlSearch").value = "other";
           document.querySelector("#dlSearch").listeners.input({ type: "input" });
-          return words(document.querySelector("#downloadDone"));""")
+          return words(document.querySelector("#downloadDone"));""",
+        )
         assert "other" in out and "custom" not in out
 
     def test_done_row_has_size_and_delete(self, tmp_path):
-        out = run(tmp_path, WALK + """
+        out = run(
+            tmp_path,
+            WALK
+            + """
           go(snap());
           const row = document.querySelector("#downloadDone").children[0];
           return { text: words(row),
-                   del: walk(row).some((n) => n.dataset?.act === "delete" && n.dataset.repo === "org/custom") };""")
+                   del: walk(row).some((n) => n.dataset?.act === "delete" && n.dataset.repo === "org/custom") };""",
+        )
         assert "4.2 GB" in out["text"] and out["del"]
 
     def test_status_filter_running_hides_done_rows(self, tmp_path):
-        out = run(tmp_path, WALK + """
+        out = run(
+            tmp_path,
+            WALK
+            + """
           go(snap());
           const f = document.querySelector("#dlFilter");
           f.value = "running";
           f.listeners.change({ type: "change" });
-          return document.querySelector("#downloadDone").children.length;""")
+          return document.querySelector("#downloadDone").children.length;""",
+        )
         assert out == 0
 
     def test_user_text_is_never_parsed_as_markup(self, tmp_path):
-        out = run(tmp_path, WALK + """
+        out = run(
+            tmp_path,
+            WALK
+            + """
           go(snap({ models: [{ repo: "o/<img src=x onerror=1>", path: "/p", size_h: "1 GB", complete: true }] }));
-          return [document.querySelector("#downloadDone").innerHTML, words(document.querySelector("#downloadDone"))];""")
+          return [document.querySelector("#downloadDone").innerHTML, words(document.querySelector("#downloadDone"))];""",
+        )
         assert "<img" not in out[0] and "&lt;img" in out[0] and "<img" in out[1]

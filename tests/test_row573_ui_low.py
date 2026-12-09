@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 
 import pytest
-from test_ui_behaviour import HTML, needs_node, run
+from test_ui_behaviour import needs_node, run
 
 # Background box ------------------------------------------------------------- #
 BOX = (

@@ -41,6 +41,7 @@ def clone(target: Path) -> Path:
         "chat_store.py",
         "projects.py",
         "hub_catalog.py",
+        "model_import.py",
         "live_stats.py",
         "tool_null_text.py",
         "loadtest_compare.py",

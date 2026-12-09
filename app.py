@@ -53,6 +53,7 @@ import engines  # noqa: E402
 import feature_routes  # noqa: E402
 import loadtest_compare  # noqa: E402
 import login_agent  # noqa: E402
+import model_import  # noqa: E402
 import model_info  # noqa: E402
 import project_routes  # noqa: E402
 
@@ -2260,6 +2261,22 @@ def save_favourite(repo, on: bool) -> str | None:
             found.append(repo)
         _store_settings(shared, models, load_test, {**ui, "favourites": found})
     return None
+
+
+def import_local_model(body: dict) -> tuple[int, dict]:
+    """Bring a local MLX model folder into the cache: ``(status, answer)``."""
+    try:
+        repo = model_import.import_folder(body.get("path"), CACHE_DIR, RUNTIME_PATTERNS)
+    except model_import.ImportRefused as exc:
+        log_activity("import", "local model", "failed", str(exc)[:300])
+        return 400, {"error": str(exc)}
+    except OSError as exc:
+        log_app("error", "model import failed", error=str(exc)[:300])
+        return 500, {"error": f"could not import: {exc.strerror}"}
+    finally:
+        invalidate_models()
+    log_activity("import", repo, "success", "imported from a local folder")
+    return 200, {"ok": True, "repo": repo}
 
 
 def save_alias(repo: str, alias: str | None) -> str | None:
@@ -4534,6 +4551,11 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"error": problem}, 400)
                 return
             self._json({"ok": True})
+            return
+
+        if path == "/api/models/import":
+            code, answer = import_local_model(body)
+            self._json(answer, code)
             return
 
         if path == "/api/models/favourite":

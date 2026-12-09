@@ -195,6 +195,7 @@ function wire() {
   $("#installBtn").addEventListener("click", () => installEngine("mlx"));
 
   wireDownloadsPage();
+  wireImport();
   wireEnginesPage();
 }
 
