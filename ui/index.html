@@ -1083,14 +1083,39 @@
         <div class="topbar-right"></div>
       </header>
       <div class="scroll">
-        <div class="panel">
-          <div class="panel-head"><span id="themeTitle">Theme</span></div>
-          <div class="server-row" role="radiogroup" aria-labelledby="themeTitle">
-            <label class="check" for="theme-system"><input type="radio" name="theme" id="theme-system" value="system" /><span>System</span></label>
-            <label class="check" for="theme-light"><input type="radio" name="theme" id="theme-light" value="light" /><span>Light</span></label>
-            <label class="check" for="theme-dark"><input type="radio" name="theme" id="theme-dark" value="dark" /><span>Dark</span></label>
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title" id="themeTitle">Theme</div>
+              <p class="set-help">System follows the macOS appearance.</p>
+            </div>
+            <div class="set-control" role="radiogroup" aria-labelledby="themeTitle">
+              <label class="check" for="theme-system"><input type="radio" name="theme" id="theme-system" value="system" /><span>System</span></label>
+              <label class="check" for="theme-light"><input type="radio" name="theme" id="theme-light" value="light" /><span>Light</span></label>
+              <label class="check" for="theme-dark"><input type="radio" name="theme" id="theme-dark" value="dark" /><span>Dark</span></label>
+            </div>
           </div>
-          <p class="hint">System follows the macOS appearance.</p>
+          <div class="set-row">
+            <div class="set-text">
+              <label class="set-title" for="fontSize">Font size</label>
+              <p class="set-help">Makes the whole app larger or smaller.</p>
+            </div>
+            <select class="select" id="fontSize">
+              <option value="small">Small</option>
+              <option value="default">Default</option>
+              <option value="large">Large</option>
+              <option value="larger">Larger</option>
+            </select>
+          </div>
+        </div>
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Reset appearance</div>
+              <p class="set-help">Back to the System theme and the default font size.</p>
+            </div>
+            <button class="btn btn-danger" type="button" id="appearanceReset">Reset</button>
+          </div>
         </div>
       </div>
     </section>

@@ -190,8 +190,18 @@ LOADTEST_WAIT_SECONDS = 40  # longer than the runner waits for its server
 MODEL_SETTINGS = tuple(SETTINGS)
 SETTINGS_MAX_BYTES = 64 * 1024
 # The ``ui`` block of settings.json: what the screens remember.
-UI_CHOICES = {"theme": ("system", "light", "dark"), "save_history": ("on", "off")}
-UI_DEFAULTS = {"theme": "system", "save_history": "on"}
+UI_CHOICES = {
+    "theme": ("system", "light", "dark"),
+    "save_history": ("on", "off"),
+    "font_size": ("small", "default", "large", "larger"),
+    "preload_last": ("on", "off"),
+}
+UI_DEFAULTS = {
+    "theme": "system",
+    "save_history": "on",
+    "font_size": "default",
+    "preload_last": "off",
+}
 # The native window behind the page: the same as --bg in ui/style.css.
 WINDOW_BACKGROUNDS = {"light": "#f9f9f9", "dark": "#121212"}
 SETTINGS_LOCK = threading.Lock()
