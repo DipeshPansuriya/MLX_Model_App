@@ -411,7 +411,7 @@ def environment_report() -> dict:
             "cache_dir": str(CACHE_DIR),
             "ui_dir": str(UI_DIR),
         },
-        "ports": {"app": PORT, "server": SERVER_PORT},
+        "ports": {"app": PORT, "server": _wanted_port()},
         "env": {
             "MLX_STUDIO_UPDATE_URL": APP_UPDATE_URL or "",
             "HF_TOKEN": "set" if os.environ.get("HF_TOKEN") else "",
@@ -1157,6 +1157,7 @@ class State:
                     self.server_proc is not None or _pid_alive(self.server_pid)
                 ),
                 "port": _server_port(),
+                "wanted_port": _wanted_port(),
                 "endpoint": f"http://{HOST}:{_server_port()}/v1",
                 "engine": self.server_engine,
                 "anthropic": self.server_anthropic,
@@ -1817,7 +1818,94 @@ def _running_engine() -> engines.Engine:
 
 
 def _server_port() -> int:
-    return STATE.server_port if _running_engine().direct else SERVER_PORT
+    """The port of the running server; when none runs, the one the next start uses."""
+    if STATE.server_proc is not None or _pid_alive(STATE.server_pid):
+        return STATE.server_port
+    return _wanted_port()
+
+
+# --------------------------------------------------------------------------- #
+# What the user chose for the server: port, start when the app opens (row 1843)
+# --------------------------------------------------------------------------- #
+SERVER_PREFS_MAX_BYTES = 4096
+PORT_LOWEST = 1024
+SERVER_PREFS_DEFAULTS = {"port": SERVER_PORT, "open_start": False}
+
+
+def _server_prefs_file() -> Path:
+    return APP_DIR / "server-prefs.json"
+
+
+def _port_value_problem(port) -> str | None:
+    """Why ``port`` can never be the server's, from its value alone."""
+    if type(port) is not int or not PORT_LOWEST <= port <= 65535:
+        return f"The port must be a whole number from {PORT_LOWEST} to 65535."
+    if port == PORT or port in engines.optiq_engine.RESERVED_PORTS:
+        return f"Port {port} is used by this app itself. Choose another port."
+    return None
+
+
+def server_prefs() -> dict:
+    """The saved choices, each falling back to its default. Never raises."""
+    prefs = dict(SERVER_PREFS_DEFAULTS)
+    try:
+        data = json.loads(_read_small(_server_prefs_file(), SERVER_PREFS_MAX_BYTES))
+    except Exception:  # parsing can fail in more ways than ValueError
+        return prefs
+    if isinstance(data, dict):
+        if _port_value_problem(data.get("port")) is None:
+            prefs["port"] = data["port"]
+        if type(data.get("open_start")) is bool:
+            prefs["open_start"] = data["open_start"]
+    return prefs
+
+
+def _write_server_prefs(changes: dict) -> None:
+    """Merge checked ``changes`` into the saved choices."""
+    with SETTINGS_LOCK:
+        APP_DIR.mkdir(parents=True, exist_ok=True)
+        _write_private(_server_prefs_file(), json.dumps({**server_prefs(), **changes}))
+
+
+def _wanted_port() -> int:
+    return server_prefs()["port"]
+
+
+def _port_choice_problem(port) -> tuple[int, str] | None:
+    """``(status, why)`` when ``port`` may not be saved: a bad value, or someone uses it."""
+    if why := _port_value_problem(port):
+        return 400, why
+    running = STATE.server_proc is not None or _pid_alive(STATE.server_pid)
+    mine = STATE.server_pid if running and STATE.server_port == port else None
+    if why := engine_runtime.port_problem(port, ours=mine):
+        return 409, why
+    return None
+
+
+def server_config_view() -> dict:
+    prefs = server_prefs()
+    return {**prefs, "host": HOST, "running_port": _server_port()}
+
+
+def server_config_change(body: dict) -> tuple[int, dict]:
+    """Save the port and the open-start choice. A running server keeps its port."""
+    changes = {}
+    if "port" in body:
+        if problem := _port_choice_problem(body["port"]):
+            return problem[0], {"error": problem[1]}
+        changes["port"] = body["port"]
+    if "open_start" in body:
+        if type(body["open_start"]) is not bool:
+            return 400, {"error": "open_start must be true or false"}
+        changes["open_start"] = body["open_start"]
+    if not changes:
+        return 400, {"error": "nothing to change"}
+    try:
+        _write_server_prefs(changes)
+    except OSError as exc:
+        return 500, {"error": f"could not save the choice: {exc.strerror}"}
+    log_app("info", "server choices saved", **{k: v for k, v in changes.items()})
+    return 200, {"ok": True, **server_config_view()}
 
 
 def _key_file() -> Path:
@@ -1829,7 +1917,9 @@ def _still_our_server(pid: int | None, repo: str | None) -> bool | None:
     """``_is_our_server`` for the engine that was started."""
     engine = _running_engine()
     if not engine.direct:
-        return _is_our_server(pid, repo, STATE.server_identity, name=STATE.server_name)
+        return _is_our_server(
+            pid, repo, STATE.server_identity, STATE.server_port, name=STATE.server_name
+        )
     # A server kept from 2.0.13 was given the snapshot folder itself.
     mark = engine.identity(STATE.server_name or STATE.server_snapshot)
     return _is_our_server(pid, repo, STATE.server_identity, STATE.server_port, direct=mark)
@@ -1854,7 +1944,7 @@ def _engine_refusal(engine_id, repos: list[str], port_too: bool = True) -> str |
     if why := _install_refusal(engine):
         return why
     if not engine.direct:
-        return _port_refusal(SERVER_PORT) if port_too else None
+        return _port_refusal(_wanted_port()) if port_too else None
     if len(repos) > 1:
         return f"{engine.name} serves one model. Remove the second one."
     try:
@@ -1862,7 +1952,7 @@ def _engine_refusal(engine_id, repos: list[str], port_too: bool = True) -> str |
         engine.check_model(repos[0], _snapshot_dir(repos[0]))
     except engine_runtime.Refused as exc:
         return str(exc)
-    return _port_refusal(engine.port) if port_too else None
+    return _port_refusal(_wanted_port()) if port_too else None
 
 
 def _install_refusal(engine: engines.Engine) -> str | None:
@@ -1973,7 +2063,7 @@ def _chat_problem(repo: str) -> str | None:
     elif _running_engine().direct:
         running = _still_our_server(pid, first)
     else:
-        running = _is_our_server(pid, first, identity, name=name)
+        running = _is_our_server(pid, first, identity, STATE.server_port, name=name)
     if not running:
         return "Start the API server first (API Server page)."
     # Chat is only for the model the server was started with.
@@ -2957,7 +3047,8 @@ def _launch_server(
     # Before the alias is read: a save in between then asks for a restart.
     stamp = _launch_stamp(engines.MLX, settings, repo)
     alias = model_aliases().get(repo)
-    cmd = _server_command(alias or repo, settings, SERVER_PORT, performance_flags(repo)[0])
+    STATE.server_port = _wanted_port()
+    cmd = _server_command(alias or repo, settings, STATE.server_port, performance_flags(repo)[0])
     env = _server_env()
     # Its own folder as the working directory: ``-m`` looks for modules there first.
     cwd = APP_DIR
@@ -2996,10 +3087,11 @@ def _launch_direct(
     alias = model_aliases().get(repo)
     # Never the snapshot's path: the engine lists what --model was given.
     name = alias or model_info.served_name(repo)
+    port = _wanted_port()
     command = engine.command(
         engine.program(APP_DIR),
         name,
-        engine.port,
+        port,
         settings=_direct_settings(settings),
         performance=performance_flags(repo)[0],
         origins=f"http://{HOST}:{PORT}",
@@ -3013,7 +3105,7 @@ def _launch_direct(
     engine_runtime.write_key(_key_file(), key)
     STATE.server_started_with = stamp
     STATE.server_name, STATE.server_alias = name, alias
-    STATE.server_engine, STATE.server_port = engine.id, engine.port
+    STATE.server_engine, STATE.server_port = engine.id, port
     STATE.server_snapshot, STATE.server_verdict = str(snapshot), None
     STATE.server_anthropic = engine.anthropic and anthropic
     proc = _spawn_server(command, env, [repo], background, previous, cwd=str(root))
@@ -3214,6 +3306,8 @@ def restore_server_state() -> None:
         STATE.server_engine, STATE.server_port = engine.id, data["port"]
         STATE.server_snapshot, STATE.server_verdict = data.get("snapshot"), None
         STATE.server_anthropic = data.get("anthropic") is True
+    elif type(data.get("port")) is int and _port_value_problem(data["port"]) is None:
+        STATE.server_port = data["port"]
     STATE.server_pid = pid
     STATE.server_identity = data.get("started")
     STATE.server_name = name
@@ -4149,6 +4243,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/autostart":
             self._json(login_agent.status(sys.modules[__name__]))
             return
+        if path == "/api/server/config":
+            self._json(server_config_view())
+            return
         if path == "/api/projects" or path.startswith("/api/projects/"):
             code, answer = project_routes.handle_get(sys.modules[__name__], path, query)
             self._json(answer, code)
@@ -4399,6 +4496,11 @@ class Handler(BaseHTTPRequestHandler):
                 daemon=True,
             ).start()
             self._json({"ok": True, "background": background})
+            return
+
+        if path == "/api/server/config":
+            code, answer = server_config_change(body)
+            self._json(answer, code)
             return
 
         if path == "/api/server/stop":
