@@ -29,7 +29,7 @@ def _row(size, status="passed", **figures):
 def _run(ident, engine="mlx", *, repo=REPO, status="done", rows=None, sizes=(4096,), **extra):
     fingerprint = {
         "revision": "abc",
-        "mlx": "0.32.4",
+        "mlx": "0.32.5",
         "mlx_lm": "0.32.2",
         "ram_bytes": 64,
         "settings": {"server_reasoning": "auto", "prompt_cache_gb": 4},

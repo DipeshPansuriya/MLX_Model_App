@@ -11,7 +11,7 @@ import engine_plan
 import engines
 
 ROOT = Path(__file__).resolve().parent.parent
-PINS = {"mlx": "0.32.4", "mlx-lm": "0.32.2"}
+PINS = {"mlx": "0.32.5", "mlx-lm": "0.32.2"}
 
 
 def _newer(candidate, current):
