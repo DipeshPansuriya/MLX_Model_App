@@ -142,11 +142,11 @@ is interrupted.
 
 Setup tab → **Check for updates** → **Install / Update**. Output streams into the
 panel; versions refresh afterwards. It installs `mlx`, `mlx-lm` and
-`huggingface-hub` 2.5.0, keeps newer versions, and the hub row shows an update
+`huggingface-hub` 2.6.0, keeps newer versions, and the hub row shows an update
 pill. Equivalent CLI on a machine without newer versions:
 
 ```bash
-python3 -m pip install mlx==0.32.5 mlx-lm==0.32.2 huggingface-hub==2.5.0
+python3 -m pip install mlx==0.32.5 mlx-lm==0.32.2 huggingface-hub==2.6.0
 ```
 
 ### 3.6 Check for an app update

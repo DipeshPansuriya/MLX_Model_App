@@ -61,7 +61,7 @@ classDiagram
     class Versions {
         mlx: "0.32.5"
         mlx_lm: "0.32.2"
-        huggingface_hub: "2.5.0"
+        huggingface_hub: "2.6.0"
         mlx_latest: string or null
         mlx_lm_latest: string or null
         checked_at: string or null
