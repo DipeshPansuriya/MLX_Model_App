@@ -23,18 +23,48 @@ of these changes. The update manifest still points at 2.0.13.
   not recognise a server started with a model name, and aliases are lost on its next
   settings save.
 
+### Redesign
+- New window layout: a 52 px rail (Workspace, Server, Models, Settings, Help), a floating
+  232 px sidebar with the pages of each section, own icons, and a light and a dark grey
+  theme with a soft green tint that follows macOS. The old top-level tabs, including
+  **Setup**, are gone: their content moved to **Settings > General**, **Models > Engines**
+  and **Server > Activity**.
+- Chat: saved chats in the sidebar with **New chat** and **Search** (`Cmd+K` dialog),
+  a model pill with a menu of served models, **Copy**, **Edit**, **Regenerate** and
+  **Delete** under each saved turn, pinned chats and folders (stored in `folders.json`
+  next to the chats). Replies are drawn as formatted blocks from DOM calls only.
+- Server: an overview with a server card, a ready banner and a setup guide; form cards for
+  the port (checked for a busy port before saving), an own OptiQ key (generate or enter;
+  never shown or logged), start when the app opens (after the memory fit check) and the
+  advanced limits. **Connect your tool** cards only copy text.
+- Activity: six tiles, a list of this app's own chat requests with search and filter,
+  and a detail view. Memory only; prompt and reply text are kept only while **Save
+  history** is on.
+- Models: a Downloads page with three tiles, a model table with filter chips, sort,
+  details and favourites, import of a local MLX model folder (home folder or external
+  disk only), and an Engines page with an update check.
+- Load Test: **Use this size** on a passed OptiQ row.
+- Settings pages: General (update and runtime rows), Files (placeholder), Appearance (font
+  size and reset), Shortcuts, This Mac and Assistants. **Open MLX Studio when I log in**
+  and **Load the last model at start** are both off by default.
+- Shortcuts: `Cmd+N`, `Cmd+B`, `Cmd+K`, `Cmd+,`; `Enter` sends, `Shift+Enter` adds a line.
+- Not built: a files page, a local endpoints page, connectors, skills or cloud models,
+  image and video models, accounts, drag and drop of chats into folders.
+- Not checked by a person in a real app window: UNVERIFIED. The tests cover the code.
+- Security: model import refuses paths outside the home folder and external disks.
+
 ### Added
 - Set a default model and start its server at Mac login (off by default; OptiQ only,
   because it can require a password). The key then stays the same, so tools are set up once.
 - Chat history. Chats are saved on this Mac by default (**Save history**) as plain text in
   `~/.mlx_studio/chats`, in files only your user account can read. Open, search, rename and
-  delete them under **History**; a **Temporary** chat is never saved. Nothing expires, and
+  delete them from the sidebar; a **Temporary** chat is never saved. Nothing expires, and
   Delete is not a secure erase. A later save also adds the turns on screen that the saved
   chat lacks (sent while saving was off, or after a failed save); those turns have no
   thinking text or figures and carry the later time.
 - Chat settings for one chat: system prompt, max reply tokens, temperature and top p.
   An empty number uses the Configuration value.
-- Appearance on Setup: System, Light or Dark.
+- Appearance (**Settings > Appearance**): System, Light or Dark.
 - **Test Connection** on API Server: one short reply and one tool call (never run).
 - A warning in Test Connection when a tool call holds the text "null" as a value. It
   only detects this; replies are not changed.
