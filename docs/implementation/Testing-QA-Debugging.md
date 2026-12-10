@@ -13,8 +13,8 @@
 ## Quick run
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider
-node --check ui/app.js
+PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -o addopts="" -q --tb=short -p no:cacheprovider
+node --check ui/app.js   # and the other ui/*.js files
 python3 -m py_compile app.py mlx_guard.py
 ./scripts/security_audit.sh --quick
 ```

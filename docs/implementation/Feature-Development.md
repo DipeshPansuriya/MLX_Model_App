@@ -25,7 +25,10 @@
 |---|---|
 | Endpoint or background worker | `app.py` (`do_GET`, `do_POST`, `worker_*`) |
 | API server request rule | `mlx_guard.py` |
-| Interface | `ui/index.html`, `ui/app.js`, `ui/style.css` (no build step), see [DESIGN.md](../DESIGN.md) |
+| Settings, assistants, This Mac | `settings_routes.py` |
+| Saved chats, pins, folders | `chat_store.py` |
+| Import of a local model folder | `model_import.py` |
+| Interface | `ui/index.html`, one script and one stylesheet per area in `ui/` (no build step; list in [ARCHITECTURE.md](../ARCHITECTURE.md) section 9), see [DESIGN.md](../DESIGN.md). A new `ui/` file must be added to the packaging lists and the tests that read them. Model text goes into the page only as text nodes |
 | Packaging | `packaging/` |
 
 ## Standards

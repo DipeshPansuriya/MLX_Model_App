@@ -21,7 +21,7 @@ Paste one prompt, fill the `<...>` parts, and check the answer against the code.
 
 | Task | Prompt |
 |---|---|
-| Orientation | "Read `README.md`, `docs/ARCHITECTURE.md` and `docs/API.md`. Explain how `<feature>` flows from `ui/app.js` to `app.py`, naming functions. Say what you could not verify." |
+| Orientation | "Read `README.md`, `docs/ARCHITECTURE.md` and `docs/API.md`. Explain how `<feature>` flows from the page script in `ui/` (for example `ui/chat.js` or `ui/server.js`) to `app.py`, naming functions. Say what you could not verify." |
 | Setup help | "Follow `docs/implementation/Setup-Initialisation.md` on this Mac. Show each command and its output. Ask before installing anything." |
 | Bug fix | "Reproduce `<bug>`. Find the cause in the code. Add a failing test under `tests/`, then make the smallest fix. Run the checks in `CONTRIBUTING.md`." |
 | Security change | "Change `<behaviour>` without weakening `docs/SECURITY.md` section 4. List each control you touched and the test that covers it." |
