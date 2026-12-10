@@ -15,14 +15,14 @@ page is the short implementation map.
 
 | Surface | Authentication | Authorisation |
 |---|---|---|
-| App, `127.0.0.1:8765` | no user login; session token on `/api/*` except `GET /api/ping` and `POST /api/focus`; Host and Origin checks. In 2.0.9 a local caller can read the token from `/`; the unreleased source passes it in the URL fragment and never serves it | no roles |
+| App, `127.0.0.1:28417` | no user login; session token on `/api/*` except `GET /api/ping` and `POST /api/focus`; Host and Origin checks. In 2.0.9 a local caller can read the token from `/`; the unreleased source passes it in the URL fragment and never serves it | no roles |
 | API server, `127.0.0.1:8080` | none; `mlx_guard.py` checks each request | no roles |
 
 ## Controls
 
 | Control | Details |
 |---|---|
-| Request checks on 8765 | [SECURITY.md](../SECURITY.md) section 4.1, [API.md](../API.md) section 2 |
+| Request checks on 28417 | [SECURITY.md](../SECURITY.md) section 4.1, [API.md](../API.md) section 2 |
 | API server guard | section 4.2, [ADR-009](../adr/ADR-009-api-server-guard.md) |
 | Destructive actions | section 4.3 |
 | Processes and model code | section 4.4 |

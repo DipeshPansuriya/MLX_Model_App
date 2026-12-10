@@ -34,7 +34,7 @@ def pytest_sessionfinish(session, exitstatus):
 
 @pytest.fixture(autouse=True)
 def reserved_ports():
-    """The test that touches 8765 or 8080 is the one that fails."""
+    """The test that touches the app's port or 8080 is the one that fails."""
     before = len(portguard.VIOLATIONS)
     yield
     assert portguard.VIOLATIONS[before:] == []

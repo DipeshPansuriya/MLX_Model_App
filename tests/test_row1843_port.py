@@ -11,6 +11,7 @@ import stat
 import urllib.error
 import urllib.request
 
+import portguard
 import pytest
 
 REPO = "mlx-community/Tiny-Model-4bit"
@@ -72,7 +73,9 @@ def test_an_unknown_owner_is_refused_too(app_module, base_url, monkeypatch):
     assert not app_module._server_prefs_file().exists()
 
 
-@pytest.mark.parametrize("bad", [80, 1023, 65536, -1, "9091", 9091.5, True, None, 8765])
+@pytest.mark.parametrize(
+    "bad", [80, 1023, 65536, -1, "9091", 9091.5, True, None, portguard.APP_PORT]
+)
 def test_a_port_that_cannot_be_used_is_refused(app_module, base_url, free_port, bad):
     code, answer = call(base_url, "/api/server/config", {"port": bad})
     assert code == 400 and "port" in answer["error"].lower()
@@ -82,7 +85,13 @@ def test_a_port_that_cannot_be_used_is_refused(app_module, base_url, free_port, 
 def test_a_broken_file_reads_as_the_default(app_module):
     path = app_module._server_prefs_file()
     path.parent.mkdir(parents=True, exist_ok=True)
-    for text in ("not json", '{"port": 80}', '{"port": "9091"}', "[1]", '{"port": 8765}'):
+    for text in (
+        "not json",
+        '{"port": 80}',
+        '{"port": "9091"}',
+        "[1]",
+        f'{{"port": {portguard.APP_PORT}}}',
+    ):
         path.write_text(text)
         assert app_module._wanted_port() == 8080, text
 

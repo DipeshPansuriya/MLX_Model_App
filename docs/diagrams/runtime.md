@@ -30,7 +30,7 @@ flowchart TB
                 PAGE["ui/index.html<br/>style.css · app.js"]
             end
 
-            subgraph HTTP["ThreadingHTTPServer · 127.0.0.1:8765"]
+            subgraph HTTP["ThreadingHTTPServer · 127.0.0.1:28417"]
                 ROUTER["Handler<br/>routes · JSON · SSE · static"]
             end
 
@@ -100,7 +100,7 @@ flowchart TB
 
 | Fact | Value | Source |
 |---|---|---|
-| UI/API port | `127.0.0.1:8765` | `app.py`, `PORT` |
+| UI/API port | `127.0.0.1:28417` | `app.py`, `PORT` |
 | OpenAI server port | `127.0.0.1:8080` | `app.py`, `SERVER_PORT` |
 | Server is a child process | started through `mlx_guard.py` | `app.py`, `GUARD_SCRIPT` |
 | Inference is in the API server child (2.0.13) | `stream_chat` proxy | `app.py` |

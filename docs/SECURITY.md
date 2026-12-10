@@ -26,7 +26,7 @@ Nothing listens on the network, but loopback is still reachable by:
 
 | Attacker | Example | Position |
 |---|---|---|
-| A web page in your browser | Cross-site POST, DNS rebinding | Refused on 8765 (§4.1). **Not refused by the MLX server on 8080** (§4.2) |
+| A web page in your browser | Cross-site POST, DNS rebinding | Refused on 28417 (§4.1). **Not refused by the MLX server on 8080** (§4.2) |
 | Another process or user on this Mac | `curl` against either port | **Not blocked.** Accepted risk (§5) |
 | A model repository | Custom code shipped with weights | Custom code stays disabled (§4.4) |
 | A tampered download | Replaced installer or update file | Checksums only; no publisher signature (§5) |
@@ -37,7 +37,7 @@ There is no account system and no telemetry in the app.
 
 | Boundary | Control |
 |---|---|
-| Browser to app, port 8765 | Host and Origin checks; session token on `/api/*` (not `/api/ping`, `/api/focus`); POST also needs JSON |
+| Browser to app, port 28417 | Host and Origin checks; session token on `/api/*` (not `/api/ping`, `/api/focus`); POST also needs JSON |
 | Client to API server, port 8080 | MLX: `--allowed-origins` only (§4.2). OptiQ: API key |
 | App to API server process | Separate process, argument list (no shell), pidfile identity check |
 | App to internet | Hugging Face (search, download), PyPI (version check, `pip install`), update manifest URL if set |
@@ -47,12 +47,12 @@ There is no account system and no telemetry in the app.
 
 | Surface | Bind | Authentication |
 |---|---|---|
-| UI and API | `127.0.0.1:8765` | No user authentication. Session token on `/api/*` GET and POST (not `GET /api/ping` or `POST /api/focus`) |
+| UI and API | `127.0.0.1:28417` | No user authentication. Session token on `/api/*` GET and POST (not `GET /api/ping` or `POST /api/focus`) |
 | OpenAI-compatible API server | `127.0.0.1:8080` | MLX: none. OptiQ: key |
 
 ## 4. Controls in place
 
-### 4.1 App server, port 8765
+### 4.1 App server, port 28417
 
 | Rule | Refusal | Code (`app.py`) |
 |---|---|---|
@@ -172,7 +172,7 @@ diagnostic bundle before sharing: it includes the logs, local paths, model names
 | One try | `KeepAlive` is false. The start is refused for an incomplete model, low memory, or a busy or unknown port |
 | Key file | `~/.mlx_studio/autostart.key`, mode `0600`. A link, a file open to others or text that is not a key is refused. The key reaches the server in the environment, not on the command line; the auto-start status gives no key |
 | Revoking | Switching off or **Clear default** removes the file; switching on again makes a new key. A running server keeps its key until **Stop**. Update your clients |
-| Limits | Programs of the same user can read the key file. A program answering as the app on port 8765 makes the login start skip. A normal launch of another copy of the app points the login item at that copy |
+| Limits | Programs of the same user can read the key file. A program answering on port 28417 with an `ok` and an app version makes the login start skip (`instance_is_running` in `app.py`). A normal launch of another copy of the app points the login item at that copy |
 
 #### Chat history
 
@@ -222,7 +222,7 @@ Not checked by a person in a real app window: UNVERIFIED.
 
 | Risk | State | Reason or workaround |
 |---|---|---|
-| 2.0.9: local processes and users can call 8765. Reads and POSTs need the token, but any local caller can get it from `index.html`, then read state and logs, export diagnostics, delete models or run install | Accepted in 2.0.9; changed in the unreleased source (token not served, section 4.1) | Single-user desktop. Quit the app when others share the Mac |
+| 2.0.9: local processes and users can call the app port. Reads and POSTs need the token, but any local caller can get it from `index.html`, then read state and logs, export diagnostics, delete models or run install | Accepted in 2.0.9; changed in the unreleased source (token not served, section 4.1) | Single-user desktop. Quit the app when others share the Mac |
 | Unreleased source: programs running as the same user are still not shut out of the app | Accepted | Same advice |
 | Unreleased, browser mode (L1): the token could reach the `/usr/bin/open` command line if `osascript` failed | Fixed in the unreleased source (section 4.1); checked with stubs, not live | Not in any released build |
 | Unreleased, browser mode (L2): the browser may keep `/#t=<token>` in history, stored before the page removes it from the address bar | Known limit, documented; the security re-check rated it acceptable for a 2.0.10 pre-release. Not checked in a live browser | The token is new per launch and stops working when the app quits. The native window is the default |
@@ -267,7 +267,7 @@ Not checked by a person in a real app window: UNVERIFIED.
 | App server Host, Origin, token and body rules | `tests/test_security.py`; full run of 714 passed reported for this tree, not re-run for this document | 2026-11-25 |
 | Image URL refusal with the installed `mlx_lm` handler and a stubbed download | `tests/test_guard.py`, same reported run | 2026-11-25 |
 | `null` argument rule: code review and edge-case probes; full suite 1059 passed | Independent security check, offline; live server not probed by it | 2026-11-26 |
-| Released app, installed: guarded server with the 1M model answered a chat; foreign `Origin` (8080 and 8765) and foreign `Host` got 403 | Release run on one Mac ([DEPLOYMENT.md](DEPLOYMENT.md) §11) | 2026-11-26 |
+| Released app, installed: guarded server with the 1M model answered a chat; foreign `Origin` (8080 and the app port) and foreign `Host` got 403 | Release run on one Mac ([DEPLOYMENT.md](DEPLOYMENT.md) §11) | 2026-11-26 |
 | GUI client, app window and UI clicks | — | UNVERIFIED |
 | Unreleased source (token handoff, CSP, second model): security review, verdict SHIP at source level, no Critical, High or Medium; 515 selected tests passed; probes on a temporary instance | No real model loaded, packaged app not rebuilt, browser mode not run live | 2026-11-26 |
 | Security re-check of the review and security fixes: SHIP at source level; L1, L3 and I1 to I5 fixed; 575 selected tests passed, probes on a temporary copy | No real model, no browser, packaged app not rebuilt | 2026-11-26 |

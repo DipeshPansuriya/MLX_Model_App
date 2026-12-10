@@ -1,4 +1,4 @@
-"""The guard that keeps the suite off 8765 and 8080. See ``portguard``."""
+"""The guard that keeps the suite off the app port and 8080. See ``portguard``."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ def expected():
     del portguard.VIOLATIONS[before:]
 
 
-@pytest.mark.parametrize("port", [8765, 8080])
+@pytest.mark.parametrize("port", [portguard.APP_PORT, 8080])
 @pytest.mark.parametrize("action", ["bind", "connect"])
 def test_the_users_ports_cannot_be_used(expected, port, action):
     with socket.socket() as sock, pytest.raises(OSError, match=str(port)):

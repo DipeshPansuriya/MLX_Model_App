@@ -76,7 +76,7 @@ endpoints page, connectors, skills, cloud models, image and video models, accoun
 
 | Item | State |
 |---|---|
-| Token on 8765 is readable by any local program (2.0.9; no longer served in the unreleased source); 8080 has no authentication | Accepted ([SECURITY.md](SECURITY.md) section 5) |
+| Token on 28417 is readable by any local program (2.0.9; no longer served in the unreleased source); 8080 has no authentication | Accepted ([SECURITY.md](SECURITY.md) section 5) |
 | Ad-hoc signature, unsigned pkg, no notarisation | Accepted |
 | CI on GitHub and the released 2.0.9 app on one Mac (ping, guarded server, 403 refusals) | Passed 2026-11-26 ([DEPLOYMENT.md](DEPLOYMENT.md) sections 5.3 and 11) |
 | App window and UI clicks (including the 2.0.14 redesign), pkg install, DeepSeek Harness end to end, macOS 12 | UNVERIFIED |

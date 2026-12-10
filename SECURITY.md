@@ -41,7 +41,7 @@ Please include:
 
 In scope:
 
-- The HTTP API on `127.0.0.1:8765` and the OpenAI-compatible server on `127.0.0.1:8080`
+- The HTTP API on `127.0.0.1:28417` and the OpenAI-compatible server on `127.0.0.1:8080`
 - Static file serving and path handling
 - The `.app` bundle, DMG and update manifest
 - Git hooks, CI workflows and release scripts
@@ -61,7 +61,7 @@ These are known and documented, not vulnerabilities:
 | Risk | Record |
 |---|---|
 | Ad-hoc signature, Gatekeeper warning on first launch | [ADR-007](docs/adr/ADR-007-adhoc-signing.md) |
-| No user authentication on the loopback ports: `/api/*` on 8765 needs a session token (except ping and focus), but in 2.0.9 any local process can read it from the app page (since 2.0.10 it is no longer served, which is still not user authentication); the MLX server on 8080 has no authentication | [docs/SECURITY.md](docs/SECURITY.md) §3, §5 |
+| No user authentication on the loopback ports: `/api/*` on 28417 needs a session token (except ping and focus), but in 2.0.9 any local process can read it from the app page (since 2.0.10 it is no longer served, which is still not user authentication); the MLX server on 8080 has no authentication | [docs/SECURITY.md](docs/SECURITY.md) §3, §5 |
 | The background API server's `server.log` can contain request content (the app's own chat log does not record prompts) | [docs/SECURITY.md](docs/SECURITY.md) §4.6 |
 | Zero required PR approvals (single maintainer) | [docs/GITHUB-POLICY.md](docs/GITHUB-POLICY.md) §5 |
 
@@ -76,7 +76,7 @@ These are known and documented, not vulnerabilities:
 | Since 2.0.10 (I6): the policy allows inline style attributes; scripts are not affected | Info, documented known limit | [docs/SECURITY.md](docs/SECURITY.md) §5 |
 | Since 2.0.10: the app process does not set `HF_HUB_OFFLINE`, so a Chat load may contact the Hub or prefer a same-named local folder | UNVERIFIED, not tested | [docs/SECURITY.md](docs/SECURITY.md) §5 |
 
-Also fixed in 2.0.10: port 8765 needs exactly one
+Also fixed in 2.0.10: port 28417 needs exactly one
 `Content-Type` on a POST; `PYWEBVIEW_LOG` is ignored; the memory budget file is
 written and read without following links (N1, N2; the file is gone in 2.0.13); `/api/load` accepted only a completely installed model (N3; the route is removed in 2.0.13).
 

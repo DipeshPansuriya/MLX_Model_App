@@ -51,7 +51,7 @@ exits. Both ports are released.
 ### 1.3 Verify it is running
 
 ```bash
-curl -s http://127.0.0.1:8765/api/ping
+curl -s http://127.0.0.1:28417/api/ping
 # {"ok": true, "app": "2.0.0"}
 ```
 
@@ -59,10 +59,10 @@ curl -s http://127.0.0.1:8765/api/ping
 
 | Check | Command | Healthy |
 |---|---|---|
-| App server | `curl -s http://127.0.0.1:8765/api/ping` | `{"ok": true, …}` |
-| State | `curl -s http://127.0.0.1:8765/api/state \| python3 -m json.tool` | full snapshot |
+| App server | `curl -s http://127.0.0.1:28417/api/ping` | `{"ok": true, …}` |
+| State | `curl -s http://127.0.0.1:28417/api/state \| python3 -m json.tool` | full snapshot |
 | API server | `curl -s http://127.0.0.1:8080/v1/models` | `200` with repo id |
-| Ports | `lsof -nP -iTCP:8765 -iTCP:8080 -sTCP:LISTEN` | `127.0.0.1` only |
+| Ports | `lsof -nP -iTCP:28417 -iTCP:8080 -sTCP:LISTEN` | `127.0.0.1` only |
 | Processes | `pgrep -fl "app.py\|mlx_guard.py\|mlx_lm server"` | one app, at most one server |
 | Activity | `tail -5 ~/.mlx_studio/logs/activity.log` | recent JSON lines |
 | Launch log | `tail -20 ~/.mlx_studio/logs/launch.log` | no traceback |
@@ -220,16 +220,18 @@ second launch opens a new tab with a session; whether an icon click on the runni
 app causes that was not checked live. If no tab opens, quit the app and open it
 again (quitting stops a server that is not in **Background**).
 
-### 4.2 Port 8765 is in use
+### 4.2 Port 28417 is in use
 
 ```bash
-lsof -nP -iTCP:8765 -sTCP:LISTEN
+lsof -nP -iTCP:28417 -sTCP:LISTEN
 ```
 
-Another MLX Studio instance is running. Quit it, or:
+Another MLX Studio instance is running, or another program holds the port: `lsof` shows its name
+and process id. An MLX Studio older than 2.0.14 serves its page on another port, so it does not
+show up here: quit it first. To end a process you know:
 
 ```bash
-lsof -ti:8765 | xargs kill -9
+lsof -ti:28417 | xargs kill -9
 ```
 
 ### 4.3 Port 8080 is in use
@@ -333,7 +335,7 @@ open "/Applications/MLX Studio.app"
 ```
 
 Verified: after the strip, `open` starts the app, `GET /` on
-`http://127.0.0.1:8765/` returns `200`, and `/api/state` reports
+`http://127.0.0.1:28417/` returns `200`, and `/api/state` reports
 `"version": "2.0.3"`.
 
 **What does not work** (measured, [ADR-007](adr/ADR-007-adhoc-signing.md) §7):
@@ -395,7 +397,7 @@ ls -la ~/.mlx_studio ~/.mlx_studio/logs
 
 | Item | Value |
 |---|---|
-| UI + API | `127.0.0.1:8765` |
+| UI + API | `127.0.0.1:28417` |
 | OpenAI-compatible server | `127.0.0.1:8080/v1` |
 | Log folder | `~/.mlx_studio/logs/` |
 | Activity log | `~/.mlx_studio/logs/activity.log` |
@@ -424,7 +426,7 @@ Collect these only when the app will not start at all:
   sw_vers
   uname -m
   echo "== ports =="
-  lsof -nP -iTCP:8765 -iTCP:8080 -sTCP:LISTEN
+  lsof -nP -iTCP:28417 -iTCP:8080 -sTCP:LISTEN
   echo "== processes =="
   pgrep -fl "app.py|mlx_guard.py|mlx_lm server"
   echo "== log folder =="

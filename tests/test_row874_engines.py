@@ -4,6 +4,7 @@ import json
 import subprocess
 from pathlib import Path
 
+import portguard
 import pytest
 
 import engine_runtime as runtime
@@ -34,7 +35,7 @@ def test_a_planned_engine_has_no_command_and_no_install(name):
 
 def test_the_optiq_port_is_one_constant():
     assert engines.OPTIQ.port == optiq_engine.PORT == 8080
-    assert optiq_engine.RESERVED_PORTS == (8765,)
+    assert optiq_engine.RESERVED_PORTS == (portguard.APP_PORT,)
 
 
 # ---- the child environment ----------------------------------------------------
@@ -106,7 +107,7 @@ def test_keys_are_hidden_in_text():
 
 # ---- the OptiQ command ----------------------------------------------------------
 def _command(**kwargs):
-    base = {"settings": {}, "performance": {}, "origins": "http://127.0.0.1:8765"}
+    base = {"settings": {}, "performance": {}, "origins": f"http://127.0.0.1:{portguard.APP_PORT}"}
     return engines.OPTIQ.command("/v/python", "/m/snap", 8080, **{**base, **kwargs})
 
 

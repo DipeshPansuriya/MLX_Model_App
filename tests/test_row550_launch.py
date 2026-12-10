@@ -11,6 +11,7 @@ import subprocess
 import sys
 import types
 
+import portguard
 import pytest
 
 OSASCRIPT = "/usr/bin/osascript"
@@ -155,11 +156,11 @@ def test_pywebview_debug_logging_cannot_be_switched_on(app_module, launcher, mon
 @pytest.mark.parametrize(
     "url",
     [
-        'http://127.0.0.1:8765/"\ndo shell script "true',
-        "http://127.0.0.1:8765/ x",
+        f'http://127.0.0.1:{portguard.APP_PORT}/"\ndo shell script "true',
+        f"http://127.0.0.1:{portguard.APP_PORT}/ x",
         "https://evil.example/",
         "file:///etc/passwd",
-        "http://127.0.0.1:8765/\\",
+        f"http://127.0.0.1:{portguard.APP_PORT}/\\",
     ],
 )
 def test_a_url_that_could_break_out_of_the_script_is_refused(app_module, launcher, url):

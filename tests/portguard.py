@@ -1,4 +1,4 @@
-"""The suite never touches the ports a real MLX Studio uses (8765 and 8080).
+"""The suite never touches the ports a real MLX Studio uses (its own page and 8080).
 
 In this process, binding or connecting to them is refused, and so is starting the
 real app or API server as a child. Each refusal is recorded, and a recorded one
@@ -16,7 +16,8 @@ import subprocess
 import weakref
 from pathlib import Path
 
-RESERVED_PORTS = frozenset({8765, 8080})
+APP_PORT = 28417  # app.PORT: a test ties the two together
+RESERVED_PORTS = frozenset({APP_PORT, 8080})
 SHELLS = frozenset({"sh", "bash", "zsh", "dash"})
 VIOLATIONS: list[str] = []
 CHILDREN: weakref.WeakSet = weakref.WeakSet()

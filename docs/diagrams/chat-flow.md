@@ -18,7 +18,7 @@ sequenceDiagram
     autonumber
     actor U as User
     participant UI as ui/app.js
-    participant H as Handler<br/>127.0.0.1:8765
+    participant H as Handler<br/>127.0.0.1:28417
     participant A as API server<br/>127.0.0.1:8080
     participant L as activity.log
 

@@ -27,7 +27,7 @@ related:
 
 ## 1. In one paragraph
 
-One Python process (`app.py`) runs a `ThreadingHTTPServer` on `127.0.0.1:8765`
+One Python process (`app.py`) runs a `ThreadingHTTPServer` on `127.0.0.1:28417`
 that serves a single-page UI and a JSON/SSE API. The UI is plain HTML/CSS/JS with
 no build step, hosted in a native `pywebview` window that points at the same
 origin. The app process loads no model (2.0.13 source, unreleased): the
@@ -425,7 +425,7 @@ a few KB and idempotent rendering removes a class of stale-state bugs.
 | MLX is Apple Silicon only | No cross-platform build; `LSMinimumSystemVersion` 12.0 |
 | `mlx_lm` API is not stable | The guard checks the places it hooks when the server starts; version shown in Setup |
 | No bundled Python | The bundle locates a system interpreter; a missing one is a dialog, not a crash |
-| Loopback only | No remote access by design. Local processes can still reach both ports: `/api/*` on 8765 needs a session token (readable from `/` in 2.0.9, no longer served in the unreleased source), 8080 has no authentication ([SECURITY.md](SECURITY.md) §3) |
+| Loopback only | No remote access by design. Local processes can still reach both ports: `/api/*` on 28417 needs a session token (readable from `/` in 2.0.9, no longer served in the unreleased source), 8080 has no authentication ([SECURITY.md](SECURITY.md) §3) |
 | No database | Log grows unbounded until cleared; acceptable for a desktop tool |
 | Inference in a child process | Stopping the server frees the model memory; a server started in the background outlives the app |
 

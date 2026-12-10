@@ -123,7 +123,7 @@ if path == "/api/quit":
 
 Nothing in the UI or the launchers called it. On a loopback API with no
 authentication, any local process — or any web page able to issue a
-`fetch` to `127.0.0.1:8765` — could terminate the app and drop a loaded model.
+`fetch` to the app's loopback port — could terminate the app and drop a loaded model.
 A shutdown primitive with no caller is pure attack surface.
 
 **Fix:** the route is deleted; it now falls through to `404 unknown endpoint`.
@@ -255,7 +255,7 @@ advisory database at audit time; re-run SA-13 on every release.
 | `POST` with `Content-Length: 999999999999` | 400 | 400 |
 | `POST` with `Content-Length: -5` | 400 | 400 |
 | `POST /api/quit` | 404 | 404 |
-| Listener address | `127.0.0.1` only | `127.0.0.1:8765` |
+| Listener address | `127.0.0.1` only | `127.0.0.1` (the app port) |
 | CRLF in request headers | no injected header | none |
 | Client disconnect | no traceback | no traceback after fix |
 
