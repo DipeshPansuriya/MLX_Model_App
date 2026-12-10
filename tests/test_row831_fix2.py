@@ -222,6 +222,8 @@ def idle(app_module, monkeypatch, ram):
         return made[-1]
 
     monkeypatch.setattr(app.subprocess, "Popen", popen)
+    # The state asks lsof about a live server pid; a stand-in Popen must never see that.
+    monkeypatch.setattr(app, "_count_connections", lambda pid, run=None: None)
     monkeypatch.setattr(app, "_ps_field", lambda pid, field: "")
     real_watch = app._watch_server
     monkeypatch.setattr(app, "_watch_server", lambda *args: watched.append(args))
@@ -317,6 +319,20 @@ class TestRemembered:
         )
         assert seen == [[], [A]]
         assert remembered(idle.app) == [A], "a crash does not forget it"
+
+    def test_a_real_process_at_the_fake_pid_is_not_asked_about_connections(self, idle, monkeypatch):
+        """Row 1938: on a busy runner pid 6000 is a real process and the cache is stale.
+
+        The state then runs ``lsof`` through the patched Popen; the stand-in must not see it.
+        """
+        app = idle.app
+        monkeypatch.setattr(app, "_pid_alive", lambda pid: True)
+        app._CONNECTIONS_SEEN.update(pid=None, at=0.0, count=None)  # a stale cache
+        idle.app.worker_server_start(A, True)
+        proc, seen = idle.made[-1], []
+        look = lambda: seen.append(remembered(app))  # noqa: E731
+        watch(idle, monkeypatch, [lambda: idle.health.update({proc.pid: 200}), look, exits(proc)])
+        assert seen == [[A]]
 
     def test_a_failed_load_is_stopped_and_not_remembered(self, idle, monkeypatch):
         idle.app.worker_server_start(A, True)
