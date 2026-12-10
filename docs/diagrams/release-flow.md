@@ -38,7 +38,7 @@ flowchart TD
     I --> P["owner approves: promote to latest"]
     R -.->|"MLX_STUDIO_UPDATE_URL"| S["installed copy reads manifest"]
     S --> T{"manifest version<br/>newer than APP_VERSION?"}
-    T -->|yes| U["Setup shows update notice"]
+    T -->|yes| U["Settings > General shows update notice"]
     T -->|no| V["up to date"]
 ```
 
