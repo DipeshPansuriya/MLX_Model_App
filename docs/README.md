@@ -107,8 +107,8 @@ MLX_Model_App/
 ├── mlx_guard.py                # request guard for the API server
 ├── ui/                         # single-page interface (no build step)
 │   ├── index.html
-│   ├── style.css
-│   └── app.js
+│   ├── style.css, shell.css, chat.css, ...   # tokens and layout per area
+│   └── app.js, shell.js, chat.js, ...        # one script per area (ARCHITECTURE section 9)
 ├── packaging/                  # .app/.dmg/.pkg builder, launcher, manifest generator
 ├── scripts/                    # install.sh, security_audit.sh, check_secrets.py, check_docs.py
 ├── .githooks/                  # pre-commit, pre-push
