@@ -59,7 +59,7 @@ requirement is "until the user clears it".
 - No schema enforcement: a typo in an action name produces a row that the filter
   dropdown cannot select.
 - Concurrent writers from multiple app instances would interleave. Only one
-  instance is expected, and the second cannot bind port 8765 anyway.
+  instance is expected, and the second cannot bind the app port anyway.
 - Detail strings are truncated at 300 characters on error paths, so very long
   errors lose their tail.
 

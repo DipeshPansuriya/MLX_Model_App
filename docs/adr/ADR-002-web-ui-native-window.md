@@ -47,7 +47,7 @@ card grid, a data table, colour tokens, and hover states.
   [DESIGN.md](../DESIGN.md) documents it as data rather than widget calls.
 - No build step: `index.html`, `style.css` and `app.js` are shipped as written, so
   there is no bundler, no transpiler and no source map.
-- The same UI is reachable at `http://127.0.0.1:8765` for debugging and for
+- The same UI is reachable at `http://127.0.0.1:28417` (moved in 2.0.14) for debugging and for
   headless verification over CDP.
 - The window is a real macOS window: 1360×900, resizable, minimum 1080×720.
 

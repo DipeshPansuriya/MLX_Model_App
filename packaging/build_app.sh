@@ -188,7 +188,7 @@ Step 5. Open Applications and double-click "$APP_NAME".
 
 Step 6. Confirm it is running. In Terminal:
 
-    curl -s http://127.0.0.1:8765/api/ping
+    curl -s http://127.0.0.1:28417/api/ping
     {"ok": true, "app": "$VERSION"}
 
 

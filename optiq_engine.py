@@ -20,7 +20,7 @@ from engine_runtime import HOST, Refused, new_key, reasoning_flags, write_key  #
 
 VERSION = "0.8.6"  # the reviewed release; any other needs a new review
 PORT = 8080  # the one place; allowed with the ownership checks of review section 8
-RESERVED_PORTS = (8765,)  # the app's own page
+RESERVED_PORTS = (28417,)  # the app's own page: app.PORT
 PYTHON = (3, 15)  # the lock holds wheels for this CPython on Apple silicon only
 LOCK_FILE = Path(__file__).resolve().parent / "packaging" / "optiq-lock.txt"
 LOCK_SHA256 = "4e7c0151282937b512cc8ac17cafbdc5821a0d5a98a3e925138854c4bc26867d"

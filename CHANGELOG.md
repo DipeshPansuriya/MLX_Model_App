@@ -110,6 +110,8 @@ of these changes. The update manifest still points at 2.0.13.
   model search or public downloads.
 - Setup pins `mlx` 0.32.5 (with its matching `mlx-metal`) and `huggingface-hub` 2.6.0;
   `mlx-lm` stays 0.32.2. The OptiQ engine keeps its own reviewed package lock at `mlx` 0.32.4.
+- The app page moved from port 8765 to 28417 because 8765 is commonly used by other tools.
+  An older MLX Studio left open keeps the old port and is not seen by 2.0.14: quit it first.
 
 ### What was and was not tried
 - One Mac (Apple M6, 32 GB), through the app's functions, not its window, on an earlier

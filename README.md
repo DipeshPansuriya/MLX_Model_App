@@ -82,7 +82,7 @@ eject the DMG and open the app from Applications.
 ### Check that it is running
 
 ```bash
-curl -s http://127.0.0.1:8765/api/ping
+curl -s http://127.0.0.1:28417/api/ping
 # {"ok": true, "app": "<version>"}
 ```
 
@@ -637,7 +637,7 @@ Still in place: both engines listen on `127.0.0.1` only; MLX gets
 `--allowed-origins` set to the app's origin and no `--trust-remote-code`; the server
 process gets a minimal environment with Hugging Face offline; OptiQ keeps its API key
 and port check; keys are hidden in the server log; leftover server processes are
-cleaned up; the app's own pages on port 8765 keep their request checks and token.
+cleaned up; the app's own pages on port 28417 keep their request checks and token.
 
 ### Tool calling
 
@@ -785,13 +785,13 @@ MLX_Model_App/
 ./scripts/security_audit.sh --quick  # skip the dependency scan
 ```
 
-The app API on 8765 checks who is calling: it needs one loopback
+The app API on 28417 checks who is calling: it needs one loopback
 `Host` header, a matching `Origin` when one is sent, JSON POSTs and a per-launch
 token on every `/api/*` request except `/api/ping` and `/api/focus`. In the 2.0.13
 source the MLX server on 8080 has no such checks and no key; see
 [protections removed](#protections-removed-in-2013). There is no user
 authentication: other programs on the same Mac can use both ports, and in released
-builds one can fetch `/` on 8765 to read the token. Chat prompts are not written to
+builds one can fetch `/` on 28417 to read the token. Chat prompts are not written to
 the activity log; saved chats are separate files
 ([Saved chats](#saved-chats-and-chat-settings)) and are not in the diagnostics export.
 
@@ -822,7 +822,7 @@ results on every PR. See [docs/GITHUB-POLICY.md](docs/GITHUB-POLICY.md).
 
 ## HTTP API
 
-App API on `http://127.0.0.1:8765`, used by the window. Every `/api/*` request,
+App API on `http://127.0.0.1:28417`, used by the window. Every `/api/*` request,
 GET and POST, needs the `X-MLX-Token` header (`403` without it); the exceptions
 are `GET /api/ping` and `POST /api/focus`. POSTs also need
 `Content-Type: application/json`. In 2.0.9 the app puts the token into its page,
@@ -932,8 +932,10 @@ the page was opened without the app, for example from a bookmark. Open the app; 
 browser mode a second launch opens a new tab (not checked live: if an icon click
 only brings the running app forward, quit it and open it again).
 
-**Port 8765 busy**: another program holds it. A second MLX Studio launch only
-raises the first window.
+**Port 28417 busy**: another program holds it. A second MLX Studio launch only
+raises the first window. Versions before 2.0.14 served the app page on another port, so
+an older MLX Studio left open is not seen by 2.0.14: quit it first, or both would try to
+use the API server port 8080.
 
 **Port 8080 busy**: stop the other server before starting the API server.
 

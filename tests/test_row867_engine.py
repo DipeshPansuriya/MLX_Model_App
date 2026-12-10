@@ -7,10 +7,13 @@ import stat
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import portguard
 import pytest
 
 import engine_runtime as runtime
 import optiq_engine as engine
+
+ORIGIN = f"http://127.0.0.1:{portguard.APP_PORT}"
 
 SPARK = "mlx-community/Spark-X2.5-4B-OptiQ-4bit"
 SPARK_REVISION = "105b628431dd078933c969a89cba78066dfa86b5"
@@ -164,7 +167,7 @@ def test_changed_reviewed_code_is_refused(tmp_path, monkeypatch, change):
 
 # ---- the command ------------------------------------------------------------
 def _command(**kwargs):
-    base = {"settings": {}, "performance": {}, "origins": "http://127.0.0.1:8765"}
+    base = {"settings": {}, "performance": {}, "origins": ORIGIN}
     return engine.command("/v/bin/python", "/m/snap", engine.PORT, **{**base, **kwargs})
 
 
@@ -176,7 +179,7 @@ def test_the_command_is_optiq_serve_itself():
         assert flag in cmd
     assert cmd[cmd.index("--on-generation-death") + 1] == "exit"
     assert cmd[cmd.index("--max-concurrent") + 1] == "1"
-    assert cmd[cmd.index("--allowed-origins") + 1] == "http://127.0.0.1:8765"
+    assert cmd[cmd.index("--allowed-origins") + 1] == ORIGIN
 
 
 def test_the_command_never_carries_a_key_or_a_risky_flag():
@@ -223,7 +226,7 @@ def test_the_cache_size_is_passed_as_plain_bytes(value):
     assert cmd[cmd.index("--prompt-cache-bytes") + 1] == "5368709120"
 
 
-@pytest.mark.parametrize("port", [8765])
+@pytest.mark.parametrize("port", [portguard.APP_PORT])
 def test_reserved_ports_are_refused(port):
     with pytest.raises(engine.Refused, match=str(port)):
         engine.command("/p", "/m", port, settings={}, performance={}, origins="x")

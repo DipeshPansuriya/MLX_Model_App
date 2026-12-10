@@ -14,7 +14,7 @@
 
 | API | Address | Use | Contract |
 |---|---|---|---|
-| App API | `http://127.0.0.1:8765` | the app's own UI | internal, not versioned, may change |
+| App API | `http://127.0.0.1:28417` | the app's own UI | internal, not versioned, may change |
 | Model API server | `http://127.0.0.1:8080/v1` | OpenAI-compatible clients | served by `mlx_lm` behind `mlx_guard.py` |
 
 Client setup and server rules for port 8080 are in the [README](../README.md) and
@@ -30,7 +30,7 @@ that name). All other output is passed on as the model wrote it. A tool that
 gives `null` its own meaning although its schema refuses it gets the argument
 left out.
 
-## 2. Authentication and request rules (port 8765)
+## 2. Authentication and request rules (port 28417)
 
 | Rule | Failure |
 |---|---|
@@ -253,7 +253,7 @@ answer 409. `/api/state` adds `loadtest` (`active`, `repo`, `run_id`, `status`,
 `reason`, `size`, `index`, `of`, `step`, `done`, `total`, `memory_percent`).
 
 `mlx_loadtest.py` starts the engine's own server for each size on a free port (never
-8765 or 8080), sends generated filler prompts (cold and follow-up, twice by
+28417 or 8080), sends generated filler prompts (cold and follow-up, twice by
 default) and reports figures. At the model's own limit the prompts stop
 `reply_tokens` short of it. A run is `done`, `cancelled`, `memory`, `failed` or
 `interrupted`; a row is `passed`, `skipped`, `stopped`, `failed`, `cancelled` or

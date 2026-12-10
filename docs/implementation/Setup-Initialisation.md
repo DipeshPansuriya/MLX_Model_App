@@ -39,7 +39,7 @@ None is required. There is no project `.env` file.
 ## Verify
 
 ```bash
-curl http://127.0.0.1:8765/api/ping
+curl http://127.0.0.1:28417/api/ping
 ```
 
 Expected: JSON with `"ok": true` and the app version.

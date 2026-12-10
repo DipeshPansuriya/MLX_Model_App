@@ -201,7 +201,7 @@ class TestApiServerOrigins:
     def test_origins_are_an_explicit_list(self, app_module, monkeypatch):
         cmd = launch_command(app_module, monkeypatch)
         value = cmd[cmd.index("--allowed-origins") + 1]
-        assert value == "http://127.0.0.1:8765,http://localhost:8765"
+        assert value == f"http://127.0.0.1:{app_module.PORT},http://localhost:{app_module.PORT}"
 
     def test_installed_mlx_lm_honours_the_list(self, app_module, monkeypatch):
         """No model is loaded: only the preflight answer is exercised."""

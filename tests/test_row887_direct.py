@@ -7,6 +7,7 @@ import threading
 import urllib.error
 import urllib.request
 
+import portguard
 import pytest
 from test_app_robustness import make_model
 
@@ -16,7 +17,7 @@ REPO = "org/model"
 NO_SETTINGS = dict.fromkeys(
     ("server_max_reply_tokens", "prompt_cache_size", "prompt_cache_bytes", "max_context_tokens")
 )
-ORIGINS = "http://127.0.0.1:8765,http://localhost:8765"
+ORIGINS = f"http://127.0.0.1:{portguard.APP_PORT},http://localhost:{portguard.APP_PORT}"
 
 
 class TestCommand:

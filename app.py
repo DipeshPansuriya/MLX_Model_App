@@ -114,7 +114,7 @@ class ConnectionRun:
 
 
 HOST = "127.0.0.1"
-PORT = 8765
+PORT = 28417  # the app's own page; a port other tools rarely use
 SERVER_PORT = 8080
 # Chat asks the running API server with these settings.
 CHAT_SETTINGS = {"max_tokens": 2048, "temperature": 0.7, "top_p": 0.95}
@@ -5343,7 +5343,8 @@ def instance_is_running() -> bool:
     try:
         with urllib.request.urlopen(f"http://{HOST}:{PORT}/api/ping", timeout=2) as resp:
             data = json.loads(resp.read().decode())
-        return bool(data.get("ok"))
+        # The version tells MLX Studio from a stranger that merely answers ok.
+        return bool(data.get("ok")) and bool(data.get("app"))
     except Exception as exc:  # nobody on the port is the usual case
         log_app("debug", "no running instance answered", error=type(exc).__name__)
         return False

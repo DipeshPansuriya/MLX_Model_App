@@ -265,7 +265,7 @@ person, one Mac, one process.
 | One model resident (Chat tab; also the API server in released builds) | Switching models costs a reload | Unload is explicit and fast; cache is cleared. Unreleased: the API server can keep two |
 | No context trimming | Very long chats grow the prompt until the model's window is reached | New chat; OD-3 |
 | Chat history is in-memory | Closing the app loses the transcript | Activity log records actions and outcomes, not prompt text |
-| Port 8765 and 8080 are fixed | A second instance or another server conflicts | Documented in [RUNBOOK.md](RUNBOOK.md) §5 |
+| Port 28417 and 8080 are fixed | A second instance or another server conflicts | Documented in [RUNBOOK.md](RUNBOOK.md) §5 |
 | `mlx_lm server` is a child process | Orphaned on hard kill of the parent | Terminated on window close; a background server is intentional and adopted from the pidfile; [RUNBOOK.md](RUNBOOK.md) §4.4, §4.8 |
 | A background server outlives the app | A user may forget it is running | Visible as a `background` pill, pid in `~/.mlx_studio/server.pid`, stop from the Server view |
 | Ad-hoc signature | Gatekeeper warning on first launch | Documented install step |

@@ -104,7 +104,7 @@ its latest reported full run had 1059 tests, all passed.
 | `test_row713_fixes.py` | Two-model review and security fixes: Chat load refusal, budget file, cache byte limit, notices, browser fallback; stand-in models (unreleased) |
 | `test_row731_fixes.py` | Budget file reading safety, load-failure panel, screen-reader markup (unreleased) |
 | `test_row837_chat.py`, `test_row837_ui.py` | Chat through the API server against a fake upstream; row 835 descriptor leak |
-| `portguard.py`, `test_portguard.py` | The suite cannot bind or connect to 8765/8080 or start the real app or server; a refused try or a child left running fails the run |
+| `portguard.py`, `test_portguard.py` | The suite cannot bind or connect to the app port or 8080 or start the real app or server; a refused try or a child left running fails the run |
 | `test_row838_prompt_limit.py` | Prompt limit with the installed mlx_lm handler and a fake tokenizer; the one-model floor and the 80% of RAM ceiling |
 | `test_prerelease_2013.py` | 80% rule with other apps, refusal words, reply and cache caps, load test limit and port owner, Chat proxy, browser defects |
 | `test_row844_docs.py` | The architecture and diagram pages do not describe a model in the app process |
@@ -139,7 +139,7 @@ Other jobs are listed in [DEPLOYMENT.md](DEPLOYMENT.md) §8.
 
 | Check | Pass means |
 |---|---|
-| Install the built `.pkg`, launch | `curl -s http://127.0.0.1:8765/api/ping` shows the new version; one app entry in the Dock |
+| Install the built `.pkg`, launch | `curl -s http://127.0.0.1:28417/api/ping` shows the new version; one app entry in the Dock |
 | Start the API server, chat, stop | Tokens stream; stop works |
 | Download and cancel a model | Progress shows; cancel leaves it not installed |
 | Start the API server, send a request | Reply from `/v1/chat/completions` |
