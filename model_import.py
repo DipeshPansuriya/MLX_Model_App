@@ -1,7 +1,8 @@
 """Import a local MLX model folder into the model cache (read-only on the user's folder).
 
 The path text comes from the user, so it is checked before anything is read: it must be
-absolute with no ``..``, name a real folder (not a link), and hold ``config.json`` and
+absolute with no ``..``, sit inside the user's home folder or an external disk
+(``/Volumes``), name a real folder (not a link), and hold ``config.json`` and
 ``model*.safetensors``. A link anywhere inside that points out of the folder refuses the
 whole import. Only the files the engines read are brought in, never hidden files or
 files whose name looks like a secret, and never sub folders. The files are hard linked
@@ -21,6 +22,8 @@ from pathlib import Path
 
 NAME_MAX = 80
 REPO_OWNER = "local"
+EXTERNAL_DISKS = "/Volumes"
+WHERE = "the folder must be inside your home folder or an external disk"
 MARGIN = 256 * 1024 * 1024  # room left after the copy
 SECRET_NAME = re.compile(
     r"(^\.)|\.(pem|key|p12|pfx|crt|cer|keystore)$|^id_(rsa|dsa|ecdsa|ed25519)|"
@@ -37,22 +40,34 @@ def free_bytes(path: Path) -> int:
     return shutil.disk_usage(path).free
 
 
+def _roots() -> list[str]:
+    """Where a model folder may be: the real home folder, or an external disk."""
+    roots = [os.path.realpath(os.path.expanduser("~")), EXTERNAL_DISKS]
+    return [root.rstrip(os.sep) + os.sep for root in roots if root.rstrip(os.sep)]
+
+
 def _folder(text) -> Path:
     if not isinstance(text, str) or not text.strip():
         raise ImportRefused("path required: the full path of the model folder")
     text = text.strip()
     if "\0" in text or len(text) > 1024:
         raise ImportRefused("path is not usable")
-    if text.startswith("~/"):
-        text = os.path.expanduser(text)
-    path = Path(text)
-    if not path.is_absolute() or ".." in path.parts:
+    expanded = os.path.expanduser(text)
+    if not os.path.isabs(expanded) or ".." in expanded.split(os.sep):
         raise ImportRefused("path must be a full path without '..'")
-    if path.is_symlink():
+    # Resolve once, then use only this value. It must sit below an allowed root (the root
+    # itself is not a model folder), so a path text can never reach system files.
+    real = os.path.realpath(expanded)
+    if not any(real.startswith(prefix) for prefix in _roots()):
+        raise ImportRefused(WHERE)
+    # A link in the folder's own name is refused; a link higher up that stays inside is fine.
+    plain = os.path.normpath(expanded)
+    own = os.path.join(os.path.realpath(os.path.dirname(plain)), os.path.basename(plain))
+    if own != real:
         raise ImportRefused("the folder is a link: give the real folder")
-    if not path.is_dir():
+    if not os.path.isdir(real):
         raise ImportRefused("path is not a folder")
-    return path
+    return Path(real)
 
 
 def _inside(root: Path, target: Path) -> bool:

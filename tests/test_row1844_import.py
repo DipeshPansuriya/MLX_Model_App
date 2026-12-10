@@ -24,6 +24,13 @@ def make_model(root: Path, name="my-model", weights=b"w" * 64, extra=None) -> Pa
     return folder
 
 
+@pytest.fixture(autouse=True)
+def home(tmp_path, monkeypatch):
+    """The user's home folder is the temp folder: imports are allowed from inside it only."""
+    monkeypatch.setenv("HOME", str(tmp_path.resolve()))
+    return tmp_path
+
+
 @pytest.fixture
 def cache(tmp_path):
     folder = tmp_path / "cache"
@@ -33,6 +40,53 @@ def cache(tmp_path):
 
 def do_import(folder, cache):
     return model_import.import_folder(str(folder), cache, RUNTIME)
+
+
+class TestWhereFromRefused:
+    """The folder must sit inside the home folder or an external disk (path injection)."""
+
+    @pytest.mark.parametrize("where", ["/etc", "/System", "/usr/bin", "/", "/Volumes"])
+    def test_system_places_and_the_disk_root_are_refused(self, where, cache):
+        with pytest.raises(model_import.ImportRefused, match="home folder or an external disk"):
+            do_import(where, cache)
+
+    def test_the_home_folder_itself_is_refused(self, tmp_path, cache):
+        with pytest.raises(model_import.ImportRefused, match="home folder or an external disk"):
+            do_import(tmp_path, cache)
+
+    def test_a_sibling_of_the_home_folder_is_refused(self, tmp_path, cache, monkeypatch):
+        (tmp_path / "home").mkdir()
+        monkeypatch.setenv("HOME", str((tmp_path / "home").resolve()))
+        sibling = make_model(tmp_path / "other")
+        with pytest.raises(model_import.ImportRefused, match="home folder or an external disk"):
+            do_import(sibling, cache)
+
+    def test_a_folder_that_starts_like_home_but_is_not_inside_it_is_refused(
+        self, tmp_path, cache, monkeypatch
+    ):
+        (tmp_path / "home").mkdir()
+        monkeypatch.setenv("HOME", str((tmp_path / "home").resolve()))
+        lookalike = make_model(tmp_path, "home-two")
+        with pytest.raises(model_import.ImportRefused, match="home folder or an external disk"):
+            do_import(lookalike, cache)
+
+    def test_a_link_in_the_path_that_leads_out_of_home_is_refused(
+        self, tmp_path, cache, monkeypatch
+    ):
+        (tmp_path / "home").mkdir()
+        monkeypatch.setenv("HOME", str((tmp_path / "home").resolve()))
+        outside = make_model(tmp_path / "away")
+        os.symlink(outside.parent, tmp_path / "home" / "door")
+        with pytest.raises(model_import.ImportRefused, match="home folder or an external disk"):
+            do_import(tmp_path / "home" / "door" / "my-model", cache)
+
+    def test_a_folder_inside_home_works_and_so_does_a_tilde_path(self, tmp_path, cache):
+        make_model(tmp_path, "inside")
+        assert model_import.import_folder("~/inside", cache, RUNTIME) == "local/inside"
+
+    def test_a_dotdot_is_still_refused(self, tmp_path, cache):
+        with pytest.raises(model_import.ImportRefused, match="without"):
+            do_import(f"{tmp_path}/a/../b", cache)
 
 
 class TestImport:
@@ -139,8 +193,8 @@ class TestRefused:
 
 
 class TestRoute:
-    def test_route_imports_and_the_snapshot_lists_it(self, app_module, tmp_path):
-        src = make_model(tmp_path)
+    def test_route_imports_and_the_snapshot_lists_it(self, app_module):
+        src = make_model(Path(os.environ["HOME"]).resolve())
         code, answer = app_module.import_local_model({"path": str(src)})
         assert code == 200 and answer == {"ok": True, "repo": "local/my-model"}
         repos = [m["repo"] for m in app_module.STATE.snapshot()["models"]]

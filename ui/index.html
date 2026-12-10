@@ -367,7 +367,7 @@
           <div class="setting">
             <label for="importPath">Full path of a folder with an MLX model</label>
             <input type="text" class="input mono" id="importPath" placeholder="/Users/you/models/my-model" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="importNote" />
-            <span class="hint" id="importNote">The folder needs config.json and model*.safetensors. Only the files the engines read are brought in; hidden files, files with secret-like names and sub folders are left out. A folder with a link that points outside it is refused. Your folder is not changed.</span>
+            <span class="hint" id="importNote">The folder must be inside your home folder or an external disk. It needs config.json and model*.safetensors. Only the files the engines read are brought in; hidden files, files with secret-like names and sub folders are left out. A folder with a link that points outside it is refused. Your folder is not changed.</span>
           </div>
           <p class="field-error" id="importError" role="alert"></p>
           <div class="card-actions">
