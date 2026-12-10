@@ -552,40 +552,42 @@
             <div class="panel-head"><span id="startConfirmTitle">Check, then start</span></div>
             <div class="kv-row"><span>Engine</span><span id="confirmEngine"></span></div>
             <div class="kv-row"><span>Model</span><span class="mono" id="confirmModel"></span></div>
-            <div class="setting">
-              <label for="confirm-max_context_tokens">Context limit (tokens)</label>
-              <input type="number" step="1" inputmode="numeric" class="input" id="confirm-max_context_tokens" aria-describedby="confirm-max_context_tokens-note" />
-              <span class="hint" id="confirm-max_context_tokens-note"></span>
-            </div>
-            <div class="setting">
-              <label for="confirm-server_reasoning">Reasoning</label>
-              <select id="confirm-server_reasoning" class="select" aria-describedby="confirm-server_reasoning-note"><option value="">Model default</option><option value="on">On</option><option value="off">Off</option></select>
-              <span class="hint" id="confirm-server_reasoning-note"></span>
-            </div>
-            <div class="setting">
-              <label for="confirm-vision">Vision</label>
-              <input type="text" class="input" id="confirm-vision" value="Off" disabled aria-describedby="confirm-vision-note" />
-              <span class="hint" id="confirm-vision-note">Not supported by either engine.</span>
-            </div>
-            <div class="setting">
-              <label for="confirm-prompt_cache_size">Prompt cache (conversations)</label>
-              <input type="number" step="1" inputmode="numeric" class="input" id="confirm-prompt_cache_size" aria-describedby="confirm-prompt_cache_size-note" />
-              <span class="hint" id="confirm-prompt_cache_size-note"></span>
-            </div>
-            <div class="setting">
-              <label for="confirm-prompt_cache_bytes">Prompt cache limit (bytes)</label>
-              <input type="number" step="1" inputmode="numeric" class="input" id="confirm-prompt_cache_bytes" aria-describedby="confirm-prompt_cache_bytes-note" />
-              <span class="hint" id="confirm-prompt_cache_bytes-note"></span>
-            </div>
-            <div class="setting">
-              <label for="confirm-kv_bits">KV cache bits</label>
-              <select id="confirm-kv_bits" class="select" aria-describedby="confirm-kv_bits-note"><option value="">Off (full precision)</option><option value="8">8</option><option value="4">4</option></select>
-              <span class="hint" id="confirm-kv_bits-note"></span>
-            </div>
-            <div class="setting">
-              <label for="confirm-server_max_reply_tokens">Reply tokens (default)</label>
-              <input type="number" step="1" inputmode="numeric" class="input" id="confirm-server_max_reply_tokens" aria-describedby="confirm-server_max_reply_tokens-note" />
-              <span class="hint" id="confirm-server_max_reply_tokens-note"></span>
+            <div class="settings-grid">
+              <div class="setting">
+                <label for="confirm-max_context_tokens">Context limit (tokens)</label>
+                <input type="number" step="1" inputmode="numeric" class="input" id="confirm-max_context_tokens" aria-describedby="confirm-max_context_tokens-note" />
+                <span class="hint" id="confirm-max_context_tokens-note"></span>
+              </div>
+              <div class="setting">
+                <label for="confirm-server_reasoning">Reasoning</label>
+                <select id="confirm-server_reasoning" class="select" aria-describedby="confirm-server_reasoning-note"><option value="">Model default</option><option value="on">On</option><option value="off">Off</option></select>
+                <span class="hint" id="confirm-server_reasoning-note"></span>
+              </div>
+              <div class="setting">
+                <label for="confirm-vision">Vision</label>
+                <input type="text" class="input" id="confirm-vision" value="Off" disabled aria-describedby="confirm-vision-note" />
+                <span class="hint" id="confirm-vision-note">Not supported by either engine.</span>
+              </div>
+              <div class="setting">
+                <label for="confirm-prompt_cache_size">Prompt cache (conversations)</label>
+                <input type="number" step="1" inputmode="numeric" class="input" id="confirm-prompt_cache_size" aria-describedby="confirm-prompt_cache_size-note" />
+                <span class="hint" id="confirm-prompt_cache_size-note"></span>
+              </div>
+              <div class="setting">
+                <label for="confirm-prompt_cache_bytes">Prompt cache limit (bytes)</label>
+                <input type="number" step="1" inputmode="numeric" class="input" id="confirm-prompt_cache_bytes" aria-describedby="confirm-prompt_cache_bytes-note" />
+                <span class="hint" id="confirm-prompt_cache_bytes-note"></span>
+              </div>
+              <div class="setting">
+                <label for="confirm-kv_bits">KV cache bits</label>
+                <select id="confirm-kv_bits" class="select" aria-describedby="confirm-kv_bits-note"><option value="">Off (full precision)</option><option value="8">8</option><option value="4">4</option></select>
+                <span class="hint" id="confirm-kv_bits-note"></span>
+              </div>
+              <div class="setting">
+                <label for="confirm-server_max_reply_tokens">Reply tokens (default)</label>
+                <input type="number" step="1" inputmode="numeric" class="input" id="confirm-server_max_reply_tokens" aria-describedby="confirm-server_max_reply_tokens-note" />
+                <span class="hint" id="confirm-server_max_reply_tokens-note"></span>
+              </div>
             </div>
             <label class="check"><input type="checkbox" id="confirmBackground" /><span>Run in background (keeps holding memory until Stop)</span></label>
             <p class="hint">A background MLX server has no password and keeps running until Stop.</p>
@@ -914,7 +916,8 @@
       </header>
       <div class="scroll">
         <p class="hint" id="ltNoModel" hidden>No model is installed. <a href="#download">Get one on the Models page</a>.</p>
-        <div class="panel">
+        <section class="panel" aria-labelledby="ltModelTitle">
+          <div class="panel-head"><span id="ltModelTitle">Model and engine</span></div>
           <p class="hint">Measures one model on this Mac at the context sizes you choose, with made-up text. It starts its own server, so the API server must be stopped. Every size you pick is tried: there is no memory limit. The test server is still stopped when macOS reports critical memory pressure, swap grows by more than 0.5 GB, memory cannot be read, or memory is not sampled for more than 1 second (for example the Mac slept). Memory is sampled, so the Mac can still freeze: save your work in other apps first.</p>
           <div class="setting page-picker">
             <label for="ltModelSelectSearch">Model to test</label>
@@ -930,8 +933,24 @@
               <div class="sr-only" id="ltModelSelectStatus" role="status"></div>
             </div>
           </div>
+          <div class="server-row">
+            <label for="ltEngine">Engine</label>
+            <select id="ltEngine" class="select">
+              <option value="mlx">MLX (built in)</option>
+              <option value="optiq">OptiQ</option>
+            </select>
+          </div>
+        <div class="engine-install" id="ltInstall" hidden>
+          <p class="hint" id="ltInstallText" role="status"></p>
+          <pre class="console" id="ltInstallLog" hidden></pre>
+          <button class="btn btn-mini btn-primary" type="button" id="ltInstallBtn">Install</button>
+          <button class="btn btn-mini" type="button" id="ltUseMlx">Use MLX instead</button>
+        </div>
+        </section>
+        <section class="panel" aria-labelledby="ltSizesTitle">
+          <div class="panel-head"><span id="ltSizesTitle">Context sizes (tokens)</span></div>
           <fieldset class="lt-sizes">
-            <legend>Context sizes (tokens)</legend>
+            <legend class="sr-only">Context sizes (tokens)</legend>
             <div class="server-row" id="ltSizes"></div>
             <div class="server-row">
               <label for="ltCustom">Custom size</label>
@@ -941,12 +960,15 @@
             <p class="hint" id="ltRange"></p>
             <p class="hint">Large sizes take long: 1M can take an hour or more. A size above 32768 tokens is stopped after 3600 seconds; fewer rounds make it shorter.</p>
           </fieldset>
+        </section>
+        <section class="panel" aria-labelledby="ltRunTitle">
+          <div class="panel-head"><span id="ltRunTitle">Run</span></div>
           <div class="server-row">
             <label class="check"><input type="checkbox" id="ltThinking" aria-describedby="ltThinkingNote" disabled /><span>Thinking</span></label>
             <span class="hint" id="ltThinkingNote"></span>
           </div>
-          <details class="server-details">
-            <summary>Run values (saved when a test starts)</summary>
+          <div class="lt-values">
+            <p class="hint">Saved when a test starts.</p>
             <div class="settings-grid">
               <div class="setting">
                 <label for="lt-reply_tokens">Reply tokens per request</label>
@@ -964,21 +986,10 @@
                 <span class="hint" id="lt-timeout_seconds-note">The size is stopped after this. Sizes above 32768 tokens always get 3600.</span>
               </div>
             </div>
-          </details>
+          </div>
           <div class="field-error" id="ltError" role="alert"></div>
           <p class="server-why" id="ltWhy" role="status"></p>
-        <div class="engine-install" id="ltInstall" hidden>
-          <p class="hint" id="ltInstallText" role="status"></p>
-          <pre class="console" id="ltInstallLog" hidden></pre>
-          <button class="btn btn-mini btn-primary" type="button" id="ltInstallBtn">Install</button>
-          <button class="btn btn-mini" type="button" id="ltUseMlx">Use MLX instead</button>
-        </div>
-          <div class="server-row">
-            <label for="ltEngine">Engine</label>
-            <select id="ltEngine" class="select">
-              <option value="mlx">MLX (built in)</option>
-              <option value="optiq">OptiQ</option>
-            </select>
+          <div class="server-row lt-actions">
             <button type="button" class="btn btn-primary btn-soft" id="ltStartBtn" aria-describedby="ltWhy" disabled>Start test</button>
             <button type="button" class="btn btn-ghost" id="ltStopServerBtn" hidden>Stop API server</button>
             <button type="button" class="btn btn-danger" id="ltCancelBtn" hidden>Cancel test</button>
@@ -989,7 +1000,7 @@
             <p class="server-memory" id="ltDetail"></p>
           </div>
           <div class="sr-only" id="ltAnnounce" role="status"></div>
-        </div>
+        </section>
         <div role="status">
           <div class="notice" id="ltOutcome" hidden>
             <div class="notice-body">
@@ -998,6 +1009,8 @@
             </div>
           </div>
         </div>
+        <p class="hint lt-use-line" id="ltUseSaved" role="status"></p>
+        <p class="hint lt-use-line" id="ltUseWhy" role="status" hidden></p>
         <div id="ltResults"></div>
 <div class="panel" id="ltComparePanel" hidden>
   <div class="panel-head">
@@ -1016,21 +1029,9 @@
       <header class="topbar">
         <div class="topbar-left">
           <h1 class="title">Activity</h1>
-          <select id="logFilter" class="select" aria-label="Filter activity by action">
-            <option value="all">All actions</option>
-            <option value="chat">Chat</option>
-            <option value="model">Model load</option>
-            <option value="download">Download</option>
-            <option value="delete">Delete</option>
-            <option value="server">Server</option>
-            <option value="install">Install</option>
-            <option value="update">Update</option>
-          </select>
         </div>
         <div class="topbar-right">
-          <button class="btn btn-ghost" id="refreshLogsBtn"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 11-1.8-4.3M16 3.5V6h-2.5"/></svg>Refresh</button>
           <button class="btn btn-primary" id="exportLogsBtn"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 9.5l4 4 4-4M4 17h12"/></svg>Export diagnostics</button>
-          <button class="btn btn-danger" id="clearLogsBtn">Clear</button>
         </div>
       </header>
       <div class="scroll">
@@ -1085,7 +1086,7 @@
             to a GitHub issue. It includes model names, file paths, error messages
             and server output. Review before sharing.
           </p>
-          <div class="card-actions" style="margin-top:12px">
+          <div class="card-actions">
             <button class="btn btn-ghost" id="copyLogDir">Copy folder path</button>
             <button class="btn btn-ghost" id="refreshLogFiles"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 11-1.8-4.3M16 3.5V6h-2.5"/></svg>Refresh files</button>
           </div>
@@ -1120,16 +1121,35 @@
           </div>
         </div>
 
-        <table class="table" id="logTable">
-          <thead>
-            <tr><th>Time</th><th>Action</th><th>Model</th><th>Status</th><th>Detail</th></tr>
-          </thead>
-          <tbody id="logBody"></tbody>
-        </table>
-        <div class="empty" id="logsEmpty">
-          <div class="empty-mark"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="3" width="12" height="14" rx="2"/><path d="M7 7h6M7 10h6M7 13h3"/></svg></div>
-          <h2>Nothing logged yet</h2>
-          <p>Loads, chats, downloads and installs all land here.</p>
+        <div class="panel">
+          <div class="panel-head">
+            <span>Actions</span>
+            <span class="panel-tools">
+              <select id="logFilter" class="select" aria-label="Filter activity by action">
+                <option value="all">All actions</option>
+                <option value="chat">Chat</option>
+                <option value="model">Model load</option>
+                <option value="download">Download</option>
+                <option value="delete">Delete</option>
+                <option value="server">Server</option>
+                <option value="install">Install</option>
+                <option value="update">Update</option>
+              </select>
+              <button class="btn btn-ghost" id="refreshLogsBtn"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 11-1.8-4.3M16 3.5V6h-2.5"/></svg>Refresh</button>
+              <button class="btn btn-danger" id="clearLogsBtn">Clear</button>
+            </span>
+          </div>
+          <table class="table" id="logTable">
+            <thead>
+              <tr><th>Time</th><th>Action</th><th>Model</th><th>Status</th><th>Detail</th></tr>
+            </thead>
+            <tbody id="logBody"></tbody>
+          </table>
+          <div class="empty" id="logsEmpty">
+            <div class="empty-mark"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="3" width="12" height="14" rx="2"/><path d="M7 7h6M7 10h6M7 13h3"/></svg></div>
+            <h2>Nothing logged yet</h2>
+            <p>Loads, chats, downloads and installs all land here.</p>
+          </div>
         </div>
       </div>
     </section>

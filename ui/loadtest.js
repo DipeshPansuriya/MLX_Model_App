@@ -19,6 +19,7 @@ function setLoadTestModel(repo) {
   setHTML($("#ltResults"), "");
   globalThis.renderCompare?.(null);
   setText($("#ltRange"), "");
+  setText($("#ltUseSaved"), "");
   $("#ltOutcome").hidden = true;
 }
 
@@ -175,11 +176,19 @@ function paintOutcome(last) {
     : last.reason);
 }
 
-function resultRow(run, row) {
+// The context limit is an OptiQ setting: only a test run with OptiQ can set it.
+const acceptsSize = (run) => run.engine === "optiq";
+const NO_SIZE_WORDS = "MLX has no context limit, so there is nothing to save from this run. " +
+  "Run the test with OptiQ to choose a size for it.";
+
+function resultRow(run, row, latest = false) {
   const used = run.values || {};
   const note = (text) => (text ? `<span class="lt-note">${esc(text)}</span>` : "");
+  const use = latest && !run.stale && acceptsSize(run) && row.status === "passed"
+    ? `<button type="button" class="btn btn-mini lt-use" data-use-size="${esc(row.size)}" ` +
+      `aria-label="Use ${esc(row.size)} tokens as the context limit">Use this size</button>` : "";
   return `<tr><th scope="row">${esc(row.size)}` +
-    note(row.prompt_tokens ? `${row.prompt_tokens} in prompt` : "") +
+    note(row.prompt_tokens ? `${row.prompt_tokens} in prompt` : "") + use +
     `</th><td><span class="pill ${LT_PILL[row.status] || ""}">${esc(row.status)}</span>` +
     note(row.reason) +
     `</td><td>${figure(row.read_tps)}</td><td>${seconds(row.first_token_s)}` +
@@ -193,7 +202,7 @@ function resultRow(run, row) {
     "</td></tr>";
 }
 
-function resultRun(run) {
+function resultRun(run, latest = false) {
   const name = `Run of ${run.time}`;
   const ended = LT_ENDED[run.status] || run.status;
   const heads = ["Size", "Status", "Read tok/s", "First token", "Write tok/s",
@@ -208,7 +217,7 @@ function resultRun(run) {
       "Run it again.</p>" : "") +
     `<div class="lt-table" role="region" tabindex="0" aria-label="${esc(name)}">` +
     `<table class="table"><thead><tr>${heads}</tr></thead><tbody>` +
-    (run.rows.map((row) => resultRow(run, row)).join("") ||
+    (run.rows.map((row) => resultRow(run, row, latest)).join("") ||
       '<tr><td colspan="7">No size has finished.</td></tr>') +
     "</tbody></table></div>" +
     `<p class="hint">Server flags: <span class="mono">${esc((run.flags || []).join(" "))}` +
@@ -222,10 +231,34 @@ function paintResults() {
   const [last, ...older] = [...view.results].reverse();
   paintOutcome(last);
   const box = $("#ltResults");
-  setHTML(box, !last ? '<p class="hint">No results for this model yet.</p>'
-    : resultRun(last) + (older.length
+  // A line, not a button, for a run that has no setting to save.
+  const showWhy = !!last && !last.stale && !acceptsSize(last) &&
+    last.rows.some((row) => row.status === "passed");
+  $("#ltUseWhy").hidden = !showWhy;
+  setText($("#ltUseWhy"), showWhy ? NO_SIZE_WORDS : "");
+  const drawn = setHTML(box, !last ? '<p class="hint">No results for this model yet.</p>'
+    : resultRun(last, true) + (older.length
       ? `<details class="lt-history"><summary>Earlier runs (${older.length})</summary>` +
-        `${older.map(resultRun).join("")}</details>` : ""));
+        `${older.map((run) => resultRun(run)).join("")}</details>` : ""));
+  if (drawn) {
+    box.querySelectorAll("[data-use-size]").forEach((btn) => {
+      btn.addEventListener("click", () => useSize(Number(btn.dataset.useSize)));
+    });
+  }
+}
+
+// Saves the chosen size as this model's context limit: the settings route checks it.
+async function useSize(size) {
+  const repo = state.lt.repo;
+  ltError("");
+  try {
+    await postSettings({ repo, values: { max_context_tokens: size } });
+    setText($("#ltUseSaved"), `Context limit for ${modelLabel(repo)} is now ${size} tokens. ` +
+      "The server uses it from its next start.");
+  } catch (err) {
+    setText($("#ltUseSaved"), "");
+    ltError(err.message);
+  }
 }
 
 function renderLoadTest(snap) {

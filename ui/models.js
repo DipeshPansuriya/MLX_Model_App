@@ -375,7 +375,7 @@ function renderDownloads(downloads) {
       ? `<div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Download progress for ${esc(d.repo)}"><div class="progress-fill" style="width:${pct}%"></div><span class="progress-pct">${pct}%</span></div>` +
         (bytes ? `<div class="card-sub mono">${esc(bytes)}</div>` : "")
       : d.status === "success"
-      ? `<div class="progress-done">✓ Complete</div>`
+      ? `<div class="progress-done">${TICK_SVG} Complete</div>`
       : "";
     // Show the on-disk path once the download has finished.
     const installed = (state.snapshot?.models || []).find((m) => m.repo === d.repo);

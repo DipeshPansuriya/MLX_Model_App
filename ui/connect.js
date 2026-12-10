@@ -1,4 +1,6 @@
-/* MLX Studio: server card edits, start at login and the connection test. */
+/* MLX Studio: server card edits, start at login and the connection test.
+   Decision (row 1936): the tool cards ("Tools") stay inside the Overview panel of the
+   server page. They are copy-only help, so they get no page of their own. */
 
 // Where focus goes when its button cannot be used: never Start or Stop.
 function spareControl() {

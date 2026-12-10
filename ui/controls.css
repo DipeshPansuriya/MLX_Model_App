@@ -91,6 +91,14 @@
 .lt-table .table td:last-child { font-family: var(--mono); font-size: 11.5px; color: var(--text-2); }
 .lt-table .table tbody th { padding: 9px 10px; vertical-align: top; text-transform: none; letter-spacing: 0; font-family: var(--mono); font-size: 11.5px; color: var(--text); }
 .lt-note { display: block; margin-top: 3px; font-weight: 400; font-family: var(--sans); font-size: 11.5px; color: var(--text-2); }
+.panel-head + .hint { margin: 0 0 12px; }
+.lt-values { margin-top: 12px; }
+.lt-values > .hint { margin: 0 0 4px; }
+.lt-actions { margin-top: 16px; }
+.lt-sizes .server-row:first-of-type { margin-top: 0; }
+.lt-use { margin-top: 6px; }
+.lt-use-line { margin: 0 0 12px; color: var(--text-2); }
+.lt-use-line:empty { display: none; }
 .lt-history > summary { cursor: pointer; width: fit-content; margin: 4px 0 12px; font-size: 12.5px; color: var(--text-2); }
 .server-details summary { cursor: pointer; font-size: 12.5px; color: var(--text-2); width: fit-content; }
 .server-details .hint { margin-top: 8px; }
@@ -158,3 +166,10 @@ input[type="checkbox"][role="switch"]:checked::before { background: var(--on-acc
 
 /* Search boxes are pills. */
 #searchInput, input[type="search"] { border-radius: 999px; }
+
+/* A check mark after a finished copy, drawn here: no glyph. */
+[data-copy][data-done]::after {
+  content: ""; display: inline-block; width: 3px; height: 7px; margin: -2px 0 0 7px;
+  transform: rotate(45deg); border: solid var(--green); border-width: 0 1.5px 1.5px 0;
+}
+.tick { stroke: currentColor; }
