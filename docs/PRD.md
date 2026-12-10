@@ -45,6 +45,28 @@ related:
 >
 > Verified with fakes only; no real model.
 
+> 2.0.14 source (unreleased): the window layout is redesigned. The tab names in the
+> rows below are the old ones: **Setup** is now **Settings > General**, **Download** is
+> **Models > Models**, **History** is the chat sidebar, and the screens are reached from
+> a rail and a sidebar (see [DESIGN](DESIGN.md)). Added requirements:
+>
+> | ID | Requirement | Accepted when |
+> |---|---|---|
+> | U1 | One shell for all pages | A 52 px rail and a 232 px sidebar (200 to 360 px, hideable) switch between Workspace, Server, Models, Settings and Help; light and dark themes follow macOS |
+> | U2 | Saved chats are easy to reach | Sidebar lists Pinned, Folders and Chats; `Cmd+K` searches titles and messages; **New chat** is one click |
+> | U3 | Edit a conversation | **Copy**, **Edit**, **Regenerate** and **Delete** under a saved turn; a change made in another window refuses the action and leaves the page as it was |
+> | U4 | Replies are safe to draw | Reply text only becomes text nodes: no markup, links or images |
+> | U5 | Set the server up without a terminal | Server card, setup guide, port (busy port refused), OptiQ key (generate or enter, never shown), start when the app opens after the memory fit check |
+> | U6 | See this app's own requests | Six tiles and a list with search and filter, in memory only; text kept only while Save history is on |
+> | U7 | Bring in a model from disk | A folder in the home folder or on an external disk with `config.json` and `model*.safetensors`; other paths refused; the user's folder is not changed |
+> | U8 | Find a model | Table with fit, filter chips, sort, details and favourites |
+> | U9 | Use a load test result | **Use this size** on a passed OptiQ row sets the context limit |
+> | U10 | Settings pages | General, Files (placeholder), Appearance (theme, font size, reset), Shortcuts, This Mac, Assistants; open at login and load the last model, both off by default |
+>
+> Verified by the test suite only. Not checked by a person in a real app window:
+> UNVERIFIED. Not built: a files page, a local endpoints page, connectors, skills,
+> cloud models, image and video models, accounts.
+
 ## 1. Purpose and premise
 
 Apple Silicon Macs run large language models well because CPU and GPU share one
@@ -66,7 +88,7 @@ single `pip` command typed by hand.
 ## 2. The worked example — the acceptance test of the whole idea
 
 A user installs `MLX.Studio-2.0.0.dmg`, drags the app to Applications, and opens
-it. The Setup tab reports MLX `0.32.5` and MLX-LM `0.32.2` as `up to date`. They
+it. Settings > General reports MLX `0.32.5` and MLX-LM `0.32.2` as `up to date`. They
 open Download, search `qwen2.5-7b`, and download
 `mlx-community/Qwen2.5-7B-Instruct-1M-4bit`. They switch to Chat, press **Load**,
 watch the pill turn green, type a question, and read the answer as it streams,
@@ -84,7 +106,7 @@ Verified end to end on 2026-11-24; see [TESTING.md](TESTING.md) §7.
 | **Local developer** | A private model endpoint for editor and CLI tooling | OpenAI-compatible server on `127.0.0.1:8080/v1`; endpoint copy button; `curl` example |
 | **AI tinkerer** | Try models without a Python session | Download browser, one-click load, streaming chat, per-turn throughput |
 | **Privacy-conscious user** | Confidence nothing leaves the machine | All inference local; no telemetry; no account; explicit storage paths |
-| **Operator of their own Mac** | Know what is installed and whether it is current | Setup tab with versions, update pills, nav badge, app update panel |
+| **Operator of their own Mac** | Know what is installed and whether it is current | Settings > General with versions, update pills, a badge on the Settings rail button, app update panel |
 | **Maintainer** | Ship a new version and have installed copies notice | `release/latest.json` manifest, `MLX_STUDIO_UPDATE_URL`, DMG asset on GitHub Releases |
 
 There is no multi-user model, no account system and no server-side tenancy. One
@@ -180,7 +202,7 @@ person, one Mac, one process.
 |---|---|---|
 | F27 | Show installed runtime versions | MLX, MLX-LM, huggingface-hub with a pill per row, including an update pill for the hub; Install / Update pins `huggingface-hub` 2.6.0 |
 | F28 | Compare against PyPI | `up to date`, `update → x.y.z`, or `missing` |
-| F29 | Badge when anything is outdated | `!` on the Setup nav item |
+| F29 | Badge when anything is outdated | `!` on the Settings button of the rail |
 | F30 | Install or update packages | pip runs, output streams into the panel, versions refresh after |
 | F31 | Check the app's own release channel | Manifest version newer than `APP_VERSION` shows an update panel with notes and a DMG button |
 | F32 | Degrade without a channel | No `MLX_STUDIO_UPDATE_URL` reports `local build`, no false update |
@@ -222,6 +244,7 @@ person, one Mac, one process.
 | Prompt libraries, RAG, embeddings, vector stores | Not required by the premise |
 | Cloud sync of settings or history | No account, no backend |
 | Notarised distribution | Requires an Apple Developer account; see [SECURITY.md](SECURITY.md) §5 |
+| Files page and local endpoints page, connectors, skills, cloud models, image and video models | Not built in 2.0.14 |
 | Auto-download of updates | The app links to the installer; installation stays a user action |
 
 ## 9. Open decisions
@@ -259,7 +282,7 @@ JavaScript errors before a tag is pushed.
 
 | Risk | Likelihood | Impact | Handling |
 |---|---|---|---|
-| MLX API change breaks `stream_generate` | Medium | High | Version pins reported in Setup; `mlx_lm` pinned by the user's environment |
+| MLX API change breaks `stream_generate` | Medium | High | Version pins reported in Settings > General; `mlx_lm` pinned by the user's environment |
 | Hugging Face rate limits | Medium | Medium | Unauthenticated requests warned; `HF_TOKEN` respected by the library |
 | Model larger than free memory | Medium | Medium | Sizing table in README; load failure surfaces the error |
 | Port collision | Low | Medium | Documented recovery in the runbook |
