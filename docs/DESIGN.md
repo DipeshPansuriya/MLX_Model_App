@@ -472,16 +472,21 @@ models, accounts, and drag and drop of chats into folders.
 
 ## 12. Screenshots
 
-The README uses these files (2.0.14 captions). The others are from earlier versions.
+Captured from the 2.0.14 source (redesigned window). File names are kept from earlier versions.
 
 | View | File |
 |---|---|
-| Chat with the model pill and sidebar | [02-chat-loaded.png](../screenshots/02-chat-loaded.png) |
-| Installed models | [03-models.png](../screenshots/03-models.png) |
-| Models > Discover table | [09-catalog.png](../screenshots/09-catalog.png) |
-| Server overview | [10-server-background.png](../screenshots/10-server-background.png) |
-| Server > Activity | [11-logs-export.png](../screenshots/11-logs-export.png) |
+| Chat, empty: greeting and composer | [01-chat-empty.png](../screenshots/01-chat-empty.png) |
+| Chat with a reply, model pill and sidebar | [02-chat-loaded.png](../screenshots/02-chat-loaded.png) |
+| Models > Installed: cards | [03-models.png](../screenshots/03-models.png) |
+| Models > Downloads | [04-download.png](../screenshots/04-download.png) |
+| Server > Overview | [05-server.png](../screenshots/05-server.png) |
+| Server > Activity | [06-activity.png](../screenshots/06-activity.png) |
 | Settings > General | [07-setup.png](../screenshots/07-setup.png) |
+| Settings > General, app update available | [08-app-update.png](../screenshots/08-app-update.png) |
+| Models > Models: the download catalog table | [09-catalog.png](../screenshots/09-catalog.png) |
+| Server overview with Connect your tool cards | [10-server-background.png](../screenshots/10-server-background.png) |
+| Server > Activity with one request picked | [11-logs-export.png](../screenshots/11-logs-export.png) |
 
 ## 13. Changing this file
 

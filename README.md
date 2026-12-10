@@ -18,7 +18,7 @@ available.
 > is **2.0.13** (2026-11-28). Read
 > [what is no longer protected](#protections-removed-in-2013) before you use it.
 > Text that says **2.0.9** describes that older release ([CHANGELOG](CHANGELOG.md)).
-> The screenshots show the 2.0.14 source, not a release.
+> The screenshots show the 2.0.14 source (the redesigned window), not a release.
 >
 > **2.0.14 is not released.** Text marked **2.0.14** describes the source of that
 > version; see [what it adds and its limits](#2014-unreleased-limits).
@@ -151,8 +151,49 @@ Server, Models, Settings and Help. Next to it, a floating 232 px sidebar shows t
 pages of the chosen section (you can drag its edge between 200 and 360 px, or hide it).
 The window follows macOS: a light and a dark grey theme with a soft green tint.
 
-| Chat: model pill, saved chats in the sidebar | Installed: the models on this Mac |
-|---
+| Chat: model pill, saved chats in the sidebar | Models > Installed: one card per model |
+|---|---|
+| ![Chat](screenshots/02-chat-loaded.png) | ![Models](screenshots/03-models.png) |
+
+| Models > Models: the download catalog table | Server: the server card and the Connect your tool cards |
+|---|---|
+| ![Download](screenshots/09-catalog.png) | ![Server](screenshots/10-server-background.png) |
+
+| Server > Activity: this app's requests, one picked | Settings > General: updates and packages |
+|---|---|
+| ![Activity](screenshots/11-logs-export.png) | ![Settings](screenshots/07-setup.png) |
+
+The file names are kept from earlier versions; the captions say what each picture shows.
+Nothing here was seen by a person in a real app window for this text: see
+[known limits](#2014-unreleased-limits).
+
+### Tour
+
+1. **Workspace** holds Chat. The sidebar lists **New chat**, **Search** (`Cmd+K`), your
+   pinned chats, folders and saved chats.
+2. **Server** has **Overview** (the server card), **Activity** and **Configuration**.
+3. **Models** has **Downloads**, **Models** (discover and download), **Engines**,
+   **Installed** and **Load Test**.
+4. **Settings** has **General**, **Files**, **Appearance**, **Shortcuts**, **This Mac** and
+   **Assistants**.
+5. **Help** has a short in-app guide.
+
+### Keyboard shortcuts
+
+The list is in `ui/settings.js` and on **Settings > Shortcuts**. A shortcut needs the
+Command key, with a plain letter or the comma key. It is ignored while you type with an
+input method.
+
+| Keys | Action |
+|---|---|
+| `Cmd+N` | New chat |
+| `Cmd+B` | Show or hide the sidebar |
+| `Cmd+K` | Search saved chats |
+| `Cmd+,` | Open Settings |
+| `Enter` | Send the message |
+| `Shift+Enter` | New line in the message |
+
+---
 
 ## Features
 
