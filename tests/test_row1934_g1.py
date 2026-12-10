@@ -548,5 +548,12 @@ class TestGeneralRows:
         )
 
 
+def test_scripts_use_only_what_a_real_browser_has():
+    """The node stub gives .children an array and nodes an .attrs map; a browser has neither."""
+    found = re.findall(r"\.children\.(?:forEach|map|find|indexOf|filter|some|every)\b", ALL_JS)
+    assert found == []
+    assert not re.search(r"\.attrs\[", ALL_JS)
+
+
 def test_general_note_points_to_settings():
     assert "under History" not in HISTORY

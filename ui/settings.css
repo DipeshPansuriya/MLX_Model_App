@@ -19,6 +19,8 @@
 .set-row > .select { flex: 0 0 auto; width: 150px; }
 .set-row > .set-help { margin: 0; }
 .set-value { min-width: 0; max-width: 62%; text-align: right; overflow-wrap: anywhere; color: var(--text-2); font-size: 12.5px; }
+/* A row with nothing to say (no message, no button) takes no room. */
+.set-row:has(> .set-help:empty):has(> [hidden]) { display: none; }
 .set-note { margin: 0; padding: 10px 0; border-top: 1px solid var(--line); }
 .set-note:empty { display: none; }
 ul.set-note { padding-left: 18px; list-style-position: inside; }

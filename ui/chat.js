@@ -93,8 +93,8 @@ function openModelMenu() {
   if ($("#chatModelBtn").disabled || !menu.children.length) return;
   menu.hidden = false;
   $("#chatModelBtn").setAttribute("aria-expanded", "true");
-  const items = menu.children;
-  (items.find((o) => o.attrs["aria-selected"] === "true") || items[0]).focus();
+  const items = [...menu.children];
+  (items.find((o) => o.getAttribute("aria-selected") === "true") || items[0]).focus();
 }
 
 function closeModelMenu(focusButton = false) {
@@ -127,7 +127,7 @@ function wireModelPill() {
     if (repo) chooseChatModel(repo);
   });
   menu.addEventListener("keydown", (event) => {
-    const items = menu.children;
+    const items = [...menu.children];
     const at = items.indexOf(document.activeElement);
     const go = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 };
     if (event.key in go) {

@@ -389,7 +389,7 @@ function searchItem(chat, index) {
 // Marks one result as the active one; the field keeps the focus.
 function pointSearch(at) {
   search.at = search.items.length ? (at + search.items.length) % search.items.length : -1;
-  const list = $("#chatSearchResults").children;
+  const list = [...$("#chatSearchResults").children];
   list.forEach((li, i) => li.setAttribute("aria-selected", String(i === search.at)));
   const input = $("#chatSearchInput");
   if (search.at < 0) input.removeAttribute("aria-activedescendant");
