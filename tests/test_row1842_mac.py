@@ -202,10 +202,13 @@ def test_only_text_nodes_carry_what_the_machine_reports(tmp_path):
         paintMac({ os_name: "macOS", os_version: "<img src=x>", chip: "<b>x</b>", arch: "a",
           cores: 1, threads: 1, ram_total_bytes: 1, ram_free_bytes: 1, ram_used_percent: 1,
           cpu_percent: 1 });
-        return document.querySelector("#macPanel").innerHTML;
+        const panel = document.querySelector("#macPanel");
+        return [panel.writes, panel.innerHTML];
         """,
     )
-    assert out == ""  # nothing went through innerHTML
+    writes, drawn = out
+    assert writes == 0  # nothing was set through innerHTML
+    assert "&lt;img src=x&gt;" in drawn and "<img" not in drawn and "<b>" not in drawn
 
 
 @needs_node

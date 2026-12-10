@@ -39,9 +39,11 @@ def test_the_rail_foot_has_settings_then_help():
     assert 'aria-label="Settings"' in rail and 'aria-label="Help"' in rail
 
 
-def test_the_engines_block_is_still_on_general_until_the_models_page_takes_it():
-    # server.js draws #engineCards: removing the block alone would break it.
-    assert "engineCards" in between('<section class="view" id="view-settings">', "</section>")
+def test_the_engines_block_moved_from_general_to_the_engines_page():
+    general = between('<section class="view" id="view-settings">', "</section>")
+    engines = between('<section class="view" id="view-engines">', "</section>")
+    assert "engineCards" not in general and "Engines" not in re.findall(r"<h2[^>]*>([^<]+)", general)
+    assert 'id="engineCards"' in engines
 
 
 def test_the_theme_choice_moved_to_appearance_and_the_ids_stayed():
@@ -72,7 +74,7 @@ def test_the_views_belong_to_their_sections(tmp_path):
     )
     seen, count = out
     assert {v: seen[v] for v in SETTINGS_VIEWS} == dict.fromkeys(SETTINGS_VIEWS, "settings")
-    assert seen["help"] == "help" and count == 14
+    assert seen["help"] == "help" and count == len(re.findall(r'<section class="view[^"]*" id="view-', PAGE))
 
 
 @needs_node

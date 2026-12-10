@@ -41,6 +41,14 @@ def test_every_view_has_one_row_in_its_section():
     assert found == SECTIONS
 
 
+def test_the_sidebar_rows_are_named_as_in_the_spec():
+    labels = re.findall(r'data-view="(\w+)"[^>]*>.*?<span>([^<]+)</span>', SIDEBAR, flags=re.S)
+    names = dict(labels)
+    assert names["server"] == "Overview" and names["logs"] == "Activity"
+    assert names["config"] == "Configuration" and names["models"] == "Installed"
+    assert 'class="side-rule"' in between('data-section="models"', 'data-view="models"')
+
+
 def test_icons_are_our_own_inline_drawings():
     for part in (RAIL, SIDEBAR):
         # The rows that move around the app; the saved chat list has plain buttons.
