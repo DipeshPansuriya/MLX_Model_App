@@ -293,9 +293,10 @@ class TestUiContract:
 
     def test_downloads_render_before_the_catalogue(self, html):
         """Regression: the section used to sit 1772px down the scroll container."""
-        download_at = html.index('id="downloadCards"')
-        catalog_at = html.index('id="catalogCards"')
-        assert download_at < catalog_at, "Active Downloads must come first"
+        # Row 1844: the list has its own page, so it no longer shares one with the catalogue.
+        page = html[html.index('id="view-downloads"') : html.index('id="view-server"')]
+        assert 'id="downloadCards"' in page
+        assert 'id="catalogCards"' not in page
 
 
 class TestPathStyling:

@@ -295,11 +295,45 @@ class TestReplies:
         assert out["history"] == []
 
 
-ORDER = ["chat", "server", "logs", "config", "models", "download", "loadtest", "settings"]
+ORDER = [
+    "chat",
+    "server",
+    "logs",
+    "config",
+    "downloads",
+    "download",
+    "engines",
+    "models",
+    "loadtest",
+    "settings",
+    "files",
+    "appearance",
+    "shortcuts",
+    "mac",
+    "assistants",
+    "help",
+]
 
 
 # The script's own list; its first view is where the app opens.
-VIEWS = ["server", "chat", "models", "download", "config", "loadtest", "logs", "settings"]
+VIEWS = [
+    "server",
+    "chat",
+    "models",
+    "download",
+    "downloads",
+    "engines",
+    "config",
+    "loadtest",
+    "logs",
+    "settings",
+    "files",
+    "appearance",
+    "shortcuts",
+    "mac",
+    "assistants",
+    "help",
+]
 
 
 class TestMenuOrder:
@@ -307,7 +341,9 @@ class TestMenuOrder:
 
     def test_the_rows_follow_the_rail(self):
         # Source order is also the keyboard's tab order.
-        assert re.findall(r'<button class="nav-item[^"]*" data-view="(\w+)"', self.PAGE) == ORDER
+        assert re.findall(r'<button class="nav-item[^"]*" data-view="(\w+)"', self.PAGE) == [
+            v for v in ORDER if v != "chat"
+        ]
         assert "tabindex" not in self.PAGE.split('<nav class="rail"')[1].split("</aside>")[0]
 
     def test_the_page_starts_on_the_api_server(self):

@@ -1,0 +1,36 @@
+/* MLX Studio: Activity page, the requests of this app: tiles, list and detail. */
+.req { container-type: inline-size; margin-bottom: 16px; }
+.req-head { display: grid; gap: 4px; margin: 0 0 12px; }
+.req-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.req-head .hint { margin: 0; }
+.req-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.req-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.req-bar .input { flex: 1 1 200px; min-width: 0; border-radius: 999px; }
+.req-split { display: grid; grid-template-columns: 380px 1fr; gap: 12px; align-items: start; }
+.req-listbox, .req-detail { min-width: 0; max-height: 460px; overflow-y: auto; }
+.req-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.req-row {
+  display: grid; grid-template-columns: 62px minmax(0, 1fr) auto auto; gap: 8px; align-items: baseline;
+  width: 100%; padding: 8px 10px; text-align: left; font: inherit; font-size: 12px;
+  color: var(--text-2); background: transparent; border: 1px solid transparent; border-radius: 8px;
+}
+.req-row:hover { background: var(--panel-2); }
+.req-row[aria-current="true"] { background: var(--select); color: var(--text); }
+.req-model { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.req-status { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line-2); }
+.req-status.completed { color: var(--green); border-color: var(--green-line); background: var(--green-soft); }
+.req-status.error { color: var(--red); border-color: var(--red-border); background: var(--red-soft); }
+.req-status.running { color: var(--amber); border-color: var(--amber-line); background: var(--amber-soft); }
+.req-detail-title { margin: 0 0 4px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.req-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin: 12px 0; }
+.req-fact { display: grid; gap: 2px; font-size: 12px; }
+.req-fact-label { color: var(--text-3); }
+.req-text h3 { margin: 12px 0 4px; font-size: 12px; color: var(--text-2); }
+.req-pre {
+  margin: 0; padding: 10px; max-height: 220px; overflow: auto; font: 12px/1.5 var(--mono);
+  white-space: pre-wrap; overflow-wrap: anywhere; background: var(--panel-2); border-radius: 8px;
+}
+@container (max-width: 900px) {
+  .req-split { grid-template-columns: 1fr; }
+  .req-listbox, .req-detail { max-height: none; }
+}

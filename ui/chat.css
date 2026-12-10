@@ -6,40 +6,94 @@
   display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 4px 3px 12px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 999px;
 }
-.model-pill .select { border: 0; background: transparent; min-width: 0; flex: 0 1 300px; }
-.model-pill .select:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
 #chatState { white-space: nowrap; }
+/* Ready is told by the dot on the pill: the word stays for screen readers only. */
+#chatState .dot { display: none; }
+#chatState.quiet {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  white-space: nowrap;
+}
+.model-pick { position: relative; min-width: 0; }
+.model-btn {
+  display: inline-flex; align-items: center; gap: 8px; max-width: 320px; min-height: 28px;
+  padding: 0 6px 0 2px; border: 0; border-radius: 999px; background: transparent;
+  color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.model-btn:hover:not(:disabled) { background: var(--panel-2); }
+.model-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.model-btn:disabled { color: var(--text-2); cursor: default; }
+.model-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-btn .chev { width: 14px; height: 14px; flex: none; color: var(--text-2); }
+.model-btn[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.model-menu {
+  position: absolute; z-index: 20; top: calc(100% + 8px); left: -12px; min-width: 240px;
+  max-width: min(420px, 90vw); margin: 0; padding: 4px; list-style: none;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+.model-opt {
+  padding: 7px 10px; border-radius: 8px; font-size: 13px; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.model-opt:hover, .model-opt:focus-visible { background: var(--panel-2); outline: none; }
+.model-opt[aria-selected="true"] { background: var(--select); font-weight: 600; }
 .btn-icon { width: 28px; min-width: 28px; padding: 0; display: grid; place-items: center; }
 #view-chat .topbar { flex-wrap: wrap; row-gap: 8px; }
 
-/* Saved chats, in the sidebar. */
-.chat-history { padding: 8px 0 0; }
-/* The "Saved chats" row opens and closes the list; its own head would repeat it. */
-.chat-history .panel-head { display: none; }
-.chat-history > .check { margin: 0 4px; }
-.chat-history .hint { margin: 6px 8px; font-size: 11px; }
+/* Saved chats, in the sidebar: always listed under Workspace. */
+.chat-history { padding: 0; }
+.chat-history .hint { margin: 4px 8px; font-size: 11px; }
 .chat-history .hint:empty { margin: 0; }
 .chat-history .card-actions, .chat-history .setting { margin: 8px 4px; }
-.history-search { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 4px 0; }
-.history-search .input { flex: 1 1 100%; min-width: 0; }
-.history-list { list-style: none; margin: 8px 0; padding: 0; }
+.history-list { list-style: none; margin: 0; padding: 0; }
 .history-list:empty { display: none; }
 .history-row {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px;
-  padding: 5px 8px; border-radius: var(--radius-md);
+  position: relative; display: flex; flex-direction: column; gap: 1px;
+  padding: 4px 8px; border-radius: var(--radius-md);
 }
 .history-row:hover, .history-row:focus-within { background: var(--panel-2); }
 .history-row:has([aria-current="true"]) { background: var(--select); }
 .history-open {
-  flex: 1 1 100%; min-width: 0; padding: 2px 0; border: 0; background: transparent;
+  min-width: 0; padding: 2px 0; border: 0; background: transparent;
   color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
-  overflow-wrap: anywhere;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .history-open[aria-current="true"] { font-weight: 600; }
-.history-meta { flex: 1 1 100%; font-size: 10.5px; color: var(--text); opacity: .8; }
-.history-row .btn { opacity: 0; }
+.history-meta {
+  font-size: 10.5px; color: var(--text-2);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* Rename and Delete sit over the right end of the row while it is hovered or focused. */
+.history-row .btn { position: absolute; right: 4px; bottom: 3px; opacity: 0; }
+.history-row .btn + .btn { right: 62px; }
 .history-row:hover .btn, .history-row:focus-within .btn, .history-row:has(.history-broken) .btn { opacity: 1; }
-.history-broken { flex: 1 1 100%; font-size: 12px; color: var(--red-text); overflow-wrap: anywhere; }
+.history-broken { font-size: 12px; color: var(--red-text); overflow-wrap: anywhere; padding-right: 60px; }
+.side-key { margin-left: auto; height: 20px; min-width: 0; padding: 0 6px; font-size: 11px; color: var(--text-2); }
+
+/* The search dialog (Cmd+K): a centred overlay. */
+.search-dialog {
+  width: min(560px, 92%); max-height: min(480px, 70%);
+  margin: 96px auto 0; padding: 0; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 16px;
+  background: var(--panel); color: var(--text); box-shadow: var(--shadow);
+}
+.search-dialog[open] { display: flex; flex-direction: column; }
+.search-dialog::backdrop { background: var(--scrim); }
+.search-field { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.search-field input {
+  flex: 1 1 auto; min-width: 0; border: 0; background: transparent;
+  color: var(--text); font: inherit; font-size: 14px;
+}
+.search-field input:focus-visible { outline: none; }
+.search-results { list-style: none; margin: 0; padding: 6px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.search-results:empty { display: none; }
+.search-item { display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+.search-item:hover { background: var(--panel-2); }
+.search-item[aria-selected="true"] { background: var(--select); }
+.search-title { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-meta { font-size: 11px; color: var(--text-2); }
+.search-status { margin: 0; padding: 8px 14px; font-size: 11.5px; }
+.search-status:empty { display: none; }
 
 /* This chat's settings: a sheet over the right side. */
 .chat-sheet {
@@ -47,17 +101,17 @@
   width: 320px; max-width: calc(100% - 16px); overflow-y: auto; margin: 0;
   box-shadow: var(--shadow);
 }
-.chat-sheet[hidden], #historyPanel[hidden], #renameForm[hidden] { display: none; }
+.chat-sheet[hidden], #renameForm[hidden] { display: none; }
 .chat-sheet .settings-grid { grid-template-columns: 1fr; }
 .chat-system { max-width: none; }
 #chatSystem { width: 100%; resize: vertical; font: inherit; }
 
-.chat-mode, .chat-gate { width: calc(100% - 32px); max-width: 768px; }
+.chat-mode, .chat-gate { width: calc(100% - 20px); max-width: 768px; }
 /* An id beats the shared .hint margin. */
 #chatMode { margin: 0 auto; padding-block: 6px; font-size: 11.5px; }
 .chat-gate {
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 8px auto 0;
-  background: var(--tint); border: 1px solid var(--green-line); border-radius: 14px;
+  background: var(--tint); border: 1px solid var(--green-line); border-radius: 12px;
   padding: 12px 16px; font-size: 13px; line-height: 1.5;
 }
 .chat-gate[hidden] { display: none; }
@@ -72,7 +126,7 @@
 .msg-body:empty:not(.cursor) { display: none; }
 .msg-error .msg-note { color: var(--red-text); }
 /* One column. A question sits at the right; a reply is plain text on the page. */
-.chat-scroll { flex: 1; overflow-y: auto; padding: 16px 16px 8px; min-height: 0; }
+.chat-scroll { flex: 1; overflow-y: auto; padding: 16px 10px 8px; min-height: 0; }
 #messages { max-width: 768px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
 .msg { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .msg-role {
@@ -127,9 +181,9 @@
 .md-table th { background: var(--panel-2); font-weight: 600; }
 
 /* The foot of the screen: project files, then the composer card. */
-.chat-dock { flex: 0 0 auto; width: calc(100% - 32px); max-width: 768px; margin: 0 auto; padding-bottom: 10px; }
+.chat-dock { flex: 0 0 auto; width: calc(100% - 20px); max-width: 768px; margin: 0 auto; padding-bottom: 10px; }
 .composer-card {
-  background: var(--panel); border: 1px solid var(--line); border-radius: 22px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 24px;
   padding: 6px 8px 8px;
 }
 .composer-card:focus-within { border-color: var(--text-3); }

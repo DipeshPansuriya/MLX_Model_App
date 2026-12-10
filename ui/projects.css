@@ -16,7 +16,7 @@
 .project-warn { font-weight: 600; }
 /* Closed until the composer's plus button opens it. */
 .project-panel:not([open]) { display: none; }
-.project-panel { margin-bottom: 8px; padding: 8px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.project-panel { margin-bottom: 8px; padding: 8px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
 #projectAttached, #projectDetach { margin: 0 0 6px; }
 #projectAttached:empty { display: none; }
 #projectDetach { align-self: flex-start; }

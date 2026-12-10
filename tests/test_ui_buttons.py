@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from test_ui_behaviour import needs_node, run
 
@@ -66,7 +68,7 @@ class TestModelCardButtons:
             tmp_path,
             MODELS + " draw(false); await press(act('download')); return [posts(), location.hash];",
         )
-        assert out == [[["/api/download", {"repo": "org/a&b"}]], "download"]
+        assert out == [[["/api/download", {"repo": "org/a&b"}]], "downloads"]
 
     def test_a_refused_action_shows_the_app_error(self, tmp_path):
         out = go(
@@ -107,7 +109,7 @@ class TestOfferCardButtons:
             " draw([{ repo: 'org/n', fit: 'good' }]); const b = dl(); await press(b);"
             " return [posts(), location.hash, b.getAttribute('aria-disabled'), b.textContent];",
         )
-        assert out == [[["/api/download", {"repo": "org/n"}]], "download", "true", "Downloading…"]
+        assert out == [[["/api/download", {"repo": "org/n"}]], "downloads", "true", "Downloading…"]
 
     def test_a_refused_download_gives_the_button_back(self, tmp_path, where):
         out = self.offers(
@@ -148,7 +150,7 @@ class TestDownloadCards:
             CARD + " const s = snap({ downloads: [{ repo: 'org/custom', status: 'success' }] });"
             " state.snapshot = s; render(s); return card().innerHTML;",
         )
-        assert 'class="card-path" title="/c/custom">📁 /c/custom<' in out
+        assert re.search(r'class="card-path" title="/c/custom"><svg [^>]*>.*</svg>/c/custom<', out)
         assert "data-cancel" not in out and "progressbar" not in out
 
     def test_cancel_stops_that_download(self, tmp_path):

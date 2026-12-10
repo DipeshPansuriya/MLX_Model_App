@@ -203,10 +203,9 @@ class TestAccessibleNames:
         assert 'aria-current="page"' in HTML
         assert 'id="navServerText"' in HTML
 
-    def test_download_toggle_is_named_and_reuses_shared_styles(self):
-        tag = re.search(r'<button[^>]*id="toggleDownloads"[^>]*>', HTML).group(0)
-        assert 'aria-label="' in tag and 'aria-controls="downloadCards downloadEmpty"' in tag
-        assert "#toggleDownloads" not in CSS and "#downloadSection" not in CSS
+    def test_downloads_page_has_no_collapse_toggle(self):
+        # Row 1844: Downloads is its own page, so nothing on it collapses.
+        assert "toggleDownloads" not in HTML and "#downloadSection" not in CSS
 
     def test_narrow_window_keeps_nav_names(self):
         narrow = CSS[CSS.index("@media (max-width: 900px)") :]

@@ -11,8 +11,9 @@ PAGE = (UI / "index.html").read_text("utf-8")
 SECTIONS = {
     "workspace": ["chat"],
     "server": ["server", "logs", "config"],
-    "models": ["models", "download", "loadtest"],
-    "settings": ["settings"],
+    "models": ["downloads", "download", "engines", "models", "loadtest"],
+    "settings": ["settings", "files", "appearance", "shortcuts", "mac", "assistants"],
+    "help": ["help"],
 }
 
 
@@ -37,7 +38,17 @@ def test_every_view_has_one_row_in_its_section():
         name: re.findall(r'<button class="nav-item[^"]*" data-view="(\w+)"', body)
         for name, body in zip(groups[::2], groups[1::2], strict=True)
     }
-    assert found == SECTIONS
+    # The chat screen has no row of its own: New chat and the saved chats open it.
+    assert found == {**SECTIONS, "workspace": []}
+    assert 'id="newChatBtn"' in SIDEBAR and 'id="historyList"' in SIDEBAR
+
+
+def test_the_sidebar_rows_are_named_as_in_the_spec():
+    labels = re.findall(r'data-view="(\w+)"[^>]*>.*?<span>([^<]+)</span>', SIDEBAR, flags=re.S)
+    names = dict(labels)
+    assert names["server"] == "Overview" and names["logs"] == "Activity"
+    assert names["config"] == "Configuration" and names["models"] == "Installed"
+    assert 'class="side-rule"' in between('data-section="models"', 'data-view="models"')
 
 
 def test_icons_are_our_own_inline_drawings():
@@ -74,9 +85,9 @@ def test_widths_and_focus():
 
 
 PRELUDE = """
-const rail = ["workspace", "server", "models", "settings"].map((s) => {
+const rail = ["workspace", "server", "models", "settings", "help"].map((s) => {
   const b = element("rail-" + s); b.dataset.section = s; return b; });
-const groups = ["workspace", "server", "models", "settings"].map((s) => {
+const groups = ["workspace", "server", "models", "settings", "help"].map((s) => {
   const g = element("group-" + s); g.dataset.section = s; return g; });
 document.querySelectorAll = (s) => s === ".rail-btn" ? rail : s === ".side-group" ? groups : [];
 const shown = () => groups.filter((g) => !g.hidden).map((g) => g.dataset.section);

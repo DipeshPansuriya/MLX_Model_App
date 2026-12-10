@@ -9,7 +9,24 @@ from ui_files import app_text
 
 PAGE = (ROOT / "ui" / "index.html").read_text("utf-8")
 SCRIPT = app_text()
-ORDER = ["chat", "server", "logs", "config", "models", "download", "loadtest", "settings"]
+ORDER = [
+    "chat",
+    "server",
+    "logs",
+    "config",
+    "downloads",
+    "download",
+    "engines",
+    "models",
+    "loadtest",
+    "settings",
+    "files",
+    "appearance",
+    "shortcuts",
+    "mac",
+    "assistants",
+    "help",
+]
 
 # A fake backend: GET answers come from ``routes``, every POST is kept in ``sent``.
 HELPERS = """
@@ -104,7 +121,9 @@ const pick = (size, on = true) => el("#ltSizes").listeners.change(
 
 class TestPage:
     def test_menu_order_and_sections(self):
-        assert re.findall(r'<button class="nav-item[^"]*" data-view="(\w+)"', PAGE) == ORDER
+        assert re.findall(r'<button class="nav-item[^"]*" data-view="(\w+)"', PAGE) == [
+            v for v in ORDER if v != "chat"
+        ]
         for name in ("config", "loadtest"):
             assert f'<section class="view" id="view-{name}"' in PAGE
 

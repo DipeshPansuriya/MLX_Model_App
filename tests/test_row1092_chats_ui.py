@@ -13,7 +13,7 @@ ID = "0" * 32
 
 HELPERS = r"""
 const el = (s) => document.querySelector(s);
-for (const s of ["#historyPanel", "#chatSettingsPanel", "#renameForm"]) el(s).hidden = true;
+for (const s of ["#chatSettingsPanel", "#renameForm"]) el(s).hidden = true;
 wire();
 state.chatStatus = "ready";
 el("#chatModelSelect").value = "org/custom";
@@ -175,23 +175,21 @@ class TestSaving:
 
 @needs_node
 class TestHistory:
-    def test_opening_the_panel_lists_chats_and_names_broken_files(self, tmp_path):
+    def test_the_list_shows_chats_and_names_broken_files(self, tmp_path):
         out = ui(
             tmp_path,
             """
             routes["/api/chats"] = () => reply({ chats: [summary({ title: "<img src=x>" })],
               broken: [{ id: "f".repeat(32), reason: "this chat file cannot be read" }] });
-            await click(el("#historyBtn"));
-            return { open: !el("#historyPanel").hidden,
-              expanded: el("#historyBtn").attrs["aria-expanded"],
-              focus: document.activeElement.selector, rows: texts(),
+            await loadHistory();
+            return { rows: texts(),
               labels: rows()[0].map((p) => p.attrs["aria-label"] ?? null),
               broken: texts("#historyBroken"), status: el("#historyStatus").textContent,
               markup: el("#historyList").innerHTML };
             """,
         )
-        assert out["open"] and out["expanded"] == "true" and out["focus"] == "#historyQuery"
-        assert out["rows"][0][0] == "<img src=x>" and out["markup"] == ""
+        # Nodes, not markup: the title reads back escaped, never as a tag.
+        assert out["rows"][0][0] == "<img src=x>" and "<img" not in out["markup"]
         assert "2 messages" in out["rows"][0][1]
         assert out["labels"] == [
             "Open chat: <img src=x>",
@@ -201,37 +199,22 @@ class TestHistory:
         ]
         assert "f" * 32 + ".json" in out["broken"][0][0]
         assert "cannot be read" in out["broken"][0][0]
-        assert "1 saved chat" in out["status"]
+        assert "1 file(s) cannot be read" in out["status"]
 
-    def test_escape_closes_a_panel_and_returns_the_focus(self, tmp_path):
+    def test_escape_closes_the_settings_sheet_and_returns_the_focus(self, tmp_path):
         out = ui(
             tmp_path,
             """
-            const result = [];
-            for (const [b, p] of [["#historyBtn", "#historyPanel"],
-                ["#chatSettingsBtn", "#chatSettingsPanel"]]) {
-              await click(el(b));
-              el(p).listeners.keydown({ key: "Escape", preventDefault() {} });
-              result.push([el(p).hidden, el(b).attrs["aria-expanded"],
-                document.activeElement.selector === b]);
-            }
-            await click(el("#historyBtn")); await click(el("#chatSettingsBtn"));
-            result.push([el("#historyPanel").hidden, el("#chatSettingsPanel").hidden]);
-            return result;
+            const [b, p] = ["#chatSettingsBtn", "#chatSettingsPanel"];
+            await click(el(b));
+            el(p).listeners.keydown({ key: "Escape", preventDefault() {} });
+            const closed = [el(p).hidden, el(b).attrs["aria-expanded"],
+              document.activeElement.selector === b];
+            await click(el(b));
+            return [closed, el(p).hidden];
             """,
         )
-        assert out == [[True, "false", True], [True, "false", True], [False, False]]
-
-    def test_search_posts_the_words(self, tmp_path):
-        out = ui(
-            tmp_path,
-            """
-            routes["/api/chats/search"] = () => reply({ chats: [], broken: [] });
-            el("#historyQuery").value = " cats "; await enter("#historyQuery");
-            return [bodies("/api/chats/search"), el("#historyStatus").textContent];
-            """,
-        )
-        assert out[0] == [{"query": "cats"}] and "No saved chat matches" in out[1]
+        assert out == [[True, "false", True], False]
 
     def test_open_draws_the_chat_as_text_and_continues_it(self, tmp_path):
         out = ui(
@@ -241,7 +224,7 @@ class TestHistory:
             routes["/api/chats/get"] = () => reply(saved());
             routes["/api/chat"] = () => stream({ chat: summary({ updated: 9 }) });
             el("#chatTemporary").checked = true;
-            await click(el("#historyBtn")); await click(rows()[0][0]);
+            await loadHistory(); await click(rows()[0][0]);
             const drawn = el("#messages").children.map((m) => [
               m.querySelector(".msg-body").textContent,
               m.querySelector(".msg-think-text").textContent,
@@ -262,7 +245,7 @@ class TestHistory:
         assert "3 tokens" in out["drawn"][1][2] and "stopped" in out["drawn"][1][2]
         assert [d[3] for d in out["drawn"]] == [False, False]
         assert out["fields"] == ["be short", "100", "0.5", ""]
-        assert out["hidden"] == [False, True, False]  # the list stays open
+        assert out["hidden"] == [False, True, False]  # the list is always shown
         assert out["body"]["save"] == {"id": ID, "updated": 5}
         assert out["body"]["settings"] == {"max_tokens": 100, "temperature": 0.5}
         assert [m["content"] for m in out["body"]["messages"]] == [
@@ -295,7 +278,7 @@ class TestHistory:
             routes["/api/chats"] = () => reply({ chats: [summary()], broken: [] });
             routes["/api/chats/rename"] = () => reply(summary({ title: "New" }));
             state.chatRef = { id: ID, updated: 5 };
-            await click(el("#historyBtn")); await click(rows()[0][2]);
+            await loadHistory(); await click(rows()[0][2]);
             const form = [el("#renameForm").hidden, el("#renameInput").value,
               document.activeElement.selector];
             el("#renameInput").value = "New"; await click(el("#renameSaveBtn"));
@@ -315,7 +298,7 @@ class TestHistory:
             routes["/api/chats"] = () => reply({ chats: [summary()], broken: [] });
             routes["/api/chats/delete"] = () => reply({ ok: true });
             state.chatRef = { id: ID, updated: 5 }; state.messages = [{ role: "user" }];
-            await click(el("#historyBtn"));
+            await loadHistory();
             confirm = () => false; await click(rows()[0][3]);
             const refused = [bodies("/api/chats/delete").length, !!state.chatRef];
             confirm = () => true; await click(rows()[0][3]);
@@ -326,7 +309,7 @@ class TestHistory:
         assert out["refused"] == [0, True]
         assert out["sent"] == [{"id": ID, "confirm": True}]
         assert out["ref"] is None and out["left"] == 0
-        assert out["focus"] == "#historyQuery"
+        assert out["focus"] == "#searchRowBtn"
 
     def test_a_broken_file_can_be_deleted(self, tmp_path):
         out = ui(
@@ -334,7 +317,7 @@ class TestHistory:
             """
             routes["/api/chats"] = () => reply({ chats: [], broken: [{ id: ID, reason: "bad" }] });
             routes["/api/chats/delete"] = () => reply({ ok: true });
-            await click(el("#historyBtn")); await click(rows("#historyBroken")[0][1]);
+            await loadHistory(); await click(rows("#historyBroken")[0][1]);
             return bodies("/api/chats/delete");
             """,
         )
@@ -436,22 +419,19 @@ class TestPage:
         for name in ("chatTemporary", "chatSettingsBtn"):
             assert f'id="{name}"' in top
         side = PAGE[PAGE.index('<aside class="sidebar"') : PAGE.index("</aside>")]
-        for name in ("historyBtn", "newChatBtn"):
+        for name in ("searchRowBtn", "newChatBtn"):
             assert f'id="{name}"' in side
 
     def test_switches_panels_and_notes_are_named(self):
         for name in ("chatTemporary", "historySave"):
             assert re.search(rf'role="switch" id="{name}"', PAGE)
-        for button, panel in (
-            ("historyBtn", "historyPanel"),
-            ("chatSettingsBtn", "chatSettingsPanel"),
-        ):
+        for button, panel in (("chatSettingsBtn", "chatSettingsPanel"),):
             assert re.search(rf'id="{button}" aria-expanded="false" aria-controls="{panel}"', PAGE)
             assert re.search(rf'id="{panel}" role="region" aria-labelledby="\w+" hidden', PAGE)
         assert "plain text" in PAGE and "not a secure erase" in PAGE
         for name in ("chatSystem", "chatMaxTokens", "chatTemp", "chatTopP", "renameInput"):
             assert f'for="{name}"' in PAGE
-        assert 'id="historyQuery" maxlength="200" aria-label=' in PAGE
+        assert 'id="chatSearchInput"' in PAGE and "aria-label=" in PAGE
 
     def test_the_limits_are_those_of_the_store(self):
         for name, limits in (

@@ -41,6 +41,7 @@ def clone(target: Path) -> Path:
         "chat_store.py",
         "projects.py",
         "hub_catalog.py",
+        "model_import.py",
         "live_stats.py",
         "tool_null_text.py",
         "loadtest_compare.py",
@@ -48,6 +49,7 @@ def clone(target: Path) -> Path:
         "update_check.py",
         "catalog_routes.py",
         "project_routes.py",
+        "settings_routes.py",
         "feature_routes.py",
         "packaging/optiq-lock.txt",
     ):
@@ -65,6 +67,7 @@ def clone(target: Path) -> Path:
         "loadtest.js",
         "connect.js",
         "models.js",
+        "engines.js",
         "markdown.js",
         "chat.js",
         "history.js",
@@ -74,9 +77,14 @@ def clone(target: Path) -> Path:
         "download.js",
         "download.css",
         "projects.js",
+        "settings.js",
         "projects.css",
+        "settings.css",
         "features.js",
         "features.css",
+        "server.css",
+        "activity.js",
+        "activity.css",
     ):
         shutil.copy(ROOT / "ui" / name, target / "ui" / name)
     for name in ("build_app.sh", "launcher.c", "release_manifest.py", "AppIcon.icns"):

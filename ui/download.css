@@ -12,3 +12,38 @@
 .dl-notice { margin: 0 0 12px; color: var(--text-2); font-size: 12.5px; }
 .dl-notice:empty { margin: 0; }
 .dl-more { display: flex; justify-content: center; margin: 16px 0; }
+
+/* Downloads page: stat tiles, search bar and rows. */
+.side-rule { height: 1px; margin: 8px 10px; background: var(--line); }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.dl-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+.dl-bar .search { flex: 1; min-width: 0; }
+@media (max-width: 900px) { .tiles { grid-template-columns: 1fr; } }
+
+/* Model table: sortable headings, one row per model, a details row under it. */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.chip { border: 1px solid var(--line); background: var(--panel-2); color: var(--text); border-radius: 999px; padding: 4px 12px; font-size: 12.5px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--tint-strong); border-color: var(--green); color: var(--text); font-weight: 500; }
+.mtable { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 13px; }
+.mtable th { position: sticky; top: 0; background: var(--panel); text-align: left; font-size: 11.5px; font-weight: 600; color: var(--text-2); padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.mtable td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.mtable .sort { all: unset; cursor: pointer; font: inherit; color: inherit; }
+.mtable .sort:focus-visible, .chev:focus-visible, .star:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.mtable th[aria-sort="ascending"] .sort::after { content: " ▲"; }
+.mtable th[aria-sort="descending"] .sort::after { content: " ▼"; }
+.mtable .mc-x, .mtable .mc-fav { width: 28px; padding-left: 6px; padding-right: 2px; }
+.mrow-more td { background: var(--bg-2); display: table-cell; }
+.mrow-more[hidden] { display: none; }
+.mrow-more .card-sub { margin: 2px 0; }
+.mc-act { white-space: nowrap; text-align: right; }
+.chev, .star { all: unset; cursor: pointer; width: 24px; height: 24px; text-align: center; line-height: 24px; border-radius: 6px; color: var(--text-2); }
+.star[aria-pressed="true"] { color: var(--amber); }
+.mrow:hover { background: var(--panel-2); }
+
+/* Engines page: one wide card per engine. */
+.eng-card { gap: 6px; }
+.eng-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.eng-name { flex: 1; min-width: 160px; }
+.eng-actions { display: flex; gap: 6px; }
+.eng-more { padding-left: 36px; }
+.eng-list { margin: 0; padding-left: 18px; }

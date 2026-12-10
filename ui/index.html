@@ -10,9 +10,12 @@
 <link rel="stylesheet" href="/controls.css" />
 <link rel="stylesheet" href="/chat.css" />
 <link rel="stylesheet" href="/panels.css" />
+<link rel="stylesheet" href="/server.css" />
+<link rel="stylesheet" href="/activity.css" />
 <link rel="stylesheet" href="/projects.css" />
 <link rel="stylesheet" href="/download.css" />
 <link rel="stylesheet" href="/features.css" />
+<link rel="stylesheet" href="/settings.css" />
 </head>
 <body>
 <div id="app">
@@ -21,6 +24,9 @@
   <nav class="rail" aria-label="Sections">
     <button type="button" class="rail-tool" id="sideToggle" aria-label="Show or hide the sidebar" title="Show or hide the sidebar" aria-expanded="true" aria-controls="sidebar">
       <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3.5" width="14" height="13" rx="2"/><path d="M8 3.5v13"/></svg>
+    </button>
+    <button type="button" class="rail-tool" id="railNewChat" aria-label="New chat" title="New chat">
+      <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11"/></svg>
     </button>
     <svg class="rail-mark" viewBox="0 0 28 28" aria-hidden="true"><path d="M5 21V7l9 8 9-8v14h-4v-6l-5 4.5-5-4.5v6z"/></svg>
     <button type="button" class="rail-btn" data-section="workspace" aria-label="Workspace" title="Workspace" aria-controls="sidebar">
@@ -32,8 +38,11 @@
     <button type="button" class="rail-btn" data-section="models" aria-label="Models" title="Models" aria-controls="sidebar">
       <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5l6.5 3.7v7.6L10 17.5l-6.5-3.7V6.2z"/><path d="M3.5 6.2L10 10l6.5-3.8M10 10v7.5"/></svg>
     </button>
-    <button type="button" class="rail-btn" data-section="settings" aria-label="Setup" title="Setup" aria-controls="sidebar">
+    <button type="button" class="rail-btn" data-section="settings" aria-label="Settings" title="Settings" aria-controls="sidebar">
       <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg><span class="badge-warn hidden" id="navUpdateDot">!</span>
+    </button>
+    <button type="button" class="rail-btn" data-section="help" aria-label="Help" title="Help" aria-controls="sidebar">
+      <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M7.8 7.8a2.3 2.3 0 1 1 3.4 2c-.8.5-1.2.9-1.2 1.8M10 14.2h.01"/></svg>
     </button>
   </nav>
 
@@ -45,23 +54,11 @@
       <button type="button" class="side-row" id="newChatBtn">
         <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg><span>New chat</span>
       </button>
-      <button class="nav-item" data-view="chat">
-        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h7"/></svg><span>Chat</span>
+      <button type="button" class="side-row" id="searchRowBtn" aria-haspopup="dialog" aria-keyshortcuts="Meta+K">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></svg><span>Search</span><kbd class="keycap side-key">&#8984;K</kbd>
       </button>
-      <button type="button" class="side-row" id="historyBtn" aria-expanded="false" aria-controls="historyPanel">
-        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M10 6.5V10l2.5 2"/></svg><span>Saved chats</span>
-      </button>
-
-      <div class="chat-history" id="historyPanel" role="region" aria-labelledby="historyTitle" hidden>
-        <div class="panel-head">
-          <span id="historyTitle">Saved chats</span>
-          <button class="btn btn-mini btn-ghost" type="button" id="historyClose">Close</button>
-        </div>
-        <div class="history-search" role="search">
-          <input type="search" class="input" id="historyQuery" maxlength="200" aria-label="Search saved chats" placeholder="Search titles and messages" autocomplete="off" />
-          <button class="btn btn-mini" type="button" id="historySearchBtn">Search</button>
-          <button class="btn btn-mini btn-ghost" type="button" id="historyClear">Show all</button>
-        </div>
+      <h3 class="side-sub">Chats</h3>
+      <div class="chat-history" id="historyPanel" role="region" aria-label="Saved chats">
         <p class="hint" id="historyStatus" role="status"></p>
         <div class="setting" id="renameForm" role="group" aria-label="Rename chat" hidden>
           <label for="renameInput">New title</label>
@@ -74,20 +71,22 @@
         </div>
         <ul class="history-list" id="historyList" aria-label="Saved chats"></ul>
         <ul class="history-list" id="historyBroken" aria-label="Chat files that cannot be read"></ul>
-        <label class="check">
-          <input type="checkbox" role="switch" id="historySave" aria-describedby="historyNote" checked />
-          <span>Save history</span>
-        </label>
-        <p class="hint" id="historyNote">Saved chats are kept as plain text on this Mac, so anyone who can read your files can read them. Delete removes the file; it is not a secure erase.</p>
-        <div class="card-actions">
-          <button class="btn btn-mini btn-danger" type="button" id="historyDeleteAll">Delete all chats</button>
-        </div>
       </div>
     </div>
     <div class="side-group" data-section="server" role="group" aria-label="Server">
       <h2 class="side-label">Server</h2>
+      <div class="side-server" id="sideServer" role="group" aria-label="Server status">
+        <div class="side-server-top">
+          <span class="dot" id="sideDot" aria-hidden="true"></span><span class="side-state" id="sideState" role="status">Stopped</span>
+          <button type="button" class="btn btn-mini" id="sideServerBtn">Start</button>
+        </div>
+        <p class="side-progress" id="sideProgress" role="status" hidden></p>
+        <div class="side-fact"><span>Engine</span><span id="sideEngine">—</span></div>
+        <div class="side-fact"><span>Model</span><span class="side-model"><span id="sideModel">—</span><span class="quant mono" id="sideQuant" hidden></span></span></div>
+        <div class="side-fact"><span>Connections</span><span id="sideConnections">—</span></div>
+      </div>
       <button class="nav-item active" data-view="server" aria-current="page">
-        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3.5" width="14" height="5" rx="1.5"/><rect x="3" y="11.5" width="14" height="5" rx="1.5"/><path d="M6 6h.5M6 14h.5"/></svg><span>API Server</span>
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3.5" width="14" height="5" rx="1.5"/><rect x="3" y="11.5" width="14" height="5" rx="1.5"/><path d="M6 6h.5M6 14h.5"/></svg><span>Overview</span>
       </button>
       <button class="nav-item" data-view="logs">
         <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 11h3l2-6 4 11 2-5h3"/></svg><span>Activity</span>
@@ -98,23 +97,50 @@
     </div>
     <div class="side-group" data-section="models" role="group" aria-label="Models" hidden>
       <h2 class="side-label">Models</h2>
+      <button class="nav-item" data-view="downloads">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 9.5l4 4 4-4M4 17h12"/></svg><span>Downloads</span>
+      </button>
+      <h3 class="side-sub">Discover</h3>
+      <button class="nav-item" data-view="download">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></svg><span>Models</span>
+      </button>
+      <button class="nav-item" data-view="engines">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="4" width="12" height="12" rx="2.5"/><path d="M8 8h4v4H8zM2.5 8h1.5M2.5 12h1.5M16 8h1.5M16 12h1.5"/></svg><span>Engines</span>
+      </button>
+      <div class="side-rule" role="separator"></div>
       <button class="nav-item" data-view="models">
         <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg><span>Installed</span><span class="nav-count" id="navModelCount">0</span>
-      </button>
-      <button class="nav-item" data-view="download">
-        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></svg><span>Discover</span>
-      </button>
-      <button type="button" class="side-row" id="navDownloads">
-        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 9.5l4 4 4-4M4 17h12"/></svg><span>Downloads</span>
       </button>
       <button class="nav-item" data-view="loadtest">
         <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 14.5a7 7 0 1 1 14 0M10 14.5l4-5"/></svg><span>Load Test</span>
       </button>
     </div>
-    <div class="side-group" data-section="settings" role="group" aria-label="Setup" hidden>
-      <h2 class="side-label">Setup</h2>
+    <div class="side-group" data-section="settings" role="group" aria-label="Settings" hidden>
+      <h2 class="side-label">Settings</h2>
       <button class="nav-item" data-view="settings">
-        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg><span>Setup &amp; versions</span>
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg><span>General</span>
+      </button>
+      <button class="nav-item" data-view="files">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h7l3 3v11H5z"/><path d="M12 3v3h3"/></svg><span>Files</span>
+      </button>
+      <button class="nav-item" data-view="appearance">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M10 3.5v13"/></svg><span>Appearance</span>
+      </button>
+      <button class="nav-item" data-view="shortcuts">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="5.5" width="14" height="9" rx="2"/><path d="M6.5 9h.01M10 9h.01M13.5 9h.01M7 12h6"/></svg><span>Shortcuts</span>
+      </button>
+      <button class="nav-item" data-view="mac">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="4" width="13" height="9" rx="1.5"/><path d="M7 16.5h6M10 13v3.5"/></svg><span>This Mac</span>
+      </button>
+      <h2 class="side-label side-sub">Workspace</h2>
+      <button class="nav-item" data-view="assistants">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3"/><path d="M4.5 16.5c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/></svg><span>Assistants</span>
+      </button>
+    </div>
+    <div class="side-group" data-section="help" role="group" aria-label="Help" hidden>
+      <h2 class="side-label">Help</h2>
+      <button class="nav-item" data-view="help">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M7.8 7.8a2.3 2.3 0 1 1 3.4 2c-.8.5-1.2.9-1.2 1.8M10 14.2h.01"/></svg><span>Guide</span>
       </button>
     </div>
     </div>
@@ -142,8 +168,15 @@
         <div class="topbar-left">
           <div class="model-pill">
             <span class="state" id="chatState" role="status"><span class="dot dot-warn"></span>Checking…</span>
-            <label class="sr-only" for="chatModelSelect">Model</label>
-            <select id="chatModelSelect" class="select chat-model" disabled><option value="">No model served</option></select>
+            <div class="model-pick" id="chatModelPick">
+              <button class="model-btn" type="button" id="chatModelBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="chatModelMenu" aria-label="Model" disabled>
+                <span class="dot dot-warn" id="chatModelDot"></span>
+                <span class="model-name" id="chatModelName">No model served</span>
+                <svg class="ico chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg>
+              </button>
+              <ul class="model-menu" id="chatModelMenu" role="listbox" aria-label="Served models" hidden></ul>
+              <select id="chatModelSelect" class="select chat-model" aria-label="Model" tabindex="-1" hidden disabled><option value="">No model served</option></select>
+            </div>
             <button class="btn btn-ghost btn-icon" type="button" id="chatSettingsBtn" aria-expanded="false" aria-controls="chatSettingsPanel" aria-label="Chat settings" title="Chat settings">
               <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg>
             </button>
@@ -170,6 +203,11 @@
           <button class="btn btn-mini btn-ghost" type="button" id="chatSettingsClose">Close</button>
         </div>
         <div id="chatSettingsFields">
+          <div class="setting">
+            <label for="chatAssistant">Assistant</label>
+            <select class="select" id="chatAssistant"><option value="">None</option></select>
+            <span class="hint">Fills the system prompt below with the assistant's instructions.</span>
+          </div>
           <div class="setting chat-system">
             <label for="chatSystem">System prompt</label>
             <textarea class="input" id="chatSystem" maxlength="8000" rows="3" aria-describedby="chatSettingsNote"></textarea>
@@ -256,7 +294,7 @@
           <span class="muted" id="modelsSummary"></span>
         </div>
         <div class="topbar-right">
-          <button class="btn btn-ghost" id="refreshModelsBtn">↻ Refresh</button>
+          <button class="btn btn-ghost" id="refreshModelsBtn"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 11-1.8-4.3M16 3.5V6h-2.5"/></svg>Refresh</button>
         </div>
       </header>
       <div class="scroll">
@@ -276,9 +314,9 @@
         </div>
         <div class="cards" id="modelCards"></div>
         <div class="empty" id="modelsEmpty" hidden>
-          <div class="empty-mark">🗂</div>
+          <div class="empty-mark"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg></div>
           <h2>No models yet</h2>
-          <p>Head to <b>Download</b> and grab something from <code>mlx-community</code>.</p>
+          <p>Head to <b>Models</b> and grab something from <code>mlx-community</code>.</p>
         </div>
       </div>
     </section>
@@ -295,56 +333,60 @@
         </div>
       </header>
       <div class="scroll">
-        <div class="catalog-head" id="downloadSection">
-          <div>
-            <h2>Active Downloads</h2>
-            <span class="muted" id="downloadCount">0 downloads</span>
-          </div>
-          <button class="btn btn-mini btn-toggle" type="button" id="toggleDownloads" aria-expanded="false" aria-controls="downloadCards downloadEmpty" aria-label="Active downloads" title="Collapse or expand"><span id="toggleDownloadsIcon" aria-hidden="true">▶</span></button>
-        </div>
-        <div class="cards collapsed" id="downloadCards"></div>
-        <div class="empty collapsed" id="downloadEmpty" hidden>
-          <div class="empty-mark">⬇</div>
-          <h2>No downloads</h2>
-          <p>Downloads will appear here.</p>
-        </div>
-
         <div class="catalog-head">
           <div>
             <h2>Models</h2>
             <span class="muted" id="catalogHardware">—</span>
           </div>
           <div class="dl-controls">
+            <span class="muted" id="catalogCount" role="status"></span>
+            <button class="btn btn-mini btn-soft" type="button" id="importBtn" aria-expanded="false" aria-controls="importPanel">Import a model folder</button>
             <button class="btn btn-mini btn-ghost" type="button" id="picksBtn" hidden>Recommended only</button>
-            <select id="catalogFilter" class="select" aria-label="Filter models">
-              <option value="all">All models</option>
-              <optgroup label="This Mac">
-                <option value="best">Best for Mac</option>
-                <option value="great">Great fit</option>
-                <option value="good">Good fit</option>
-                <option value="tight">Tight fit</option>
-              </optgroup>
-              <optgroup label="Use">
-                <option value="Code">Code</option>
-                <option value="Reasoning">Reasoning</option>
-                <option value="Fast">Fast</option>
-              </optgroup>
-              <optgroup label="Task">
-                <option value="Text">Text</option>
-                <option value="Vision">Vision</option>
-                <option value="Speech to text">Speech to text</option>
-                <option value="Speech and audio">Speech and audio</option>
-                <option value="Embedding">Embedding</option>
-              </optgroup>
+            <select id="catalogFilter" class="select" aria-label="Type of model">
+              <option value="all">All types</option>
+              <option value="Text">Text</option>
+              <option value="Vision">Vision</option>
+              <option value="Speech to text">Speech to text</option>
+              <option value="Speech and audio">Speech and audio</option>
+              <option value="Embedding">Embedding</option>
             </select>
           </div>
         </div>
+        <div class="panel" id="importPanel" role="group" aria-labelledby="importTitle" hidden>
+          <div class="panel-head"><span id="importTitle">Import a model folder</span></div>
+          <div class="setting">
+            <label for="importPath">Full path of a folder with an MLX model</label>
+            <input type="text" class="input mono" id="importPath" placeholder="/Users/you/models/my-model" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="importNote" />
+            <span class="hint" id="importNote">The folder must be inside your home folder or an external disk. It needs config.json and model*.safetensors. Only the files the engines read are brought in; hidden files, files with secret-like names and sub folders are left out. A folder with a link that points outside it is refused. Your folder is not changed.</span>
+          </div>
+          <p class="field-error" id="importError" role="alert"></p>
+          <div class="card-actions">
+            <button class="btn btn-mini btn-primary" type="button" id="importGoBtn">Import</button>
+            <button class="btn btn-mini btn-ghost" type="button" id="importCancelBtn">Cancel</button>
+          </div>
+        </div>
+        <div class="chips" id="catalogChips" role="group" aria-label="Filters"></div>
         <div class="dl-notice" id="catalogNotice" role="status"></div>
-        <div class="cards" id="catalogCards"></div>
+        <table class="mtable">
+          <thead id="catalogHead">
+            <tr>
+              <th class="mc-x"><span class="sr-only">Details</span></th>
+              <th data-sort-head="name" aria-sort="none"><button type="button" class="sort" data-sort="name">Model</button></th>
+              <th class="mc-fav"><span class="sr-only">Favourite</span></th>
+              <th data-sort-head="params" aria-sort="none"><button type="button" class="sort" data-sort="params">Parameters</button></th>
+              <th data-sort-head="format" aria-sort="none"><button type="button" class="sort" data-sort="format">Format</button></th>
+              <th data-sort-head="size" aria-sort="none"><button type="button" class="sort" data-sort="size">Size</button></th>
+              <th data-sort-head="fit" aria-sort="none"><button type="button" class="sort" data-sort="fit">Fit</button></th>
+              <th data-sort-head="engine" aria-sort="none"><button type="button" class="sort" data-sort="engine">Engine</button></th>
+              <th><span class="sr-only">Action</span></th>
+            </tr>
+          </thead>
+          <tbody id="catalogCards"></tbody>
+        </table>
         <div class="empty" id="catalogEmpty" hidden>
-          <div class="empty-mark">🎯</div>
-          <h2>Nothing matches that filter</h2>
-          <p>Pick another fit or category.</p>
+          <div class="empty-mark"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4M6.5 9h5"/></svg></div>
+          <h2>Nothing matches those filters</h2>
+          <p>Switch a filter off or pick another type.</p>
         </div>
         <div class="dl-more">
           <button class="btn" type="button" id="showAllBtn">More from Hugging Face</button>
@@ -352,6 +394,52 @@
       </div>
     </section>
 
+
+    <!-- ══════════ Downloads ══════════ -->
+    <section class="view" id="view-downloads">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="title">Downloads</h1>
+          <span class="muted" id="downloadCount">0 downloads</span>
+        </div>
+      </header>
+      <div class="scroll">
+        <div class="tiles" id="dlTiles" role="group" aria-label="Disk space and models"></div>
+        <div class="dl-bar">
+          <input class="input search" type="search" id="dlSearch" aria-label="Search downloads" placeholder="Search downloads…" autocomplete="off" />
+          <select id="dlFilter" class="select" aria-label="Show downloads">
+            <option value="all">All</option>
+            <option value="running">In progress</option>
+            <option value="done">Done</option>
+            <option value="failed">Failed or stopped</option>
+          </select>
+        </div>
+        <div class="cards" id="downloadCards"></div>
+        <div class="cards" id="downloadDone"></div>
+        <div class="empty" id="downloadEmpty" hidden>
+          <div class="empty-mark"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 9.5l4 4 4-4M4 17h12"/></svg></div>
+          <h2>No downloads</h2>
+          <p id="downloadEmptyText">Downloads will appear here.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ Engines ══════════ -->
+    <section class="view" id="view-engines">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="title">Engines</h1>
+          <span class="muted" id="engineSummary"></span>
+        </div>
+        <div class="topbar-right">
+          <button class="btn" type="button" id="engineCheckBtn">Check for updates</button>
+        </div>
+      </header>
+      <div class="scroll">
+        <div class="cards" id="engineCards"></div>
+        <p class="hint">Install and Update take only the reviewed packages listed in this app, from PyPI. A newer engine comes with a newer MLX Studio. Remove keeps your models. Install output appears under Runtime packages.</p>
+      </div>
+    </section>
 
     <!-- ══════════ Server ══════════ -->
     <section class="view active" id="view-server">
@@ -362,6 +450,22 @@
         </div>
       </header>
       <div class="scroll">
+        <div class="guide-bar">
+          <button type="button" class="btn btn-ghost" id="guideToggle" aria-expanded="false" aria-controls="guidePanel">Setup guide</button>
+        </div>
+        <div class="banner" id="serverBanner" role="status" hidden>
+          <span class="dot dot-ok" aria-hidden="true"></span>
+          <div><strong>Server is ready</strong><span class="banner-text" id="bannerText"></span></div>
+        </div>
+        <div class="panel guide" id="guidePanel" role="region" aria-label="Setup guide" hidden>
+          <div class="panel-head"><span>Get going in four steps</span></div>
+          <ol class="guide-steps">
+            <li id="guideInstall"><span class="guide-mark" aria-hidden="true"></span><span>Install MLX</span><button type="button" class="btn btn-mini" id="guideGoInstall">Open Setup</button></li>
+            <li id="guideModel"><span class="guide-mark" aria-hidden="true"></span><span>Get a model</span><button type="button" class="btn btn-mini" id="guideGoModel">Open Discover</button></li>
+            <li id="guideStart"><span class="guide-mark" aria-hidden="true"></span><span>Start the server</span><button type="button" class="btn btn-mini" id="guideGoStart">Start</button></li>
+            <li id="guideConnect"><span class="guide-mark" aria-hidden="true"></span><span>Connect your tool with the endpoint below</span><button type="button" class="btn btn-mini" id="guideGoConnect">Copy endpoint</button></li>
+          </ol>
+        </div>
         <div class="notice" id="serverNotice" role="alert" hidden>
           <div class="notice-body">
             <div class="notice-title">API server stopped</div>
@@ -539,6 +643,17 @@
           <p class="field-error" id="mlxOpenWarn" hidden>Open server: no password. Any program on this Mac, and a website open in your browser, can send it requests. Press Stop when you are not using it.</p>
           <p class="hint">Copy these into your tool yourself: MLX Studio does not change any other app's settings files. The key is never shown here; use Copy key.</p>
           <p class="hint" id="keyUse"></p>
+          <div class="tool-bar">
+            <div class="search-field">
+              <svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" /></svg>
+              <input type="search" class="input picker-input" id="toolSearch" aria-label="Search tools" placeholder="Search tools…" autocomplete="off" spellcheck="false" />
+            </div>
+            <button class="btn btn-mini" type="button" id="toolMore" aria-expanded="false" aria-controls="toolGrid">Show all</button>
+          </div>
+          <div class="tool-grid" id="toolGrid" role="list"></div>
+          <p class="hint" id="toolEmpty" role="status" hidden>No tool matches. Try fewer letters.</p>
+          <details class="engine-details" id="toolText">
+            <summary>Settings text and context window</summary>
           <p class="hint">Claude Code</p>
           <pre class="code" id="claudeSettings"></pre>
           <button class="btn btn-mini" type="button" id="copyClaude">Copy Claude Code settings</button>
@@ -553,6 +668,7 @@
           <p class="hint">Other OpenAI-compatible clients</p>
           <pre class="code" id="openaiSettings"></pre>
           <button class="btn btn-mini" type="button" id="copyOpenai">Copy OpenAI settings</button>
+          </details>
         </div>
         <div class="panel" id="autostartPanel">
           <div class="panel-head">
@@ -588,7 +704,50 @@
         </div>
       </header>
       <div class="scroll">
-        <div class="panel">
+        <div class="panel form-card" id="cfgServerCard">
+          <div class="panel-head"><span>Server</span></div>
+          <div class="form-pair">
+            <div class="setting">
+              <label for="cfgHost">Host</label>
+              <select id="cfgHost" class="select" disabled aria-describedby="cfgHostNote"><option>127.0.0.1 (this Mac only)</option></select>
+            </div>
+            <div class="setting">
+              <label for="cfgPort">Port</label>
+              <input type="text" inputmode="numeric" class="input mono" id="cfgPort" maxlength="5" autocomplete="off" aria-describedby="cfgPortNote cfgPortError" />
+            </div>
+          </div>
+          <p class="hint" id="cfgHostNote">Other computers cannot connect. Only programs on this Mac can.</p>
+          <p class="hint" id="cfgPortNote" role="status"></p>
+          <p class="field-error" id="cfgPortError" role="alert"></p>
+          <div class="server-row">
+            <button type="button" class="btn btn-primary btn-soft" id="cfgPortSave">Save port</button>
+          </div>
+          <label class="check">
+            <input type="checkbox" role="switch" id="cfgOpenStart" aria-describedby="cfgOpenStartNote" />
+            <span>Start the server when MLX Studio opens</span>
+          </label>
+          <p class="hint" id="cfgOpenStartNote">The last model and engine start again. The memory check runs first, and nothing starts if the model does not fit.</p>
+        </div>
+        <div class="panel form-card" id="cfgKeyCard">
+          <div class="panel-head"><span>API key</span><span class="pill" id="cfgKeyPill"></span></div>
+          <p class="hint" id="cfgKeyState" role="status"></p>
+          <p class="hint" id="cfgKeyNote" role="status"></p>
+          <p class="field-error" id="cfgKeyEngine"></p>
+          <div class="setting">
+            <label for="cfgKeyInput">Use your own key</label>
+            <input type="password" class="input mono" id="cfgKeyInput" autocomplete="off" spellcheck="false" maxlength="140" placeholder="sk-optiq-…" aria-describedby="cfgKeyError" />
+            <p class="field-error" id="cfgKeyError" role="alert"></p>
+          </div>
+          <div class="server-row">
+            <button type="button" class="btn btn-soft" id="cfgKeySet">Use this key</button>
+            <button type="button" class="btn" id="cfgKeyGenerate">Generate a key</button>
+            <button type="button" class="btn" id="cfgKeyCopy">Copy key</button>
+            <button type="button" class="btn btn-ghost" id="cfgKeyForget">Forget my key</button>
+          </div>
+          <p class="hint">The key is saved in a private file on this Mac and is never shown. Only OptiQ uses a key; the MLX engine has none.</p>
+        </div>
+        <details class="panel" id="cfgAdvanced">
+          <summary class="panel-head"><span>Advanced: reply, cache and context limits</span></summary>
           <div class="setting page-picker">
             <label for="configModelSelectSearch">Settings for</label>
             <div class="picker">
@@ -735,7 +894,7 @@
               <button type="button" class="btn btn-primary btn-soft" id="configSaveBtn" disabled>Save</button>
               <button type="button" class="btn btn-ghost" id="configResetBtn" disabled>Reset this entry</button>
             </div>
-        </div>
+        </details>
       </div>
     </section>
 
@@ -747,7 +906,7 @@
         </div>
       </header>
       <div class="scroll">
-        <p class="hint" id="ltNoModel" hidden>No model is installed. <a href="#download">Get one on the Download page</a>.</p>
+        <p class="hint" id="ltNoModel" hidden>No model is installed. <a href="#download">Get one on the Models page</a>.</p>
         <div class="panel">
           <p class="hint">Measures one model on this Mac at the context sizes you choose, with made-up text. It starts its own server, so the API server must be stopped. Every size you pick is tried: there is no memory limit. The test server is still stopped when macOS reports critical memory pressure, swap grows by more than 0.5 GB, memory cannot be read, or memory is not sampled for more than 1 second (for example the Mac slept). Memory is sampled, so the Mac can still freeze: save your work in other apps first.</p>
           <div class="setting page-picker">
@@ -862,12 +1021,45 @@
           </select>
         </div>
         <div class="topbar-right">
-          <button class="btn btn-ghost" id="refreshLogsBtn">↻ Refresh</button>
-          <button class="btn btn-primary" id="exportLogsBtn">⤓ Export diagnostics</button>
+          <button class="btn btn-ghost" id="refreshLogsBtn"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 11-1.8-4.3M16 3.5V6h-2.5"/></svg>Refresh</button>
+          <button class="btn btn-primary" id="exportLogsBtn"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 9.5l4 4 4-4M4 17h12"/></svg>Export diagnostics</button>
           <button class="btn btn-danger" id="clearLogsBtn">Clear</button>
         </div>
       </header>
       <div class="scroll">
+
+        <section class="req" id="requests" aria-labelledby="reqTitle">
+          <div class="req-head">
+            <h2 id="reqTitle">Requests from this app</h2>
+            <span class="hint">Chat requests this app sent to its own server. Other programs are not counted.</span>
+          </div>
+          <div class="req-tiles" id="reqTiles">
+            <div class="tile"><span class="tile-label">In flight</span><span class="tile-value mono" id="tile-in_flight">0</span><span class="tile-note">running now</span></div>
+            <div class="tile"><span class="tile-label">Requests</span><span class="tile-value mono" id="tile-requests">0</span><span class="tile-note">since start</span></div>
+            <div class="tile"><span class="tile-label">Completed</span><span class="tile-value mono" id="tile-completed">0</span><span class="tile-note">answered</span></div>
+            <div class="tile"><span class="tile-label">Errors</span><span class="tile-value mono" id="tile-errors">0</span><span class="tile-note">refused or cut short</span></div>
+            <div class="tile"><span class="tile-label">Average latency</span><span class="tile-value mono" id="tile-avg_latency_s">—</span><span class="tile-note">whole reply</span></div>
+            <div class="tile"><span class="tile-label">Throughput</span><span class="tile-value mono" id="tile-tokens_per_s">—</span><span class="tile-note">average speed</span></div>
+          </div>
+          <div class="req-bar" role="search">
+            <input type="search" class="input" id="reqSearch" maxlength="100" placeholder="Search model, engine or status" aria-label="Search requests" autocomplete="off" />
+            <select id="reqStatus" class="select" aria-label="Filter requests by status">
+              <option value="all">All</option>
+              <option value="completed">Completed</option>
+              <option value="errors">Errors</option>
+              <option value="running">In flight</option>
+            </select>
+            <button type="button" class="btn btn-ghost" id="reqRefresh"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 11-1.8-4.3M16 3.5V6h-2.5"/></svg>Refresh</button>
+            <button type="button" class="btn btn-ghost" id="reqClear">Clear requests</button>
+          </div>
+          <div class="req-split">
+            <div class="req-listbox">
+              <ul class="req-list" id="reqList" aria-label="Requests"></ul>
+              <p class="hint" id="reqEmpty">No requests yet. Send a chat message and it appears here.</p>
+            </div>
+            <div class="req-detail panel" id="reqDetail" aria-live="polite"></div>
+          </div>
+        </section>
 
         <div class="panel">
           <div class="panel-head">
@@ -888,7 +1080,7 @@
           </p>
           <div class="card-actions" style="margin-top:12px">
             <button class="btn btn-ghost" id="copyLogDir">Copy folder path</button>
-            <button class="btn btn-ghost" id="refreshLogFiles">↻ Refresh files</button>
+            <button class="btn btn-ghost" id="refreshLogFiles"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 11-1.8-4.3M16 3.5V6h-2.5"/></svg>Refresh files</button>
           </div>
           <table class="table" id="logFileTable" hidden>
             <thead>
@@ -915,7 +1107,7 @@
             <tbody id="appLogBody"></tbody>
           </table>
           <div class="empty" id="appLogEmpty">
-            <div class="empty-mark">🧾</div>
+            <div class="empty-mark"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h10v14l-2.5-1.5L10 17l-2.5-1.5L5 17zM8 7h4M8 10h4"/></svg></div>
             <h2>No application events yet</h2>
             <p>Startup, HTTP errors and worker failures land here.</p>
           </div>
@@ -928,7 +1120,7 @@
           <tbody id="logBody"></tbody>
         </table>
         <div class="empty" id="logsEmpty">
-          <div class="empty-mark">📜</div>
+          <div class="empty-mark"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="3" width="12" height="14" rx="2"/><path d="M7 7h6M7 10h6M7 13h3"/></svg></div>
           <h2>Nothing logged yet</h2>
           <p>Loads, chats, downloads and installs all land here.</p>
         </div>
@@ -939,7 +1131,7 @@
     <section class="view" id="view-settings">
       <header class="topbar">
         <div class="topbar-left">
-          <h1 class="title">Setup &amp; versions</h1>
+          <h1 class="title">General</h1>
         </div>
         <div class="topbar-right">
           <button class="btn btn-ghost" id="checkUpdatesBtn">Check for updates</button>
@@ -947,104 +1139,361 @@
       </header>
       <div class="scroll">
 
-        <div class="panel">
-          <div class="panel-head"><span id="themeTitle">Appearance</span></div>
-          <div class="server-row" role="radiogroup" aria-labelledby="themeTitle">
-            <label class="check" for="theme-system"><input type="radio" name="theme" id="theme-system" value="system" /><span>System</span></label>
-            <label class="check" for="theme-light"><input type="radio" name="theme" id="theme-light" value="light" /><span>Light</span></label>
-            <label class="check" for="theme-dark"><input type="radio" name="theme" id="theme-dark" value="dark" /><span>Dark</span></label>
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <label class="set-title" for="loginOpenSwitch">Open MLX Studio when I log in</label>
+              <p class="set-help" id="loginOpenHelp">Opens the window at your next login. It does not start a model.</p>
+            </div>
+            <input type="checkbox" role="switch" id="loginOpenSwitch" aria-describedby="loginOpenHelp loginOpenProblem" aria-disabled="true" />
           </div>
-          <p class="hint">System follows the macOS appearance.</p>
+          <p class="set-help" id="loginOpenProblem" role="status"></p>
+          <div class="set-row">
+            <div class="set-text">
+              <label class="set-title" for="preloadSwitch">Load the last model at start</label>
+              <p class="set-help" id="preloadHelp">When the app opens, start the model you served last. It checks the model fits this Mac first.</p>
+            </div>
+            <input type="checkbox" role="switch" id="preloadSwitch" aria-describedby="preloadHelp" />
+          </div>
         </div>
 
-        <div class="panel">
-          <div class="panel-head">
-            <span>Application</span>
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <label class="set-title" for="historySave">Save chat history</label>
+              <p class="set-help" id="historyNote">Saved chats are kept as plain text on this Mac, so anyone who can read your files can read them. Delete removes the file; it is not a secure erase.</p>
+            </div>
+            <input type="checkbox" role="switch" id="historySave" aria-describedby="historyNote" checked />
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Delete all saved chats</div>
+              <p class="set-help">Removes every chat file. This cannot be undone.</p>
+            </div>
+            <button class="btn btn-mini btn-danger" type="button" id="historyDeleteAll">Delete all chats</button>
+          </div>
+        </div>
+
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Project and help</div>
+              <p class="set-help">These open in your browser only when you press them.</p>
+            </div>
+            <div class="set-control">
+              <button class="btn btn-mini" type="button" data-link="project">Project page</button>
+              <button class="btn btn-mini" type="button" data-link="issues">Issues</button>
+              <button class="btn btn-mini" type="button" data-link="bug">Report a bug</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Application</div>
+            </div>
             <span class="pill" id="setAppPill"></span>
           </div>
-          <div class="kv">
-            <div class="kv-row"><span>MLX Studio</span><span class="mono" id="setAppVersion">—</span></div>
-            <div class="kv-row"><span>Latest release</span><span class="mono" id="setAppLatest">—</span></div>
-            <div class="kv-row"><span>Update channel</span><span class="mono" id="setAppChannel">—</span></div>
-            <div class="kv-row"><span>Python</span><span class="mono" id="setPython">—</span></div>
-            <div class="kv-row"><span>Hardware</span><span class="mono" id="setHardware">—</span></div>
-            <div class="kv-row"><span>Last update check</span><span class="mono" id="setCheckedAt">never</span></div>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">MLX Studio</div>
+            </div>
+            <span class="set-value mono" id="setAppVersion">—</span>
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Latest release</div>
+            </div>
+            <span class="set-value mono" id="setAppLatest">—</span>
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Update channel</div>
+            </div>
+            <span class="set-value mono" id="setAppChannel">—</span>
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Python</div>
+            </div>
+            <span class="set-value mono" id="setPython">—</span>
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Hardware</div>
+            </div>
+            <span class="set-value mono" id="setHardware">—</span>
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Last update check</div>
+            </div>
+            <span class="set-value mono" id="setCheckedAt">never</span>
           </div>
         </div>
 
-        <div class="panel" id="appUpdatePanel" hidden>
-          <div class="panel-head">
-            <span>App update available</span>
+        <div class="set-card" id="appUpdatePanel" hidden>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">App update available</div>
+            </div>
             <span class="pill warn" id="appUpdatePill"></span>
           </div>
-          <div class="kv">
-            <div class="kv-row"><span>New version</span><span class="mono" id="appUpdateVersion">—</span></div>
-            <div class="kv-row"><span>Release notes</span><span class="mono" id="appUpdateNotes">—</span></div>
-            <div class="kv-row"><span>SHA-256</span><span class="mono sha" id="appUpdateSha">—</span></div>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">New version</div>
+            </div>
+            <span class="set-value mono" id="appUpdateVersion">—</span>
           </div>
-          <div class="card-actions" style="margin-top:12px">
-            <button class="btn btn-primary" id="appUpdateDownload">Download installer</button>
-            <button class="btn btn-ghost" id="appUpdateCopy">Copy link</button>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Release notes</div>
+            </div>
+            <span class="set-value mono" id="appUpdateNotes">—</span>
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">SHA-256</div>
+            </div>
+            <span class="set-value mono sha" id="appUpdateSha">—</span>
+          </div>
+          <div class="set-row">
+            <div class="set-control">
+              <button class="btn btn-primary" id="appUpdateDownload">Download installer</button>
+              <button class="btn btn-ghost" id="appUpdateCopy">Copy link</button>
+            </div>
           </div>
         </div>
 
-<div class="panel">
-  <div class="panel-head">
-    <span>New MLX Studio release</span>
-    <button class="btn btn-mini" type="button" id="ftUpdateBtn">Check GitHub for a new release</button>
-  </div>
-  <p class="hint">Asks GitHub only when you press the button. Nothing is downloaded.</p>
-  <p class="hint" id="ftUpdateMsg" role="status"></p>
-  <button class="btn btn-mini btn-ghost" type="button" id="ftUpdateOpen" hidden>Open release page</button>
-</div>
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">New MLX Studio release</div>
+              <p class="set-help">Asks GitHub only when you press the button. Nothing is downloaded.</p>
+            </div>
+            <button class="btn btn-mini" type="button" id="ftUpdateBtn">Check GitHub for a new release</button>
+          </div>
+          <div class="set-row">
+            <p class="set-help" id="ftUpdateMsg" role="status"></p>
+            <button class="btn btn-mini btn-ghost" type="button" id="ftUpdateOpen" hidden>Open release page</button>
+          </div>
+        </div>
 
-<div class="panel">
-  <div class="panel-head">
-    <span>Install or update everything</span>
-    <button class="btn btn-mini btn-primary" type="button" id="planBtn" disabled>Install or update all</button>
-  </div>
-  <ul class="ft-list" id="planItems"></ul>
-  <p class="hint" id="planWhy" role="status"></p>
-</div>
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Install or update everything</div>
+            </div>
+            <button class="btn btn-mini btn-primary" type="button" id="planBtn" disabled>Install or update all</button>
+          </div>
+          <ul class="ft-list set-note" id="planItems"></ul>
+          <p class="set-help set-note" id="planWhy" role="status"></p>
+        </div>
 
-        <div class="panel">
-          <div class="panel-head">
-            <span>Runtime packages</span>
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Runtime packages</div>
+            </div>
             <button class="btn btn-mini" id="installBtn">Install / Update</button>
           </div>
-          <div class="kv">
-            <div class="kv-row">
-              <span>MLX</span>
-              <span class="mono" id="setMlx">—</span>
-              <span class="pill" id="setMlxPill"></span>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">MLX</div>
             </div>
-            <div class="kv-row">
-              <span>MLX-LM</span>
-              <span class="mono" id="setMlxLm">—</span>
-              <span class="pill" id="setMlxLmPill"></span>
-            </div>
-            <div class="kv-row">
-              <span>huggingface-hub</span>
-              <span class="mono" id="setHf">—</span>
-              <span class="pill" id="setHfPill"></span>
-            </div>
+            <span class="set-control"><span class="mono" id="setMlx">—</span><span class="pill" id="setMlxPill"></span></span>
           </div>
-          <p class="hint" id="setupHint"></p>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">MLX-LM</div>
+            </div>
+            <span class="set-control"><span class="mono" id="setMlxLm">—</span><span class="pill" id="setMlxLmPill"></span></span>
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">huggingface-hub</div>
+            </div>
+            <span class="set-control"><span class="mono" id="setHf">—</span><span class="pill" id="setHfPill"></span></span>
+          </div>
+          <p class="set-help set-note" id="setupHint"></p>
           <pre class="console" id="installLog" hidden></pre>
         </div>
 
-        <div class="panel">
-          <div class="panel-head"><span>Other engines</span></div>
-          <div class="kv" id="engineCards"></div>
-          <p class="hint">Install / Update takes only the reviewed packages listed in this app, from PyPI. A newer engine comes with a newer MLX Studio. Remove keeps your models. Output appears under Runtime packages.</p>
-        </div>
+      </div>
+    </section>
 
+    <!-- ══════════ Settings: Files ══════════ -->
+    <section class="view" id="view-files">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="title">Files</h1>
+        </div>
+        <div class="topbar-right"></div>
+      </header>
+      <div class="scroll">
+        <div class="panel">
+          <div class="panel-head"><span>File attachments</span></div>
+          <p class="hint">Attaching files to a chat comes in a later update. For now, use the plus button in the chat box to add project files.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ Settings: Appearance ══════════ -->
+    <section class="view" id="view-appearance">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="title">Appearance</h1>
+        </div>
+        <div class="topbar-right"></div>
+      </header>
+      <div class="scroll">
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title" id="themeTitle">Theme</div>
+              <p class="set-help">System follows the macOS appearance.</p>
+            </div>
+            <div class="set-control" role="radiogroup" aria-labelledby="themeTitle">
+              <label class="check" for="theme-system"><input type="radio" name="theme" id="theme-system" value="system" /><span>System</span></label>
+              <label class="check" for="theme-light"><input type="radio" name="theme" id="theme-light" value="light" /><span>Light</span></label>
+              <label class="check" for="theme-dark"><input type="radio" name="theme" id="theme-dark" value="dark" /><span>Dark</span></label>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <label class="set-title" for="fontSize">Font size</label>
+              <p class="set-help">Makes the whole app larger or smaller.</p>
+            </div>
+            <select class="select" id="fontSize">
+              <option value="small">Small</option>
+              <option value="default">Default</option>
+              <option value="large">Large</option>
+              <option value="larger">Larger</option>
+            </select>
+          </div>
+        </div>
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Reset appearance</div>
+              <p class="set-help">Back to the System theme and the default font size.</p>
+            </div>
+            <button class="btn btn-danger" type="button" id="appearanceReset">Reset</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ Settings: Shortcuts ══════════ -->
+    <section class="view" id="view-shortcuts">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="title">Shortcuts</h1>
+        </div>
+        <div class="topbar-right"></div>
+      </header>
+      <div class="scroll">
+        <div class="set-card" id="shortcutList"></div>
+      </div>
+    </section>
+
+    <!-- ══════════ Settings: This Mac ══════════ -->
+    <section class="view" id="view-mac">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="title">This Mac</h1>
+        </div>
+        <div class="topbar-right"><button class="btn" type="button" id="macMonitor">Open system monitor</button></div>
+      </header>
+      <div class="scroll">
+        <div id="macPanel"></div>
+      </div>
+    </section>
+
+    <!-- ══════════ Settings: Assistants ══════════ -->
+    <section class="view" id="view-assistants">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="title">Assistants</h1>
+        </div>
+        <div class="topbar-right"></div>
+      </header>
+      <div class="scroll">
+        <p class="hint">An assistant is a name with instructions for the model. Pick one in the chat settings to use its instructions in a chat.</p>
+        <div class="set-card" id="assistantList" aria-label="Saved assistants"></div>
+        <div class="card-actions">
+          <button class="btn btn-mini" type="button" id="assistantNew">New assistant</button>
+        </div>
+        <div class="panel" id="assistantForm">
+          <div class="panel-head"><span id="assistantFormTitle">New assistant</span></div>
+          <div class="setting">
+            <label for="assistantName">Name</label>
+            <input type="text" class="input" id="assistantName" maxlength="60" autocomplete="off" />
+          </div>
+          <div class="setting">
+            <label for="assistantPrompt">Instructions</label>
+            <textarea class="input" id="assistantPrompt" maxlength="8000" rows="6"></textarea>
+          </div>
+          <p class="hint" id="assistantError" role="alert"></p>
+          <div class="card-actions">
+            <button class="btn btn-primary" type="button" id="assistantSave">Save</button>
+            <button class="btn btn-ghost" type="button" id="assistantCancel">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ Settings: Guide ══════════ -->
+    <section class="view" id="view-help">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="title">Guide</h1>
+        </div>
+        <div class="topbar-right"></div>
+      </header>
+      <div class="scroll">
+        <div class="panel">
+          <div class="panel-head"><span>Start here</span></div>
+          <ol class="help-steps">
+            <li><strong>Get a model.</strong> Open Models, then Discover, and press Download on one that fits your Mac.</li>
+            <li><strong>Start the server.</strong> Open Server, pick the model and press Start. Your tools talk to the address shown there.</li>
+            <li><strong>Chat.</strong> Open Workspace, then Chat. Your chats are saved on this Mac; you can turn that off.</li>
+          </ol>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><span>Good to know</span></div>
+          <ul class="help-list">
+            <li>Everything runs on this Mac. Nothing is sent anywhere unless you press a button that says so.</li>
+            <li>A model that is too large for your memory is marked in Discover before you download it.</li>
+            <li>Shortcuts are listed under Settings, then Shortcuts.</li>
+            <li>This Mac, under Settings, shows memory and processor use while a model runs.</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><span>More</span></div>
+          <div class="card-actions">
+            <button class="btn" type="button" data-link="docs">Read the full guide</button>
+            <button class="btn btn-ghost" type="button" data-link="issues">Report a problem</button>
+          </div>
+          <p class="hint">These open your browser, only when you press them.</p>
+        </div>
       </div>
     </section>
 
   </main>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
+<dialog class="search-dialog" id="searchDialog" aria-labelledby="searchTitle">
+  <h2 class="sr-only" id="searchTitle">Search saved chats</h2>
+  <div class="search-field">
+    <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></svg>
+    <input type="text" id="chatSearchInput" role="combobox" aria-expanded="true" aria-controls="chatSearchResults" aria-autocomplete="list" aria-label="Search titles and messages" placeholder="Search titles and messages" maxlength="200" autocomplete="off" spellcheck="false" />
+    <kbd class="keycap">Esc</kbd>
+  </div>
+  <ul class="search-results" id="chatSearchResults" role="listbox" aria-label="Saved chats"></ul>
+  <p class="hint search-status" id="chatSearchStatus" role="status"></p>
+</dialog>
 <script src="/download.js"></script>
 <script src="/features.js"></script>
 <script src="/core.js"></script>
@@ -1053,11 +1502,14 @@
 <script src="/loadtest.js"></script>
 <script src="/connect.js"></script>
 <script src="/models.js"></script>
+<script src="/engines.js"></script>
 <script src="/markdown.js"></script>
 <script src="/chat.js"></script>
 <script src="/history.js"></script>
 <script src="/start.js"></script>
+<script src="/activity.js"></script>
 <script src="/shell.js"></script>
+<script src="/settings.js"></script>
 <script src="/app.js"></script>
 <script src="/projects.js"></script>
 </body>

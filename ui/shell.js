@@ -2,8 +2,9 @@
 const SECTION_VIEWS = {
   workspace: ["chat"],
   server: ["server", "logs", "config"],
-  models: ["models", "download", "loadtest"],
-  settings: ["settings"],
+  models: ["downloads", "download", "engines", "models", "loadtest"],
+  settings: ["settings", "files", "appearance", "shortcuts", "mac", "assistants"],
+  help: ["help"],
 };
 // rail and inset: what lies left of the sidebar panel.
 const SIDE = { min: 200, max: 360, start: 232, step: 16, rail: 52, inset: 8 };
@@ -53,11 +54,6 @@ function wireShell() {
   $$(".rail-btn").forEach((button) =>
     button.addEventListener("click", () => openSection(button.dataset.section)));
   $("#sideToggle").addEventListener("click", () => setSidebar($("#sidebar").hidden));
-  $("#navDownloads").addEventListener("click", () => {
-    showView("download");
-    setDownloadsOpen(true);
-    $("#toggleDownloads").focus();
-  });
   let width = Number(recall("mlx-sidebar-width")) || SIDE.start;
   const resize = (next) => {
     width = Math.min(SIDE.max, Math.max(SIDE.min, next));

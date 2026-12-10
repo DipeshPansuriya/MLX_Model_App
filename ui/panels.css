@@ -5,7 +5,7 @@
 
 .card {
   background: var(--panel); border: 1px solid var(--line);
-  border-radius: 14px; padding: 16px;
+  border-radius: 12px; padding: 16px;
   display: flex; flex-direction: column; gap: 10px;
 }
 .card:hover { border-color: var(--line-hover); }
@@ -56,12 +56,22 @@
   word-break: break-all; line-height: 1.45; cursor: text;
   user-select: all;
 }
+.card-path .ico { width: 13px; height: 13px; flex-basis: 13px; margin-right: 6px; vertical-align: -2px; }
 .card-path:hover { color: var(--text-2); border-color: var(--line-2); }
+
+/* ───────────── Stat tile: label, large mono value, note (one rule for every page) ───────────── */
+.tile {
+  display: grid; gap: 4px; padding: 14px 16px; min-width: 0;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+}
+.tile-label { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
+.tile-value { font-size: 22px; font-weight: 600; font-family: var(--mono); color: var(--text); overflow-wrap: anywhere; }
+.tile-note { font-size: 12px; color: var(--text-2); }
 
 /* ───────────── Panels ───────────── */
 .panel {
   background: var(--panel); border: 1px solid var(--line);
-  border-radius: 14px; padding: 16px; margin-bottom: 12px;
+  border-radius: 12px; padding: 16px; margin-bottom: 12px;
 }
 .panel-head {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -167,6 +177,7 @@
   display: grid; place-items: center;
   border-radius: 18px; background: var(--panel); border: 1px solid var(--line);
 }
+.empty-mark .ico { width: 28px; height: 28px; flex-basis: 28px; }
 .empty h2 { font-size: 15.5px; color: var(--text); margin: 0 0 8px; font-weight: 620; }
 .empty p { font-size: 13px; line-height: 1.6; margin: 0; }
 .empty code { font-family: var(--mono); background: var(--panel); padding: 1px 6px; border-radius: 5px; }
@@ -213,3 +224,15 @@
 .engine-install .btn { margin-right: 8px; }
 .start-confirm { margin-top: 12px; }
 .start-confirm[hidden] { display: none; }
+
+/* Tool cards: icon, title, text, Copy setup. */
+.tool-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+.tool-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin-bottom: 12px; }
+.tool-card { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.tool-head { display: flex; align-items: center; gap: 8px; width: 100%; }
+.tool-head .ico { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; color: var(--text-2); }
+.tool-head .card-name { flex: 1; min-width: 0; word-break: normal; }
+.tool-card .hint { margin: 0; }
+.tool-card .tool-copy { margin-top: auto; }
+.tool-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
+.tool-dot.on { background: var(--green); }

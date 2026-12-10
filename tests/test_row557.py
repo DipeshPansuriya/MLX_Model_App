@@ -140,7 +140,8 @@ class TestSearchCards:
         out = searched(tmp_path, "{ repo: 'org/bare' }")
         assert "fit unknown" in out and "size not published" in out
         # The Hub was not asked, so nothing else is called unpublished.
-        assert out.count("not published") == 1
+        # Row 1844: the size is in the table cell and in the details line.
+        assert out.count("not published") == 2
         assert "undefined" not in out and "null" not in out
         assert re.search(r'data-cat-download="org/bare"\s*>Download<', out)
 
@@ -199,27 +200,7 @@ class TestSearchCards:
         assert out == ["", False]
 
 
-class TestDownloadsMarkup:
-    def test_collapsed_by_default(self):
-        toggle = re.search(r'<button[^>]*id="toggleDownloads"[^>]*>', HTML).group(0)
-        assert 'aria-expanded="false"' in toggle
-        for element_id in ("downloadCards", "downloadEmpty"):
-            tag = re.search(rf'<div[^>]*id="{element_id}"[^>]*>', HTML).group(0)
-            assert "collapsed" in tag, element_id
-        assert 'id="toggleDownloadsIcon" aria-hidden="true">▶<' in HTML
-
-
 SUMMARY = "document.querySelector('#downloadCount').textContent"
-TOGGLE = (
-    "const btn = document.querySelector('#toggleDownloads');"
-    " const cards = document.querySelector('#downloadCards');"
-    " const empty = document.querySelector('#downloadEmpty');"
-    " const view = () => [cards.classList.contains('collapsed'),"
-    " empty.classList.contains('collapsed'), btn.attrs['aria-expanded'],"
-    " document.querySelector('#toggleDownloadsIcon').textContent];"
-    " const poll = (pct) => render(snap({ downloads:"
-    " [{ repo: 'org/d', status: 'running', pct }] }));"
-)
 
 
 MIXED = (
@@ -246,17 +227,6 @@ class TestDownloadsSection:
     def test_header_summarises_count_and_progress(self, tmp_path, downloads, text):
         out = run(tmp_path, f" render(snap({{ downloads: {downloads} }})); return {SUMMARY};")
         assert out == text
-
-    def test_the_users_choice_survives_polls(self, tmp_path):
-        out = run(
-            tmp_path,
-            TOGGLE + " poll(1); const a = view(); btn.listeners.click(); poll(2); poll(3);"
-            " const b = view(); btn.listeners.click(); poll(4); render(snap());"
-            " return [a, b, view()];",
-        )
-        # The stub starts without the markup's classes, so a poll must not open or close.
-        assert out[1] == [False, False, "true", "▼"]
-        assert out[2] == [True, True, "false", "▶"]
 
 
 PICK = """

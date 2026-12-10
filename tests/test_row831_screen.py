@@ -363,7 +363,7 @@ def test_no_other_model_to_add(tmp_path):
         " return [one, $('#serverAddBtn').disabled, text('#serverAddWhy'), listed()];",
     )
     assert out[0] == [True, "The server serves one model. Remove it to choose another."]
-    assert out[1:] == [True, "No models installed. Get one on the Download page.", []]
+    assert out[1:] == [True, "No models installed. Get one on the Models page.", []]
 
 
 @needs_node

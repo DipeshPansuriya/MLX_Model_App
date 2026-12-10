@@ -2,6 +2,9 @@
 /* ───────────── wiring ───────────── */
 function wire() {
   wireEngines();
+  wireServerCard();
+  wireServerForms();
+  wireActivity();
   globalThis.wireFeatures?.();
   $("#testBtn").addEventListener("click", testConnection);
   $("#setDefault").addEventListener("click", setDefaultModel);
@@ -20,6 +23,7 @@ function wire() {
     },
   });
 
+  wireModelPill();
   $("#chatModelSelect").addEventListener("change", () => {
     state.chatModel = $("#chatModelSelect").value;
     renderChatMode(state.server);
@@ -33,10 +37,12 @@ function wire() {
     $($("#sidebar").hidden ? '.rail-btn[aria-current="true"]' : ".nav-item.active").focus();
   });
 
-  $("#newChatBtn").addEventListener("click", () => {
-    showView("chat");
-    newChat();
-  });
+  for (const button of ["#newChatBtn", "#railNewChat"]) {
+    $(button).addEventListener("click", () => {
+      showView("chat");
+      newChat();
+    });
+  }
   wireChatScreen();
   wireSavedChats();
 
@@ -194,8 +200,10 @@ function wire() {
 
   $("#installBtn").addEventListener("click", () => installEngine("mlx"));
 
-  // Toggle Active Downloads section
-  $("#toggleDownloads").addEventListener("click", () => setDownloadsOpen(!state.downloadsOpen));
+  wireDownloadsPage();
+  wireImport();
+  wireEnginesPage();
+  wireToolCards();
 }
 
 /* ───────────── boot ───────────── */
