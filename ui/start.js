@@ -231,7 +231,12 @@ async function confirmStart() {
 }
 
 async function stopServer() {
+  state.stopping = true;
   try { await api("/api/server/stop", { method: "POST", body: "{}" }); refreshState(); }
-  catch (err) { toast(err.message, true); }
+  catch (err) {
+    state.stopping = false;
+    toast(err.message, true);
+    refreshState();
+  }
 }
 

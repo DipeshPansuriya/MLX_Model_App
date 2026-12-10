@@ -257,16 +257,51 @@ async function modelAction(act, repo) {
   try {
     await api(`/api/${act}`, { method: "POST", body: JSON.stringify({ repo }) });
     if (act === "delete") toast("Model deleted");
-    if (act === "download") showView("download");
+    if (act === "download") showView("downloads");
     refreshState();
   } catch (err) { toast(err.message, true); }
 }
 
 async function refreshModels() { await refreshState(); }
 
-/* ───────────── catalogue ───────────── */
-/* ───────────── downloads ───────────── */
-// Shown in the header, so a collapsed section still reports progress.
+/* ───────────── small DOM helpers ───────────── */
+// Text from the server or the user goes in as text nodes and attributes only.
+function dom(tag, props = {}, ...kids) {
+  const node = document.createElement(tag);
+  if (props.cls) node.className = props.cls;
+  if (props.text != null) node.textContent = String(props.text);
+  for (const [name, value] of Object.entries(props.attrs || {})) {
+    if (name === "disabled") node.disabled = true;
+    else node.setAttribute(name, String(value));
+  }
+  for (const [name, value] of Object.entries(props.data || {})) node.dataset[name] = String(value);
+  for (const [name, fn] of Object.entries(props.on || {})) node.addEventListener(name, fn);
+  for (const kid of kids.flat()) if (kid) node.appendChild(kid);
+  return node;
+}
+
+// Same units and rounding as the app's own size text.
+function fmtBytes(n) {
+  let value = Number(n) || 0;
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let at = 0;
+  while (value >= 1024 && at < units.length - 1) { value /= 1024; at += 1; }
+  return at === 0 ? `${Math.round(value)} B` : `${value.toFixed(1)} ${units[at]}`;
+}
+
+// Replaces a list's rows only when what they show has changed.
+function paintRows(wrap, signature, build) {
+  if (wrap._sig === signature) return false;
+  wrap._sig = signature;
+  const now = document.activeElement;
+  const key = wrap.contains?.(now) ? now.dataset?.key : "";
+  wrap.replaceChildren(...build());
+  if (key) wrap.querySelector?.(`[data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+  return true;
+}
+
+/* ───────────── downloads page ───────────── */
+// Shown in the header and the tiles.
 function downloadSummary(downloads) {
   const parts = [`${downloads.length} download${downloads.length !== 1 ? "s" : ""}`];
   const running = downloads.filter((d) => d.status === "running");
@@ -281,30 +316,47 @@ function downloadSummary(downloads) {
   return parts.join(" · ");
 }
 
-// Closed until the user opens it; polling never changes the choice.
-function setDownloadsOpen(open) {
-  state.downloadsOpen = open;
-  $("#downloadCards").classList.toggle("collapsed", !open);
-  $("#downloadEmpty").classList.toggle("collapsed", !open);
-  $("#toggleDownloadsIcon").textContent = open ? "▼" : "▶";
-  $("#toggleDownloads").setAttribute("aria-expanded", open);
+function statTile(label, value, note) {
+  return dom("div", { cls: "tile" },
+    dom("div", { cls: "tile-label", text: label }),
+    dom("div", { cls: "tile-value mono", text: value }),
+    dom("div", { cls: "tile-note", text: note }));
+}
+
+function paintDownloadTiles(snap) {
+  const models = snap?.models || [];
+  const used = models.reduce((sum, m) => sum + (Number(m.size) || 0), 0);
+  const running = (snap?.downloads || []).filter((d) => d.status === "running").length;
+  const free = snap?.disk?.free_h || "unknown";
+  paintRows($("#dlTiles"), `${used}|${models.length}|${running}|${free}`, () => [
+    statTile("Used space", fmtBytes(used), "by models on this Mac"),
+    statTile("Items", String(models.length), running ? `${running} downloading now` : "installed models"),
+    statTile("Free space", free, "on the disk with the models"),
+  ]);
+}
+
+// Which rows the page's search box and status menu keep.
+function downloadWanted(repo, group) {
+  const words = ($("#dlSearch")?.value || "").toLowerCase().split(/\s+/).filter(Boolean);
+  const text = `${repo} ${displayName(repo)}`.toLowerCase();
+  const pick = $("#dlFilter")?.value || "all";
+  const status = pick === "all" || group === pick;
+  return status && words.every((w) => text.includes(w));
+}
+
+const DL_GROUP = { running: "running", success: "done", failed: "failed", cancelled: "failed" };
+
+function downloadBytes(d) {
+  return d.status === "running" && d.total_bytes
+    ? `${fmtBytes(d.done_bytes)} of ${fmtBytes(d.total_bytes)}` : "";
 }
 
 function renderDownloads(downloads) {
   const wrap = $("#downloadCards");
   if (!wrap) return;
-  const downloadCount = document.getElementById("downloadCount");
-  if (downloadCount) {
-    setText(downloadCount, downloadSummary(downloads || []));
-  }
-  if (!downloads || !downloads.length) {
-    document.getElementById("downloadEmpty").hidden = false;
-    document.getElementById("downloadCards").hidden = true;
-    return;
-  }
-  document.getElementById("downloadEmpty").hidden = true;
-  document.getElementById("downloadCards").hidden = false;
-  downloads.forEach((d) => {
+  setText($("#downloadCount"), downloadSummary(downloads || []));
+  paintDownloadTiles(state.snapshot);
+  (downloads || []).forEach((d) => {
     let card = wrap.querySelector(`[data-dl="${CSS.escape(d.repo)}"]`);
     if (!card) {
       card = document.createElement("div");
@@ -312,10 +364,13 @@ function renderDownloads(downloads) {
       card.dataset.dl = d.repo;
       wrap.prepend(card);
     }
+    card.hidden = !downloadWanted(d.repo, DL_GROUP[d.status] || "failed");
     const pct = d.pct || 0;
     const tag = d.status === "success" ? "ok" : d.status === "running" ? "run" : "bad";
+    const bytes = downloadBytes(d);
     const progressBar = d.status === "running"
-      ? `<div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Download progress for ${esc(d.repo)}"><div class="progress-fill" style="width:${pct}%"></div><span class="progress-pct">${pct}%</span></div>`
+      ? `<div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Download progress for ${esc(d.repo)}"><div class="progress-fill" style="width:${pct}%"></div><span class="progress-pct">${pct}%</span></div>` +
+        (bytes ? `<div class="card-sub mono">${esc(bytes)}</div>` : "")
       : d.status === "success"
       ? `<div class="progress-done">✓ Complete</div>`
       : "";
@@ -350,5 +405,86 @@ function renderDownloads(downloads) {
       });
     }
   });
+  renderDownloaded(downloads || []);
 }
 
+// Models already on disk: size and Delete, or Resume for a half download.
+function renderDownloaded(downloads) {
+  const busy = new Set(downloads.filter((d) => d.status === "running").map((d) => d.repo));
+  const rows = (state.snapshot?.models || []).filter((m) => !busy.has(m.repo))
+    .filter((m) => downloadWanted(m.repo, m.complete === false ? "failed" : "done"));
+  const shownActive = downloads.some((d) => downloadWanted(d.repo, DL_GROUP[d.status] || "failed"));
+  const wrap = $("#downloadDone");
+  paintRows(wrap, JSON.stringify(rows.map((m) => [m.repo, m.size_h, m.complete, m.alias])), () =>
+    rows.map((m) => {
+      const act = (name, label, cls = "") => dom("button", {
+        cls: `btn btn-mini ${cls}`.trim(), text: label,
+        attrs: { type: "button", "aria-label": `${label} ${m.repo}` },
+        data: { act: name, repo: m.repo },
+        on: { click: () => modelAction(name, m.repo) },
+      });
+      return dom("div", { cls: "card" },
+        dom("div", { cls: "card-top" },
+          dom("div", {},
+            dom("div", { cls: "card-name", text: displayName(m.repo) }),
+            dom("div", { cls: "card-sub", text: m.repo })),
+          dom("span", { cls: `card-tag ${m.complete === false ? "bad" : "ok"}`,
+            text: m.complete === false ? "incomplete" : "done" })),
+        dom("div", { cls: "card-sub mono", text: m.size_h || "" }),
+        dom("div", { cls: "card-actions" },
+          m.complete === false ? act("download", "Resume") : null,
+          act("delete", "Delete", "btn-danger")));
+    }));
+  const none = !rows.length && !shownActive;
+  const everything = !(state.snapshot?.models || []).length && !downloads.length;
+  $("#downloadEmpty").hidden = !none;
+  setText($("#downloadEmptyText"), everything ? "Downloads will appear here." : "Nothing matches that search.");
+}
+
+function wireDownloadsPage() {
+  const again = () => state.snapshot && renderDownloads(state.snapshot.downloads || []);
+  $("#dlSearch").addEventListener("input", again);
+  $("#dlFilter").addEventListener("change", again);
+}
+
+/* ───────────── import a local model folder ───────────── */
+function showImport(open) {
+  $("#importPanel").hidden = !open;
+  $("#importBtn").setAttribute("aria-expanded", String(open));
+  setText($("#importError"), "");
+  if (open) $("#importPath").focus();
+  else $("#importBtn").focus();
+}
+
+async function importFolder() {
+  const path = $("#importPath").value.trim();
+  setText($("#importError"), "");
+  if (!path) {
+    setText($("#importError"), "path required: the full path of the model folder");
+    return;
+  }
+  if (state.importing) return;
+  state.importing = true;
+  try {
+    const { repo } = await api("/api/models/import", { method: "POST", body: JSON.stringify({ path }) });
+    toast(`Imported ${repo}`);
+    $("#importPath").value = "";
+    showImport(false);
+    refreshState();
+  } catch (err) {
+    setText($("#importError"), err.message);
+  } finally {
+    state.importing = false;
+  }
+}
+
+function wireImport() {
+  $("#importBtn").addEventListener("click", () => showImport($("#importPanel").hidden));
+  $("#importGoBtn").addEventListener("click", importFolder);
+  $("#importCancelBtn").addEventListener("click", () => showImport(false));
+  $("#importPath").addEventListener("keydown", (e) => {
+    if (e.isComposing) return;
+    if (e.key === "Enter") { e.preventDefault(); importFolder(); }
+    if (e.key === "Escape") { e.preventDefault(); showImport(false); }
+  });
+}

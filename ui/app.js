@@ -2,6 +2,9 @@
 /* ───────────── wiring ───────────── */
 function wire() {
   wireEngines();
+  wireServerCard();
+  wireServerForms();
+  wireActivity();
   globalThis.wireFeatures?.();
   $("#testBtn").addEventListener("click", testConnection);
   $("#setDefault").addEventListener("click", setDefaultModel);
@@ -194,8 +197,10 @@ function wire() {
 
   $("#installBtn").addEventListener("click", () => installEngine("mlx"));
 
-  // Toggle Active Downloads section
-  $("#toggleDownloads").addEventListener("click", () => setDownloadsOpen(!state.downloadsOpen));
+  wireDownloadsPage();
+  wireImport();
+  wireEnginesPage();
+  wireToolCards();
 }
 
 /* ───────────── boot ───────────── */

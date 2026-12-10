@@ -46,6 +46,10 @@ const state = {
   boxPick: {}, // clicks on that box, by engine
   serverStartError: "",
   serverSending: false,
+  stopping: false, // Stop was pressed and the server is still going down
+  guideSeen: false,
+  portTyped: false, // the port box holds an unsaved edit
+  openStartSaving: false,
   lastApplyNotice: null,
   view: "",
   // Test Connection: of the server with this pid, while it runs or what it found.
@@ -201,8 +205,8 @@ function notify(title, body) {
 }
 
 /* ───────────── navigation ───────────── */
-const VIEWS = ["server", "chat", "models", "download", "config", "loadtest",
-  "logs", "settings"];
+const VIEWS = ["server", "chat", "models", "download", "downloads", "engines", "config",
+  "loadtest", "logs", "settings", "files", "appearance", "shortcuts", "mac", "assistants", "help"];
 
 function showView(name) {
   if (!VIEWS.includes(name)) name = VIEWS[0];
@@ -216,12 +220,15 @@ function showView(name) {
   paintShell(name);
   if (name === "chat" && state.view !== "chat" && typeof peekHistory === "function") peekHistory();
   if (location.hash.slice(1) !== name) location.hash = name;
-  if (name === "logs") loadLogs();
+  if (name === "logs") { loadLogs(); globalThis.loadRequests?.(); }
   if (name === "models") refreshModels();
   if (name === "download") loadCatalog();
   state.view = name;
   if (name === "config") loadConfig();
   if (name === "loadtest") loadLoadTest();
+  watchMac(name === "mac");
+  if (name === "settings") loadLoginOpen();
+  if (name === "assistants") loadAssistants();
 }
 $$(".nav-item").forEach((btn) => btn.addEventListener("click", () => showView(btn.dataset.view)));
 window.addEventListener("hashchange", () => showView(location.hash.slice(1)));

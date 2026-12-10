@@ -179,7 +179,14 @@ const $q = (s) => document.querySelector(s);
 const cards = () => html('#catalogCards');
 const repos = () => [...cards().matchAll(/data-copy="([^"]*)"/g)].map((m) => m[1]);
 const tick = () => new Promise((r) => setTimeout(r, 0));
-const filterBy = (value) => { $q('#catalogFilter').value = value; renderCatalog(); };
+const TYPES = ['Text', 'Vision', 'Speech to text', 'Speech and audio', 'Embedding'];
+// Types are one menu; every other filter is a switch-on chip (a row must match all).
+const filterBy = (value) => {
+  downloadScreen.chips = new Set();
+  $q('#catalogFilter').value = TYPES.includes(value) ? value : 'all';
+  if (!TYPES.includes(value) && value !== 'all') downloadScreen.chips.add(value);
+  renderCatalog();
+};
 const show = (...list) => { state.catalog = list; renderCatalog(); return cards(); };
 // Only the repos a scenario scrolls to count as on screen.
 let seen = () => {};
@@ -522,12 +529,11 @@ class TestPage:
             "showAllBtn",
             "picksBtn",
             "downloadCards",
-            "toggleDownloads",
         ):
             assert page.count(f'id="{one}"') == 1, one
         assert re.search(r'id="catalogNotice"[^>]*role="status"', page)
-        assert 'aria-label="Filter models"' in page and "More from Hugging Face" in page
-        assert 'value="best"' in page
+        assert 'aria-label="Type of model"' in page and "More from Hugging Face" in page
+        assert '["best", "Best for Mac"]' in read(UI / "download.js")  # a filter chip now
         assert page.index('src="/download.js"') < page.index('src="/app.js"')
 
     def test_styles_follow_both_themes(self):

@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 
 import pytest
-from test_ui_behaviour import HTML, needs_node, run
+from test_ui_behaviour import needs_node, run
 
 # Background box ------------------------------------------------------------- #
 BOX = (
@@ -57,22 +57,21 @@ class TestBackgroundBox:
 # The browser rules the stub lacks: a disabled or removed control loses focus,
 # and a disabled one cannot take it.
 def focus_dom(wrap: str, draw: str) -> str:
+    # The rows are DOM nodes. The stub lacks the browser rule that a removed control
+    # loses its focus and that a disabled one cannot take it; both are added here.
     return (
         f"{draw} const wrap = document.querySelector('{wrap}');"
         " const body = element('body'); document.activeElement = body;"
-        " let markup = ''; Object.defineProperty(wrap, 'innerHTML', { get: () => markup,"
-        " set(v) { markup = v; this._html = v; document.activeElement = body; } });"
-        " wrap.contains = (n) => n === document.activeElement;"
-        " const camelKey = (k) => k.replace(/-([a-z])/g, (_, c) => c.toUpperCase());"
-        ' const off = (tag) => / disabled[ >=]/.test(tag.replace(/"[^"]*"/g, \'""\'));'
+        " const all = (n, out = []) => { for (const c of n.children) { out.push(c); all(c, out); }"
+        " return out; };"
+        " const replace = wrap.replaceChildren.bind(wrap);"
+        " wrap.replaceChildren = (...kids) => { replace(...kids); document.activeElement = body; };"
+        " wrap.contains = (n) => all(wrap).includes(n);"
         " wrap.querySelector = (sel) => {"
-        ' const want = [...sel.matchAll(/\\[data-([a-z-]+)="([^"]*)"\\]/g)];'
-        " const tag = (markup.match(/<button\\b[^>]*>/g) || []).find((t) =>"
-        ' want.length && want.every(([, k, v]) => t.includes(`data-${k}="${v}"`)));'
-        " if (!tag) return null; return { focus() { if (off(tag)) return;"
-        " document.activeElement = { tag, dataset: Object.fromEntries("
-        '[...tag.matchAll(/ data-([a-z-]+)="([^"]*)"/g)].map(([, k, v]) => [camelKey(k), v])) };'
-        " } }; };"
+        ' const key = /\\[data-key="([^"]*)"\\]/.exec(sel)?.[1];'
+        " const hit = all(wrap).find((n) => n.dataset.key === key);"
+        " if (!hit) return null;"
+        " return { focus() { if (hit.disabled) return; document.activeElement = hit; } }; };"
         # Focus the Download button the way a keyboard user would.
         " const focusDownload = () => {"
         " const b = wrap.querySelectorAll('[data-cat-download]')[0]; let dis = b.disabled;"
@@ -174,25 +173,6 @@ class TestInstalledFollowsTheSnapshot:
     def test_a_model_still_on_disk_says_installed(self, tmp_path, where):
         out = self.card(tmp_path, where, "[{ repo: 'org/n', complete: true }]")
         assert "data-cat-load" not in out and "Installed" in out
-
-
-# V27 ------------------------------------------------------------------------ #
-@needs_node
-def test_download_toggle_name_never_contradicts_its_state(tmp_path):
-    tag = re.search(r'<button[^>]*id="toggleDownloads"[^>]*>', HTML).group(0)
-    label = re.search(r'aria-label="([^"]*)"', tag).group(1)
-    states = run(
-        tmp_path,
-        "const btn = document.querySelector('#toggleDownloads');"
-        " const view = () => [btn.attrs['aria-expanded'], btn.attrs['aria-label'] ?? null];"
-        " setDownloadsOpen(true); const open = view(); setDownloadsOpen(false);"
-        " return [open, view()];",
-    )
-    for expanded, renamed in states:
-        name = (renamed or label).lower()
-        # The state is announced by aria-expanded; the name only says what it is.
-        assert "downloads" in name
-        assert not re.search(r"\b(show|hide|expand|collapse)", name), (expanded, name)
 
 
 # Favicon -------------------------------------------------------------------- #

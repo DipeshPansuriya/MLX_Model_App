@@ -260,3 +260,135 @@ function fillSelect(sel, values, current) {
   pickers[sel]?.sync(values);
 }
 
+
+/* tool cards */
+// Setup text to copy for a tool. MLX Studio never writes into another tool's files.
+// Only tools already named in this app have a name; the rest are generic by protocol.
+const TOOL_SHOWN = 4;
+const SVG_NS = "http://www.w3.org/2000/svg";
+const TOOL_ICONS = {
+  terminal: ["M3 4.5h14v11H3z", "M6 8.5l2.5 1.5L6 11.5", "M10.5 12H14"],
+  chat: ["M3.5 4.5h13v8h-6l-3.5 3v-3h-3.5z"],
+  code: ["M7.5 6.5L4 10l3.5 3.5", "M12.5 6.5L16 10l-3.5 3.5"],
+  script: ["M5 3.5h7l3 3v10H5z", "M12 3.5v3h3", "M7.5 10h5M7.5 13h5"],
+};
+const TOOLS = [
+  { id: "claude-code", title: "Claude Code", icon: "terminal", kind: "anthropic-cli", probe: "claude-code",
+    text: "Coding agent in the terminal. Anthropic style." },
+  { id: "dsh", title: "DeepSeek Harness", icon: "terminal", kind: "dsh",
+    text: "Coding agent. OpenAI style; you choose the context window." },
+  { id: "chat-openai", title: "Chat client, OpenAI style", icon: "chat", kind: "openai",
+    text: "Any chat app that takes an OpenAI compatible address." },
+  { id: "chat-anthropic", title: "Chat client, Anthropic style", icon: "chat", kind: "anthropic",
+    text: "Any chat app that takes an Anthropic compatible address." },
+  { id: "editor-openai", title: "Code editor plugin, OpenAI style", icon: "code", kind: "openai",
+    text: "A plugin that asks for a base URL, a model and a key." },
+  { id: "script-openai", title: "Script or library, OpenAI style", icon: "script", kind: "openai",
+    text: "Your own program using an OpenAI compatible client." },
+  { id: "script-anthropic", title: "Script or library, Anthropic style", icon: "script", kind: "anthropic",
+    text: "Your own program using an Anthropic compatible client." },
+];
+
+function toolIcon(name) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 20 20");
+  svg.setAttribute("class", "ico");
+  svg.setAttribute("aria-hidden", "true");
+  for (const d of TOOL_ICONS[name]) {
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", d);
+    svg.appendChild(path);
+  }
+  return svg;
+}
+
+// The text a card copies, read from the settings shown below it, and why it may not exist.
+function toolSetup(tool) {
+  const claude = $("#claudeSettings").textContent;
+  switch (tool.kind) {
+    case "openai":
+      return { text: $("#openaiSettings").textContent, note: "" };
+    case "dsh":
+      return $("#copyDsh").disabled
+        ? { text: "", note: "Type a context window under Settings text first." }
+        : { text: $("#dshSettings").textContent, note: "" };
+    default: {
+      if ($("#copyClaude").hidden) return { text: "", note: claude };
+      const lines = claude.split("\n");
+      return { text: (tool.kind === "anthropic" ? lines.slice(0, -1) : lines).join("\n"), note: "" };
+    }
+  }
+}
+
+function toolMatches(tool, query) {
+  const words = query.trim().toLowerCase();
+  return !words || `${tool.title} ${tool.text}`.toLowerCase().includes(words);
+}
+
+async function copyToolSetup(tool) {
+  const { text } = toolSetup(tool);
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("Setup copied");
+  } catch (_) {
+    toast("Copy failed. Select the text under Settings text and press Command-C.", true);
+  }
+}
+
+function toolCard(tool) {
+  const { text, note } = toolSetup(tool);
+  const seen = tool.probe && state.toolsFound ? state.toolsFound[tool.probe] : undefined;
+  const dot = typeof seen === "boolean"
+    ? dom("span", { cls: seen ? "tool-dot on" : "tool-dot",
+      attrs: { role: "img", "aria-label": seen ? "Installed" : "Not found on this Mac",
+        title: seen ? "Installed" : "Not found on this Mac" } })
+    : null;
+  return dom("div", { cls: "card tool-card", data: { title: tool.title }, attrs: { role: "listitem" } },
+    dom("div", { cls: "tool-head" }, toolIcon(tool.icon),
+      dom("div", { cls: "card-name", text: tool.title }), dot),
+    dom("p", { cls: "hint", text: tool.text }),
+    note ? dom("p", { cls: "hint", text: note }) : null,
+    dom("button", { cls: "btn btn-mini tool-copy", text: "Copy setup",
+      attrs: { type: "button", ...(text ? {} : { disabled: true }) },
+      data: { key: `tc-${tool.id}` }, on: { click: () => copyToolSetup(tool) } }));
+}
+
+function paintToolCards() {
+  const wrap = $("#toolGrid");
+  if (!wrap) return;
+  if (state.toolsFound === undefined && !state.toolsAsked) loadTools();
+  const query = state.toolSearch || "";
+  const hits = TOOLS.filter((tool) => toolMatches(tool, query));
+  const limited = !query.trim() && !state.toolsAll;
+  const shown = limited ? hits.slice(0, TOOL_SHOWN) : hits;
+  const more = $("#toolMore");
+  more.hidden = !!query.trim() || TOOLS.length <= TOOL_SHOWN;
+  setText(more, state.toolsAll ? "Show fewer" : `Show all (${TOOLS.length})`);
+  more.setAttribute("aria-expanded", String(!!state.toolsAll));
+  $("#toolEmpty").hidden = hits.length > 0;
+  const signature = JSON.stringify([shown.map((t) => [t.id, toolSetup(t)]), state.toolsFound]);
+  paintRows(wrap, signature, () => shown.map(toolCard));
+}
+
+// Which known tools are on this Mac. A failed look leaves no dot, never a wrong one.
+async function loadTools() {
+  state.toolsAsked = true;
+  try {
+    state.toolsFound = (await api("/api/tools")).installed || null;
+  } catch (_) {
+    state.toolsFound = null;
+  }
+  paintToolCards();
+}
+
+function wireToolCards() {
+  $("#toolSearch").addEventListener("input", () => {
+    state.toolSearch = $("#toolSearch").value;
+    paintToolCards();
+  });
+  $("#toolMore").addEventListener("click", () => {
+    state.toolsAll = !state.toolsAll;
+    paintToolCards();
+  });
+}

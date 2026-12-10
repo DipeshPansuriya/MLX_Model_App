@@ -139,6 +139,7 @@ function setChatPanel(name, open) {
 function showChatPanel(name) {
   if (name === "history") state.historyShut = false;
   setChatPanel(name, true);
+  if (name === "settings") loadAssistants();
   $(CHAT_PANELS[name][2]).focus();
 }
 
