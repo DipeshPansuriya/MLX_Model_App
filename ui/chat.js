@@ -494,8 +494,10 @@ function addMeta(el, text) {
   el.appendChild(meta);
 }
 
-// `over` sends a given question again (edit, regenerate): {text, attachment, names}.
-async function sendMessage(over) {
+// `given` sends a question again (edit, regenerate): {text, attachment, names}.
+async function sendMessage(given) {
+  // A button or key handler passes its event: only a {text} object is a question to resend.
+  const over = typeof given?.text === "string" ? given : undefined;
   const input = $("#input");
   const text = over ? over.text : input.value.trim();
   if (!text || state.streaming || state.chatBusy || state.chatStatus !== "ready") return;

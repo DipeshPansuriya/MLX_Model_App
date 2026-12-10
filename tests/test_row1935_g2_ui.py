@@ -74,6 +74,18 @@ class TestMessageActions:
         assert out["liveClass"] == [True] * 4
         assert out["regen"] == [True, False]
 
+    def test_the_send_button_still_sends_what_was_typed(self, tmp_path):
+        out = ui(
+            tmp_path,
+            """
+            live();
+            el("#input").value = "typed";
+            await click(el("#sendBtn"));
+            return bodies("/api/chat").map((b) => b.messages[0].content);
+            """,
+        )
+        assert out == ["typed"]
+
     def test_regenerate_cuts_the_saved_chat_then_asks_again_with_the_same_question(self, tmp_path):
         out = ui(
             tmp_path,
