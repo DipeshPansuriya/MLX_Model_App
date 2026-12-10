@@ -47,6 +47,7 @@
   --red-hover: rgba(255, 100, 103, .1);
   --red-border: rgba(255, 100, 103, .35);
   --shadow: 0 8px 30px rgba(0, 0, 0, .4);
+  --scrim: rgba(0, 0, 0, .35);
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius: 10px;
@@ -107,6 +108,7 @@
     --red-hover: rgba(220, 0, 10, .04);
     --red-border: rgba(220, 0, 10, .38);
     --shadow: 0 8px 30px rgba(0, 0, 0, .14);
+    --scrim: rgba(0, 0, 0, .35);
   }
 }
 :root[data-theme="light"] {
@@ -157,6 +159,7 @@
   --red-hover: rgba(220, 0, 10, .04);
   --red-border: rgba(220, 0, 10, .38);
   --shadow: 0 8px 30px rgba(0, 0, 0, .14);
+  --scrim: rgba(0, 0, 0, .35);
 }
 
 * { box-sizing: border-box; }

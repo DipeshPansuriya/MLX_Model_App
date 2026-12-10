@@ -29,7 +29,7 @@
   position: absolute; z-index: 20; top: calc(100% + 8px); left: -12px; min-width: 240px;
   max-width: min(420px, 90vw); margin: 0; padding: 4px; list-style: none;
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow);
 }
 .model-opt {
   padding: 7px 10px; border-radius: 8px; font-size: 13px; cursor: pointer;
@@ -78,7 +78,7 @@
   background: var(--panel); color: var(--text); box-shadow: var(--shadow);
 }
 .search-dialog[open] { display: flex; flex-direction: column; }
-.search-dialog::backdrop { background: rgba(0, 0, 0, .35); }
+.search-dialog::backdrop { background: var(--scrim); }
 .search-field { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
 .search-field input {
   flex: 1 1 auto; min-width: 0; border: 0; background: transparent;
