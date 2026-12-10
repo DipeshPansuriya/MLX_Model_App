@@ -295,7 +295,7 @@ Model weights stay in the Hugging Face cache and logs in `~/.mlx_studio`.
 | `release_manifest.py --check` and `--check --tag v2.0.9` on the working tree, 2026-11-26 after the release | Passed |
 | Section 5 steps for 2.0.9, with real release assets | Run on 2026-11-26; see section 5.3 |
 | Released app installed over `/Applications` (equals the released dmg), 2026-11-26 | `/api/ping` shows `2.0.9`; server through the guard with the 1M model answered a chat; foreign `Origin` and `Host` got 403 |
-| App window and UI clicks, pkg install, DeepSeek Harness end to end | UNVERIFIED |
+| App window and UI clicks (including the 2.0.14 redesign), pkg install, DeepSeek Harness end to end | UNVERIFIED |
 | `--backfill` against real assets (not used for 2.0.9) | UNVERIFIED |
 
 ## 12. Sources read for this file
