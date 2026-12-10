@@ -22,6 +22,10 @@ const state = {
   historySeq: 0,
   openSeq: 0,
   renameId: "",
+  nameKind: "", // what the name form is for: "chat", "folder" or "new-folder"
+  historyMore: new Map(), // chat id to its menu button
+  folders: [], // the chat folders, as the app listed them
+  closedFolders: new Set(), // folders folded shut in the sidebar
   catalog: null,
   search: null,
   aliases: {}, // repo to its saved alias

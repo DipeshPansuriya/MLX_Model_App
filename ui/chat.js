@@ -195,9 +195,9 @@ function addMessage(role, text) {
   return el;
 }
 
-function actionButton(text, label, onClick) {
+function actionButton(text, label, onClick, extra = "") {
   const button = document.createElement("button");
-  button.className = "btn btn-mini btn-ghost";
+  button.className = `btn btn-mini btn-ghost${extra}`;
   button.textContent = text;
   button.setAttribute("type", "button");
   button.setAttribute("aria-label", label);
@@ -216,8 +216,177 @@ function messageActions(el, reply) {
   if (!reply) {
     bar.appendChild(actionButton("Use again", "Use this message again",
       () => reuseMessage(el._raw)));
+    el._edit = actionButton("Edit", "Edit message", () => startEdit(el), " msg-turn");
+    bar.appendChild(el._edit);
+  } else {
+    el._regen = actionButton("Regenerate", "Make this reply again", () => regenerate(el),
+      " msg-turn");
+    el._regen.hidden = true;
+    bar.appendChild(el._regen);
   }
+  bar.appendChild(actionButton("Delete", "Delete this question and reply",
+    () => deleteTurn(el), " msg-turn"));
   el.appendChild(bar);
+}
+
+/* ───────────── change an answered turn ───────────── */
+// A turn is "live" once its reply is in state.messages: only then can it be edited, made
+// again or deleted. `_turn` is that very message object, so its place is found by identity.
+function bindTurn(el, turn, names = []) {
+  el._turn = turn;
+  el._names = names;
+  el.classList.add("msg-live");
+}
+
+// Only the last reply can be made again.
+function refreshRegenerate() {
+  const last = state.messages[state.messages.length - 1];
+  for (const el of $("#messages").children) {
+    if (el._regen) el._regen.hidden = !(el._turn && el._turn === last);
+  }
+}
+
+// The question and reply that message `index` belongs to: the same rule as chat_store.py.
+function exchangeOf(messages, index) {
+  let start = index;
+  if (messages[index].role === "assistant" && index && messages[index - 1].role === "user") {
+    start = index - 1;
+  }
+  let end = start + 1;
+  if (messages[start].role === "user" && messages[end]?.role === "assistant") end += 1;
+  return [start, end];
+}
+
+function turnBusy(needServer) {
+  if (state.streaming || state.chatBusy) {
+    toast(`${REPLY_RUNS} before changing a message.`, true);
+    return true;
+  }
+  if (needServer && state.chatStatus !== "ready") {
+    toast("Start the API server first", true);
+    return true;
+  }
+  return false;
+}
+
+// Takes the exchange of `turn` out of the chat, and everything after it unless `only`.
+// The saved copy goes first, so a refusal leaves the page as it was. Gives the removed
+// messages, or null.
+async function rewind(turn, only = false) {
+  const at = state.messages.indexOf(turn);
+  if (at < 0) {
+    toast("This message can no longer be changed.", true);
+    return null;
+  }
+  const ref = state.chatRef;
+  if (ref) {
+    if (state.unsaved) {
+      toast("This chat has turns that are not saved yet. Send a new message first.", true);
+      return null;
+    }
+    state.chatBusy = true;
+    try {
+      const chat = await api(`/api/chats/${only ? "remove" : "cut"}`, post({
+        id: ref.id, updated: ref.updated, index: at, count: state.messages.length,
+      }));
+      if (state.chatRef !== ref) return null;
+      state.chatRef = { id: chat.id, updated: chat.updated };
+    } catch (err) {
+      toast(`Could not change the chat: ${err.message}`, true);
+      return null;
+    } finally {
+      state.chatBusy = false;
+    }
+  }
+  const [start, end] = exchangeOf(state.messages, at);
+  const gone = state.messages.splice(start, only ? end - start : state.messages.length - start);
+  const shown = [...$("#messages").children];
+  const first = shown.findIndex((el) => gone.includes(el._turn));
+  for (const [place, el] of shown.entries()) {
+    if (only ? gone.includes(el._turn) : place >= first) el.remove();
+  }
+  $("#chatEmpty").hidden = $("#messages").children.length > 0;
+  refreshRegenerate();
+  if (ref) loadHistory();
+  return gone;
+}
+
+async function regenerate(el) {
+  if (turnBusy(true)) return;
+  const at = state.messages.indexOf(el._turn);
+  const asked = state.messages[at - 1];
+  if (at < 1 || at !== state.messages.length - 1 || asked.role !== "user") {
+    return toast("Only the last reply can be made again.", true);
+  }
+  const userEl = [...$("#messages").children].find((m) => m._turn === asked);
+  if (!(await rewind(asked))) return;
+  await sendMessage({ text: asked.content, attachment: asked.attachment,
+    names: userEl?._names || [] });
+}
+
+async function deleteTurn(el) {
+  if (turnBusy(false)) return;
+  if (!confirm("Delete this question and its reply? This cannot be undone.")) return;
+  if (!(await rewind(el._turn, true))) return;
+  (!$("#input").disabled ? $("#input") : $("#searchRowBtn")).focus();
+}
+
+// The question turns into a small editor; sending it again replaces the reply that followed.
+function startEdit(el) {
+  if (turnBusy(true) || el._editing || !el._turn) return;
+  el._editing = true;
+  el.classList.add("msg-editing");
+  const body = el.querySelector(".msg-body");
+  const bar = el.querySelector(".msg-actions");
+  const box = document.createElement("div");
+  box.className = "msg-edit";
+  const area = document.createElement("textarea");
+  area.className = "input msg-edit-input";
+  area.setAttribute("rows", "3");
+  area.setAttribute("aria-label", "Edit message");
+  area.value = el._raw;
+  const buttons = document.createElement("div");
+  buttons.className = "card-actions";
+  const stop = () => {
+    el._editing = false;
+    el.classList.remove("msg-editing");
+    box.remove();
+    body.hidden = false;
+    bar.hidden = false;
+  };
+  const submit = async () => {
+    const text = area.value.trim();
+    if (!text) return toast("The message is empty.", true);
+    if (turnBusy(true)) return;
+    const turn = el._turn;
+    const names = el._names || [];
+    if (!(await rewind(turn))) return;
+    await sendMessage({ text, attachment: turn.attachment, names });
+  };
+  const send = actionButton("Send again", "Send the edited message", submit);
+  send.className = "btn btn-mini btn-primary";
+  const cancel = actionButton("Cancel", "Cancel editing", () => {
+    stop();
+    el._edit.focus();
+  });
+  area.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      stop();
+      el._edit.focus();
+    } else if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.isComposing) {
+      event.preventDefault();
+      submit();
+    }
+  });
+  buttons.appendChild(send);
+  buttons.appendChild(cancel);
+  box.appendChild(area);
+  box.appendChild(buttons);
+  body.hidden = true;
+  bar.hidden = true;
+  el.appendChild(box);
+  area.focus();
 }
 
 // Into the composer, after anything already typed there; nothing is sent.
@@ -325,9 +494,10 @@ function addMeta(el, text) {
   el.appendChild(meta);
 }
 
-async function sendMessage() {
+// `over` sends a given question again (edit, regenerate): {text, attachment, names}.
+async function sendMessage(over) {
   const input = $("#input");
-  const text = input.value.trim();
+  const text = over ? over.text : input.value.trim();
   if (!text || state.streaming || state.chatBusy || state.chatStatus !== "ready") return;
   const repo = $("#chatModelSelect").value;
   const extras = chatExtras();
@@ -342,18 +512,21 @@ async function sendMessage() {
   state.screenKey = state.screenKey ||
     `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
-  input.value = "";
-  input.style.height = "auto";
+  if (!over) {
+    input.value = "";
+    input.style.height = "auto";
+  }
   $("#chatEmpty").hidden = true;
 
   const history = state.messages; // New chat replaces it while a reply is running
   const turn = { role: "user", content: text };
   // typeof: this file also runs alone, without the project panel's script.
-  const attachment = typeof ProjectsUI === "object" && ProjectsUI.take();
+  const attachment = over ? over.attachment
+    : typeof ProjectsUI === "object" && ProjectsUI.take();
   if (attachment) turn.attachment = attachment;
   state.messages.push(turn);
   const userEl = addMessage("user", text);
-  const names = attachment ? ProjectsUI.names() : [];
+  const names = over ? over.names || [] : attachment ? ProjectsUI.names() : [];
   let replied = false;
   setText($("#chatAnnounce"), "Assistant is replying");
 
@@ -454,7 +627,13 @@ async function sendMessage() {
         // or thinking alone, which the model must not take for what it answered.
         unanswered = alone;
         if (answer && !alone) {
-          if (state.messages === history) history.push({ role: "assistant", content: answer });
+          if (state.messages === history) {
+            const reply = { role: "assistant", content: answer };
+            history.push(reply);
+            bindTurn(userEl, turn, names);
+            bindTurn(assistantEl, reply);
+            refreshRegenerate();
+          }
           replied = true;
           addFiles(userEl, names);
         }
@@ -470,7 +649,7 @@ async function sendMessage() {
     const at = state.messages.indexOf(turn);
     if (!replied && at !== -1) state.messages.splice(at, 1);
     // Refused, unreachable or unanswered: the files wait for the next try.
-    if (!replied && typeof ProjectsUI === "object") ProjectsUI.restore();
+    if (!replied && !over && typeof ProjectsUI === "object") ProjectsUI.restore();
     wait.hidden = true;
     body.classList.remove("cursor");
     setText($("#chatAnnounce"),
