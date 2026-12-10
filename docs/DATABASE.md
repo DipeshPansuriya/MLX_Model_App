@@ -39,6 +39,19 @@ memory (the `State` class in `app.py`) and in the files below.
 The cache folder follows `HF_HUB_CACHE`, `HUGGINGFACE_HUB_CACHE`, `HF_HOME` or `XDG_CACHE_HOME`;
 the default is under `~/.cache/huggingface`.
 
+### 2.1 Files of the redesigned UI (2.0.14 source, unreleased)
+
+| What | Where | Content |
+|---|---|---|
+| Chat folders | `~/.mlx_studio/chats/folders.json` | Up to 100 folders (id, name up to 60 characters, created). A chat points to a folder by `folder_id`; a chat also carries `pinned` (up to 50 pinned). Old chat files without these fields open unchanged. A folder file that cannot be read counts as empty and is not rewritten |
+| Port and open-start choice | `~/.mlx_studio/server-prefs.json` | `port`, `open_start` |
+| Own OptiQ key | `~/.mlx_studio/server-own.key` | A key you generated or entered. Private file; never shown, logged or put in an answer |
+| Assistants | `~/.mlx_studio/assistants.json` | Up to 50: id, name, instructions |
+| UI choices and favourites | `~/.mlx_studio/settings.json` | `theme`, `save_history`, `font_size`, `preload_last`, `favourites` (up to 200 model ids) |
+| Open at login | `~/Library/LaunchAgents/com.mlxstudio.app.login-open.plist` | Written only when you switch it on; it opens the window and starts no model |
+| Imported models | the Hugging Face cache, as `local/<name>` | Hard links or copies of `config.json`, `model*.safetensors` and the other files the engines read |
+| Request list of Activity | memory only | Last 200 requests; gone when the app quits. Prompt and reply text are kept only while Save history is on |
+
 ## 3. Retention and permissions
 
 | Topic | Behaviour |
@@ -47,7 +60,7 @@ the default is under `~/.cache/huggingface`.
 | Clear | The activity log clear action removes `activity.log*` only |
 | Permissions | Folders `0700`, files the app writes `0600` ([SECURITY.md](SECURITY.md) section 4.6) |
 | Sensitive content | `server.log` can contain request content ([SECURITY.md](SECURITY.md) section 4.6) |
-| Chat history | Up to 2.0.13 no transcript is written. 2.0.14 saves chats by default (**Save history**); **Temporary** chats are not saved |
+| Chat history | Up to 2.0.13 no transcript is written. 2.0.14 saves chats by default (**Save history**); **Temporary** chats are not saved. Delete removes the file (it is not a secure erase); **Delete all saved chats** is under Settings > General |
 | Budget file reading (unreleased) | The guard accepts only a plain file holding a number above 0 and never follows a link. It uses the lower of this number and the start budget |
 
 ## 4. Migration and backup
