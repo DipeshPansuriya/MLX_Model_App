@@ -290,7 +290,7 @@ all, update check). No answer holds a key, a prompt or a reply except where stat
 | `GET /api/requests` | optional `id` | this app's own chat requests (newest first, last 200) with `tiles`; with `id` one request with `prompt` and `reply` (empty unless Save history is on); 400 id, 404 gone |
 | `POST /api/requests/clear` | `{}` | empties the list and the tiles |
 | `POST /api/models/import` | `path` | `{ok, repo}` with `repo` = `local/<name>`; 400 with the reason (path rules in [SECURITY.md](SECURITY.md)), 500 disk error |
-| `POST /api/models/favourite` | `repo`, `on` (true or false) | the favourites; 400 not a model id, more than 200 |
+| `POST /api/models/favourite` | `repo`, `on` (true or false) | `{ok: true}`; 400 not a model id or more than 200 favourites; the list is in `/api/state` as `favourites` |
 | `GET /api/tools` | - | the tool cards (copy-only text) |
 | `POST /api/update/check` | `{}` | one anonymous request to GitHub's latest release; nothing is downloaded |
 | `GET /api/engines`, `POST /api/engines/install`, `/remove` | see Engine routes | the Engines page |
@@ -302,9 +302,9 @@ all, update check). No answer holds a key, a prompt or a reply except where stat
 | `GET /api/chats` | - | chats, unreadable files, and `folders` (`folders_damaged` when `folders.json` cannot be read: then folder writes are refused) |
 | `POST /api/chats/pin` | `id`, `pinned` | the chat summary; at most 50 pinned |
 | `POST /api/chats/move` | `id`, `folder_id` (null: out of a folder) | the chat summary |
-| `POST /api/chats/cut` | `id`, `updated`, and the turn to cut at | the chat summary; 409 when another window changed the chat. Used by Edit and Regenerate |
-| `POST /api/chats/remove` | `id`, `updated`, the turn | removes one question with its reply; 409 as above |
-| `POST /api/chats/folder-create`, `folder-rename`, `folder-delete` | `name`; `id`, `name`; `id` | the folder; at most 100 folders, names up to 60 characters. Deleting a folder does not delete its chats |
+| `POST /api/chats/cut` | `id`, `updated`, `index`, `count` | cuts saved messages from `index`; the chat summary; 409 when another window changed the chat. Used by Edit and Regenerate |
+| `POST /api/chats/remove` | `id`, `updated`, `index`, `count` | removes messages (the page sends one question with its reply); 409 as above |
+| `POST /api/chats/folder-create`, `folder-rename`, `folder-delete` | `name`; `id`, `name`; `id`, `confirm`: true | the folder, or `{ok: true}` for delete; at most 100 folders, names up to 60 characters. Deleting a folder does not delete its chats |
 
 Old chat files open unchanged (`pinned` false, `folder_id` null). A chat file with a bad
 new field is listed as broken and never rewritten.
