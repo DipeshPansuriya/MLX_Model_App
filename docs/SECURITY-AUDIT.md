@@ -271,6 +271,15 @@ advisory database at audit time; re-run SA-13 on every release.
 | Multi-user macOS scenarios | Single-user product | A threat model for shared Macs |
 | Supply chain of `mlx` itself | Third-party binary wheels | Reproducible builds |
 
+## 8a. Note of 2026-12-10: 2.0.14 source (not part of the 2026-11-24 audit)
+
+This audit covers the code as of 2026-11-24 and was not re-run. Since then the redesign
+added: a model import path (home folder or `/Volumes`, no link out, one checked value;
+see [SECURITY.md](SECURITY.md) section 4.8), replies and other model text drawn from DOM
+calls only, an own OptiQ key that is never shown or logged, and more routes
+([API.md](API.md) section 6d). The import check was changed after a CodeQL path-injection
+finding. A full re-run of `scripts/security_audit.sh` for these routes is not done: UNVERIFIED.
+
 ## 9. Re-audit procedure
 
 ```bash
