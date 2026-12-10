@@ -84,7 +84,7 @@ def test_command_comma_opens_settings_and_the_sidebar(tmp_path):
 
 
 @needs_node
-def test_command_k_opens_the_saved_chats_search(tmp_path):
+def test_command_k_opens_the_search_dialog(tmp_path):
     out = run(
         tmp_path,
         PRELUDE
@@ -92,11 +92,11 @@ def test_command_k_opens_the_saved_chats_search(tmp_path):
         wireShell();
         showView("server");
         const stopped = press("k");
-        return [stopped, state.view, document.querySelector("#historyPanel").hidden,
-          document.activeElement.selector];
+        const dialog = document.querySelector("#searchDialog");
+        return [stopped, "open" in dialog.attrs, document.activeElement.selector];
         """,
     )
-    assert out == [True, "chat", False, "#historyQuery"]
+    assert out == [True, True, "#chatSearchInput"]
 
 
 @needs_node

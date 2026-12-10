@@ -121,7 +121,9 @@ const pick = (size, on = true) => el("#ltSizes").listeners.change(
 
 class TestPage:
     def test_menu_order_and_sections(self):
-        assert re.findall(r'<button class="nav-item[^"]*" data-view="(\w+)"', PAGE) == ORDER
+        assert re.findall(r'<button class="nav-item[^"]*" data-view="(\w+)"', PAGE) == [
+            v for v in ORDER if v != "chat"
+        ]
         for name in ("config", "loadtest"):
             assert f'<section class="view" id="view-{name}"' in PAGE
 

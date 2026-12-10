@@ -25,6 +25,9 @@
     <button type="button" class="rail-tool" id="sideToggle" aria-label="Show or hide the sidebar" title="Show or hide the sidebar" aria-expanded="true" aria-controls="sidebar">
       <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3.5" width="14" height="13" rx="2"/><path d="M8 3.5v13"/></svg>
     </button>
+    <button type="button" class="rail-tool" id="railNewChat" aria-label="New chat" title="New chat">
+      <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11"/></svg>
+    </button>
     <svg class="rail-mark" viewBox="0 0 28 28" aria-hidden="true"><path d="M5 21V7l9 8 9-8v14h-4v-6l-5 4.5-5-4.5v6z"/></svg>
     <button type="button" class="rail-btn" data-section="workspace" aria-label="Workspace" title="Workspace" aria-controls="sidebar">
       <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5h14v9H9l-4 3v-3H3z"/></svg>
@@ -51,23 +54,11 @@
       <button type="button" class="side-row" id="newChatBtn">
         <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg><span>New chat</span>
       </button>
-      <button class="nav-item" data-view="chat">
-        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h7"/></svg><span>Chat</span>
+      <button type="button" class="side-row" id="searchRowBtn" aria-haspopup="dialog" aria-keyshortcuts="Meta+K">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></svg><span>Search</span><kbd class="keycap side-key">&#8984;K</kbd>
       </button>
-      <button type="button" class="side-row" id="historyBtn" aria-expanded="false" aria-controls="historyPanel">
-        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M10 6.5V10l2.5 2"/></svg><span>Saved chats</span>
-      </button>
-
-      <div class="chat-history" id="historyPanel" role="region" aria-labelledby="historyTitle" hidden>
-        <div class="panel-head">
-          <span id="historyTitle">Saved chats</span>
-          <button class="btn btn-mini btn-ghost" type="button" id="historyClose">Close</button>
-        </div>
-        <div class="history-search" role="search">
-          <input type="search" class="input" id="historyQuery" maxlength="200" aria-label="Search saved chats" placeholder="Search titles and messages" autocomplete="off" />
-          <button class="btn btn-mini" type="button" id="historySearchBtn">Search</button>
-          <button class="btn btn-mini btn-ghost" type="button" id="historyClear">Show all</button>
-        </div>
+      <h3 class="side-sub">Chats</h3>
+      <div class="chat-history" id="historyPanel" role="region" aria-label="Saved chats">
         <p class="hint" id="historyStatus" role="status"></p>
         <div class="setting" id="renameForm" role="group" aria-label="Rename chat" hidden>
           <label for="renameInput">New title</label>
@@ -80,14 +71,6 @@
         </div>
         <ul class="history-list" id="historyList" aria-label="Saved chats"></ul>
         <ul class="history-list" id="historyBroken" aria-label="Chat files that cannot be read"></ul>
-        <label class="check">
-          <input type="checkbox" role="switch" id="historySave" aria-describedby="historyNote" checked />
-          <span>Save history</span>
-        </label>
-        <p class="hint" id="historyNote">Saved chats are kept as plain text on this Mac, so anyone who can read your files can read them. Delete removes the file; it is not a secure erase.</p>
-        <div class="card-actions">
-          <button class="btn btn-mini btn-danger" type="button" id="historyDeleteAll">Delete all chats</button>
-        </div>
       </div>
     </div>
     <div class="side-group" data-section="server" role="group" aria-label="Server">
@@ -1170,6 +1153,23 @@
         <div class="set-card">
           <div class="set-row">
             <div class="set-text">
+              <label class="set-title" for="historySave">Save chat history</label>
+              <p class="set-help" id="historyNote">Saved chats are kept as plain text on this Mac, so anyone who can read your files can read them. Delete removes the file; it is not a secure erase.</p>
+            </div>
+            <input type="checkbox" role="switch" id="historySave" aria-describedby="historyNote" checked />
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Delete all saved chats</div>
+              <p class="set-help">Removes every chat file. This cannot be undone.</p>
+            </div>
+            <button class="btn btn-mini btn-danger" type="button" id="historyDeleteAll">Delete all chats</button>
+          </div>
+        </div>
+
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
               <div class="set-title">Project and help</div>
               <p class="set-help">These open in your browser only when you press them.</p>
             </div>
@@ -1421,6 +1421,16 @@
   </main>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
+<dialog class="search-dialog" id="searchDialog" aria-labelledby="searchTitle">
+  <h2 class="sr-only" id="searchTitle">Search saved chats</h2>
+  <div class="search-field">
+    <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></svg>
+    <input type="text" id="chatSearchInput" role="combobox" aria-expanded="true" aria-controls="chatSearchResults" aria-autocomplete="list" aria-label="Search titles and messages" placeholder="Search titles and messages" maxlength="200" autocomplete="off" spellcheck="false" />
+    <kbd class="keycap">Esc</kbd>
+  </div>
+  <ul class="search-results" id="chatSearchResults" role="listbox" aria-label="Saved chats"></ul>
+  <p class="hint search-status" id="chatSearchStatus" role="status"></p>
+</dialog>
 <script src="/download.js"></script>
 <script src="/features.js"></script>
 <script src="/core.js"></script>

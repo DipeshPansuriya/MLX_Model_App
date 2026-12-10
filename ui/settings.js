@@ -283,7 +283,7 @@ const SHORTCUTS = [
   { key: "b", label: "Show or hide the sidebar", caps: [CMD, "B"],
     run() { setSidebar($("#sidebar").hidden); } },
   { key: "k", label: "Search saved chats", caps: [CMD, "K"],
-    run() { openSection("workspace"); showView("chat"); showChatPanel("history"); } },
+    run() { toggleSearch(); } },
   { key: ",", label: "Open settings", caps: [CMD, ","],
     run() { openSection("settings"); } },
 ];

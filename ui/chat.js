@@ -361,7 +361,7 @@ async function sendMessage() {
             if (data.save_error) setText($("#chatSaveError"), data.save_error);
           }
         }
-        if (data.chat && !$("#historyPanel").hidden) loadHistory();
+        if (data.chat) loadHistory();
         // A turn with no answer is dropped below, like a failed one: an empty reply,
         // or thinking alone, which the model must not take for what it answered.
         unanswered = alone;

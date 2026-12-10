@@ -12,34 +12,60 @@
 .btn-icon { width: 28px; min-width: 28px; padding: 0; display: grid; place-items: center; }
 #view-chat .topbar { flex-wrap: wrap; row-gap: 8px; }
 
-/* Saved chats, in the sidebar. */
-.chat-history { padding: 8px 0 0; }
-/* The "Saved chats" row opens and closes the list; its own head would repeat it. */
-.chat-history .panel-head { display: none; }
-.chat-history > .check { margin: 0 4px; }
-.chat-history .hint { margin: 6px 8px; font-size: 11px; }
+/* Saved chats, in the sidebar: always listed under Workspace. */
+.chat-history { padding: 0; }
+.chat-history .hint { margin: 4px 8px; font-size: 11px; }
 .chat-history .hint:empty { margin: 0; }
 .chat-history .card-actions, .chat-history .setting { margin: 8px 4px; }
-.history-search { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 4px 0; }
-.history-search .input { flex: 1 1 100%; min-width: 0; }
-.history-list { list-style: none; margin: 8px 0; padding: 0; }
+.history-list { list-style: none; margin: 0; padding: 0; }
 .history-list:empty { display: none; }
 .history-row {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px;
-  padding: 5px 8px; border-radius: var(--radius-md);
+  position: relative; display: flex; flex-direction: column; gap: 1px;
+  padding: 4px 8px; border-radius: var(--radius-md);
 }
 .history-row:hover, .history-row:focus-within { background: var(--panel-2); }
 .history-row:has([aria-current="true"]) { background: var(--select); }
 .history-open {
-  flex: 1 1 100%; min-width: 0; padding: 2px 0; border: 0; background: transparent;
+  min-width: 0; padding: 2px 0; border: 0; background: transparent;
   color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
-  overflow-wrap: anywhere;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .history-open[aria-current="true"] { font-weight: 600; }
-.history-meta { flex: 1 1 100%; font-size: 10.5px; color: var(--text); opacity: .8; }
-.history-row .btn { opacity: 0; }
+.history-meta {
+  font-size: 10.5px; color: var(--text-2);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* Rename and Delete sit over the right end of the row while it is hovered or focused. */
+.history-row .btn { position: absolute; right: 4px; bottom: 3px; opacity: 0; }
+.history-row .btn + .btn { right: 62px; }
 .history-row:hover .btn, .history-row:focus-within .btn, .history-row:has(.history-broken) .btn { opacity: 1; }
-.history-broken { flex: 1 1 100%; font-size: 12px; color: var(--red-text); overflow-wrap: anywhere; }
+.history-broken { font-size: 12px; color: var(--red-text); overflow-wrap: anywhere; padding-right: 60px; }
+.side-key { margin-left: auto; height: 20px; min-width: 0; padding: 0 6px; font-size: 11px; color: var(--text-2); }
+
+/* The search dialog (Cmd+K): a centred overlay. */
+.search-dialog {
+  width: min(560px, 92%); max-height: min(480px, 70%);
+  margin: 96px auto 0; padding: 0; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 16px;
+  background: var(--panel); color: var(--text); box-shadow: var(--shadow);
+}
+.search-dialog[open] { display: flex; flex-direction: column; }
+.search-dialog::backdrop { background: rgba(0, 0, 0, .35); }
+.search-field { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.search-field input {
+  flex: 1 1 auto; min-width: 0; border: 0; background: transparent;
+  color: var(--text); font: inherit; font-size: 14px;
+}
+.search-field input:focus-visible { outline: none; }
+.search-results { list-style: none; margin: 0; padding: 6px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.search-results:empty { display: none; }
+.search-item { display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+.search-item:hover { background: var(--panel-2); }
+.search-item[aria-selected="true"] { background: var(--select); }
+.search-title { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-meta { font-size: 11px; color: var(--text-2); }
+.search-status { margin: 0; padding: 8px 14px; font-size: 11.5px; }
+.search-status:empty { display: none; }
 
 /* This chat's settings: a sheet over the right side. */
 .chat-sheet {
@@ -47,7 +73,7 @@
   width: 320px; max-width: calc(100% - 16px); overflow-y: auto; margin: 0;
   box-shadow: var(--shadow);
 }
-.chat-sheet[hidden], #historyPanel[hidden], #renameForm[hidden] { display: none; }
+.chat-sheet[hidden], #renameForm[hidden] { display: none; }
 .chat-sheet .settings-grid { grid-template-columns: 1fr; }
 .chat-system { max-width: none; }
 #chatSystem { width: 100%; resize: vertical; font: inherit; }

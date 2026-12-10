@@ -9,7 +9,6 @@ const CHAT_SETTINGS = [
 ];
 // button, panel, what takes the focus
 const CHAT_PANELS = {
-  history: ["#historyBtn", "#historyPanel", "#historyQuery"],
   settings: ["#chatSettingsBtn", "#chatSettingsPanel", "#chatSystem"],
 };
 const REPLY_RUNS = "Wait for the reply to end, or press Stop,";
@@ -80,7 +79,7 @@ function paintSaveState() {
   setText($("#chatSaveState"), $("#chatTemporary").checked
     ? "Temporary chat: nothing is saved."
     : state.saveHistory === "off"
-      ? "Saving is off: nothing new is saved. Turn Save history on under History."
+      ? "Saving is off: nothing new is saved. Turn Save history on under Settings, General."
       : state.chatRef ? (state.unsaved
         ? "Not saved yet: the next reply also saves the missing turns." : "Saved chat.")
         : state.messages.length ? "Not saved yet: the next reply saves this whole chat."
@@ -125,19 +124,14 @@ function newChat() {
   paintSaveState();
 }
 
-// name is "history" (in the sidebar) or "settings" (the sheet); each stands alone.
+// name is "settings" (the sheet at the right of the chat).
 function setChatPanel(name, open) {
   const [button, panel] = CHAT_PANELS[name];
   $(panel).hidden = !open;
   $(button).setAttribute("aria-expanded", String(open));
-  if (open && name === "history") {
-    hideRename();
-    loadHistory();
-  }
 }
 
 function showChatPanel(name) {
-  if (name === "history") state.historyShut = false;
   setChatPanel(name, true);
   if (name === "settings") loadAssistants();
   $(CHAT_PANELS[name][2]).focus();
@@ -145,15 +139,12 @@ function showChatPanel(name) {
 
 // Closed by the user: the focus goes back to the button that opened it.
 function closeChatPanel(name) {
-  if (name === "history") state.historyShut = true;
   setChatPanel(name, false);
   $(CHAT_PANELS[name][0]).focus();
 }
 
-// The list comes with the chat screen, unless it was closed. The focus stays put.
-function peekHistory() {
-  if (!state.historyShut && $("#historyPanel").hidden) setChatPanel("history", true);
-}
+// The list is part of the sidebar: it is read when the chat screen comes up.
+const peekHistory = () => loadHistory();
 
 const historyStatus = (text) => setText($("#historyStatus"), text);
 
@@ -204,17 +195,14 @@ function brokenRow({ id, reason }) {
 
 async function loadHistory() {
   const seq = ++state.historySeq;
-  const query = $("#historyQuery").value.trim();
   try {
-    const { chats, broken } = await (query
-      ? api("/api/chats/search", post({ query })) : api("/api/chats"));
+    const { chats, broken } = await api("/api/chats");
     if (seq !== state.historySeq) return;
     state.historyRows = new Map();
     $("#historyList").replaceChildren(...chats.map(historyRow));
     $("#historyBroken").replaceChildren(...broken.map(brokenRow));
     historyStatus([
-      chats.length ? `${chats.length} saved chat(s)${query ? " match the search" : ""}.`
-        : query ? "No saved chat matches the search." : "No saved chats yet.",
+      chats.length ? "" : "No saved chats yet.",
       broken.length ? `${broken.length} file(s) cannot be read.` : "",
     ].filter(Boolean).join(" "));
   } catch (err) {
@@ -253,12 +241,12 @@ async function openChat(id) {
   setText($("#chatSaveError"), "");
   paintSaveState();
   setChatPanel("settings", false);
-  if (!$("#historyPanel").hidden) loadHistory();
+  loadHistory();
   const carries = chat.messages.some((m) => m.files?.length);
   setText($("#chatAnnounce"), `Opened chat: ${chat.title}` + (carries
     ? ". Its attached files are sent again with your next message." : ""));
   const input = $("#input");
-  (input.disabled ? $("#historyBtn") : input).focus();
+  (input.disabled ? $("#searchRowBtn") : input).focus();
 }
 
 function openRename(chat) {
@@ -277,7 +265,7 @@ function hideRename() {
 function closeRename() {
   const id = state.renameId;
   hideRename();
-  (state.historyRows.get(id) || $("#historyQuery")).focus();
+  (state.historyRows.get(id) || $("#searchRowBtn")).focus();
 }
 
 async function saveTitle() {
@@ -303,12 +291,12 @@ async function deleteChat(id, name) {
   if (state.chatRef?.id === id) newChat();
   if (state.renameId === id) hideRename();
   await loadHistory();
-  $("#historyQuery").focus(); // the button that was pressed is gone
+  $("#searchRowBtn").focus(); // the button that was pressed is gone
 }
 
 async function deleteAllChats() {
   // A running reply would be saved again right after.
-  if (state.streaming) return historyStatus(`${REPLY_RUNS} before deleting all chats.`);
+  if (state.streaming) return toast(`${REPLY_RUNS} before deleting all chats.`, true);
   if (!confirm("Delete every saved chat? This cannot be undone, and it is not a secure erase.")) {
     return;
   }
@@ -316,7 +304,7 @@ async function deleteAllChats() {
   try {
     result = await api("/api/chats/delete-all", post({ confirm: true }));
   } catch (err) {
-    return historyStatus(`Could not delete: ${err.message}`);
+    return toast(`Could not delete: ${err.message}`, true);
   }
   if (state.chatRef) newChat();
   hideRename();
@@ -327,19 +315,21 @@ async function deleteAllChats() {
 }
 
 function wireSavedChats() {
-  for (const [name, [button, panel]] of Object.entries(CHAT_PANELS)) {
-    $(button).addEventListener("click", () => {
-      if ($(panel).hidden) showChatPanel(name);
-      else closeChatPanel(name);
-    });
-    $(panel).addEventListener("keydown", (e) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      if (name === "history" && state.renameId) closeRename();
-      else closeChatPanel(name);
-    });
-  }
-  $("#historyClose").addEventListener("click", () => closeChatPanel("history"));
+  const [button, panel] = CHAT_PANELS.settings;
+  $(button).addEventListener("click", () => {
+    if ($(panel).hidden) showChatPanel("settings");
+    else closeChatPanel("settings");
+  });
+  $(panel).addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    closeChatPanel("settings");
+  });
+  $("#renameForm").addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    closeRename();
+  });
   $("#chatSettingsClose").addEventListener("click", () => closeChatPanel("settings"));
   // Switching starts a new chat, so no temporary message is ever saved afterwards.
   $("#chatTemporary").addEventListener("change", () => {
@@ -359,15 +349,149 @@ function wireSavedChats() {
       });
     }
   };
-  act("#historySearchBtn", loadHistory, "#historyQuery");
   act("#renameSaveBtn", saveTitle, "#renameInput");
   act("#chatSettingsSave", saveChatSettings, ...CHAT_SETTINGS.map(([field]) => field));
-  $("#historyClear").addEventListener("click", () => {
-    $("#historyQuery").value = "";
-    $("#historyQuery").focus();
-    loadHistory();
-  });
   $("#renameCancel").addEventListener("click", closeRename);
   $("#historyDeleteAll").addEventListener("click", deleteAllChats);
+  wireSearch();
 }
 
+/* ───────────── search dialog (Cmd+K) ───────────── */
+// Results are drawn with DOM calls only; a title or file name is never markup.
+const SEARCH_WAIT = 180;
+const search = { opener: null, seq: 0, timer: 0, items: [], at: -1, open: false };
+
+function showDialog(dialog) {
+  if (typeof dialog.showModal === "function") dialog.showModal();
+  else dialog.setAttribute("open", "");
+}
+
+function hideDialog(dialog) {
+  if (typeof dialog.close === "function") dialog.close();
+  else dialog.removeAttribute("open");
+}
+
+function searchItem(chat, index) {
+  const li = textNode("li", "search-item");
+  li.setAttribute("id", `searchItem${index}`);
+  li.setAttribute("role", "option");
+  li.setAttribute("aria-selected", "false");
+  li.appendChild(textNode("span", "search-title", chat.title));
+  li.appendChild(textNode("span", "search-meta", [
+    new Date(chat.updated).toLocaleDateString(),
+    `${chat.count} messages`,
+    chat.model ? displayName(chat.model) : "",
+  ].filter(Boolean).join(" · ")));
+  li.addEventListener("click", () => chooseSearchItem(index));
+  return li;
+}
+
+// Marks one result as the active one; the field keeps the focus.
+function pointSearch(at) {
+  search.at = search.items.length ? (at + search.items.length) % search.items.length : -1;
+  const list = $("#chatSearchResults").children;
+  list.forEach((li, i) => li.setAttribute("aria-selected", String(i === search.at)));
+  const input = $("#chatSearchInput");
+  if (search.at < 0) input.removeAttribute("aria-activedescendant");
+  else {
+    input.setAttribute("aria-activedescendant", list[search.at].getAttribute("id"));
+    list[search.at].scrollIntoView?.({ block: "nearest" });
+  }
+}
+
+async function runSearch() {
+  const seq = ++search.seq;
+  const query = $("#chatSearchInput").value.trim();
+  const status = (text) => setText($("#chatSearchStatus"), text);
+  try {
+    const { chats } = await (query
+      ? api("/api/chats/search", post({ query })) : api("/api/chats"));
+    if (seq !== search.seq || !search.open) return;
+    search.items = chats;
+    $("#chatSearchResults").replaceChildren(...chats.map(searchItem));
+    pointSearch(chats.length ? 0 : -1);
+    status(chats.length ? `${chats.length} chat(s).`
+      : query ? "No saved chat matches the search." : "No saved chats yet.");
+  } catch (err) {
+    if (seq === search.seq) status(`Could not read the saved chats: ${err.message}`);
+  }
+}
+
+function openSearch() {
+  if (search.open) return;
+  search.open = true;
+  search.opener = document.activeElement;
+  $("#chatSearchInput").value = "";
+  search.items = [];
+  $("#chatSearchResults").replaceChildren();
+  setText($("#chatSearchStatus"), "");
+  showDialog($("#searchDialog"));
+  $("#chatSearchInput").focus();
+  runSearch();
+}
+
+function closeSearch() {
+  if (!search.open) return;
+  search.open = false;
+  search.seq += 1;
+  clearTimeout(search.timer);
+  hideDialog($("#searchDialog"));
+  // The button that opened it, or the search row if that is gone.
+  const back = search.opener && search.opener !== document.body ? search.opener : $("#searchRowBtn");
+  search.opener = null;
+  back.focus();
+}
+
+function toggleSearch() {
+  if (search.open) closeSearch();
+  else openSearch();
+}
+
+function chooseSearchItem(index) {
+  const chat = search.items[index];
+  if (!chat) return;
+  // The chat is opened from the chat screen; the focus then moves to the message box.
+  search.opener = null;
+  closeSearch();
+  showView("chat");
+  openChat(chat.id);
+}
+
+function wireSearch() {
+  const dialog = $("#searchDialog");
+  const input = $("#chatSearchInput");
+  $("#searchRowBtn").addEventListener("click", openSearch);
+  input.addEventListener("input", () => {
+    clearTimeout(search.timer);
+    search.timer = setTimeout(runSearch, SEARCH_WAIT);
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.isComposing) return;
+    const move = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (move) {
+      e.preventDefault();
+      pointSearch(search.at + move);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      chooseSearchItem(search.at);
+    } else if (e.key === "Tab") {
+      // The field is the one stop inside the dialog.
+      e.preventDefault();
+      input.focus();
+    }
+  });
+  dialog.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    closeSearch();
+  });
+  // The browser's own Esc closes a dialog without our focus return.
+  dialog.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    closeSearch();
+  });
+  // A click on the dim area, which is the dialog itself, closes it.
+  dialog.addEventListener("click", (e) => {
+    if (e.target === dialog) closeSearch();
+  });
+}

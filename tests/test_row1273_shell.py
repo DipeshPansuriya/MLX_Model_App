@@ -38,7 +38,9 @@ def test_every_view_has_one_row_in_its_section():
         name: re.findall(r'<button class="nav-item[^"]*" data-view="(\w+)"', body)
         for name, body in zip(groups[::2], groups[1::2], strict=True)
     }
-    assert found == SECTIONS
+    # The chat screen has no row of its own: New chat and the saved chats open it.
+    assert found == {**SECTIONS, "workspace": []}
+    assert 'id="newChatBtn"' in SIDEBAR and 'id="historyList"' in SIDEBAR
 
 
 def test_the_sidebar_rows_are_named_as_in_the_spec():

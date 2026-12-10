@@ -18,7 +18,7 @@ const state = {
   chatBusy: false, // its settings are being saved
   saveHistory: "on",
   historySaving: 0,
-  historyRows: new Map(), historyShut: false,
+  historyRows: new Map(),
   historySeq: 0,
   openSeq: 0,
   renameId: "",

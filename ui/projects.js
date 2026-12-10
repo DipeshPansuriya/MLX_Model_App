@@ -65,7 +65,7 @@ const ProjectsUI = (() => {
     const focused = !held && document.activeElement === button;
     button.hidden = !held;
     // A control that hides itself drops the focus to the page.
-    if (focused) ($("#input").disabled ? $("#historyBtn") : $("#input")).focus();
+    if (focused) ($("#input").disabled ? $("#searchRowBtn") : $("#input")).focus();
   }
 
   async function load() {

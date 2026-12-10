@@ -15,7 +15,7 @@ def between(start: str, end: str) -> str:
 
 def test_saved_chats_live_in_the_workspace_sidebar():
     group = between('data-section="workspace" role="group"', 'data-section="server" role="group"')
-    for part in ("newChatBtn", "historyBtn", "historyPanel", "historyList", "historyDeleteAll"):
+    for part in ("newChatBtn", "searchRowBtn", "historyPanel", "historyList"):
         assert f'id="{part}"' in group
 
 
@@ -91,14 +91,12 @@ def test_the_chat_view_lists_saved_chats_without_taking_the_focus(tmp_path):
         el("#input").focus();
         showView("chat");
         await new Promise((done) => setTimeout(done, 20));
-        const first = [el("#historyPanel").hidden, el("#historyBtn").attrs["aria-expanded"],
-          document.activeElement.selector, el("#historyList").children.length];
-        await click(el("#historyBtn"));
-        showView("server"); showView("chat");
-        return [first, el("#historyPanel").hidden];
+        const first = [el("#historyPanel").hidden, document.activeElement.selector,
+          el("#historyList").children.length];
+        return first;
         """,
     )
-    assert out == [[False, "true", "#input", 1], True]
+    assert out == [False, "#input", 1]
 
 
 @needs_node

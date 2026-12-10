@@ -20,7 +20,7 @@ await press($$$("#projectAttach"));
 $$$("#input").disabled = true;
 button.focus();
 await press(button);
-const off = document.activeElement === $$$("#historyBtn");
+const off = document.activeElement === $$$("#searchRowBtn");
 await press($$$("#projectAttach"));
 $$$("#projectChoose").focus();
 ProjectsUI.detach();
