@@ -37,7 +37,6 @@ jobs:
 
       - name: Collect findings
         id: collect
-        continue-on-error: true
         run: |
           set +e
           {
@@ -82,7 +81,7 @@ jobs:
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
-          git fetch --no-tags origin "$BASE_REF" --depth=1 || true
+          git fetch --no-tags origin "$BASE_REF" --depth=1
           {
             echo ""
             echo "### Changed files"
