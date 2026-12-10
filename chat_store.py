@@ -37,6 +37,12 @@ CHAT_NAME = re.compile(r"([0-9a-f]{32})\.json")
 LEFTOVER_NAME = re.compile(r"\.([0-9a-f]{32})\.json\..*\.tmp")
 MESSAGE_KEYS = frozenset({"role", "content", "thinking", "stats", "stopped", "ts", "files"})
 FILE_KEYS = frozenset({"path", "sha256", "size", "text"})
+FOLDERS_FILE = "folders.json"
+MAX_FOLDERS = 100
+FOLDER_NAME_MAX = 60
+MAX_FOLDERS_BYTES = 256 * 1024
+MAX_PINNED = 50
+FOLDER_KEYS = frozenset({"id", "name", "created"})
 STATS_MAX = 20
 STAT_TEXT_MAX = 100
 # One writer at a time, whichever store object it comes through.
@@ -169,6 +175,40 @@ def _project(value) -> str | None:
     raise Invalid("unknown project id")
 
 
+def _flag(value, what: str) -> bool:
+    if type(value) is not bool:
+        raise Invalid(f"{what} must be true or false")
+    return value
+
+
+def _folder_ref(value) -> str | None:
+    """A folder id, or None. Only the shape is checked: the folder may be gone."""
+    if value is None or (isinstance(value, str) and ID_PATTERN.fullmatch(value)):
+        return value
+    raise NotFound("no such folder")
+
+
+def _folder_name(value) -> str:
+    name = " ".join(_text(value, "the folder name").split())
+    if not name or len(name) > FOLDER_NAME_MAX:
+        raise Invalid(f"the folder name must have 1 to {FOLDER_NAME_MAX} characters")
+    if any(ord(char) < 32 or ord(char) == 127 for char in name):
+        raise Invalid("the folder name holds a character that is not allowed")
+    return name
+
+
+def _folder(value) -> dict:
+    if not isinstance(value, dict) or set(value) != FOLDER_KEYS:
+        raise Invalid("a folder needs " + ", ".join(sorted(FOLDER_KEYS)))
+    if not (isinstance(value["id"], str) and ID_PATTERN.fullmatch(value["id"])):
+        raise Invalid("a folder has an unusable id")
+    return {
+        "id": value["id"],
+        "name": _folder_name(value["name"]),
+        "created": _whole(value["created"], "a folder time"),
+    }
+
+
 def _settings(value) -> dict:
     if not isinstance(value, dict) or not set(value) <= set(SETTING_RANGES):
         raise Invalid("chat settings may hold only " + ", ".join(SETTING_RANGES))
@@ -270,13 +310,16 @@ def _from_file(data: bytes, chat_id: str) -> dict:
             "system": _text(record["system"], "the system prompt", SYSTEM_MAX_CHARS),
             "settings": _settings(record["settings"]),
             "messages": _messages(record["messages"], None),
+            # Added later: an older file has neither, and is read as unpinned and unfiled.
+            "pinned": _flag(record.get("pinned", False), "pinned"),
+            "folder_id": _folder_ref(record.get("folder_id")),
         }
-    except (ValueError, KeyError, TypeError, RecursionError, Invalid):
+    except (ValueError, KeyError, TypeError, RecursionError, ChatError):
         raise Broken("this chat file cannot be read") from None
 
 
 def _summary(chat: dict) -> dict:
-    keys = ("id", "title", "created", "updated", "model", "project_id")
+    keys = ("id", "title", "created", "updated", "model", "project_id", "pinned", "folder_id")
     return {**{key: chat[key] for key in keys}, "count": len(chat["messages"])}
 
 
@@ -294,6 +337,17 @@ def _unheld(saved: list[dict], screen: list[dict]) -> list[dict]:
         if held < len(screen) - 2 and _turn(saved[at : at + 2]) == _turn(screen[held : held + 2]):
             held += 2
     return screen[held:]
+
+
+def _exchange(messages: list[dict], index: int) -> tuple[int, int]:
+    """``(start, end)`` of the question and reply that message ``index`` belongs to."""
+    start = index
+    if messages[index]["role"] == "assistant" and index and messages[index - 1]["role"] == "user":
+        start = index - 1
+    end = start + 1
+    if messages[start]["role"] == "user" and end < len(messages):
+        end += messages[end]["role"] == "assistant"
+    return start, end
 
 
 # --------------------------------------------------------------------------- #
@@ -375,6 +429,8 @@ class ChatStore:
             "system": _text(system, "the system prompt", SYSTEM_MAX_CHARS),
             "settings": _settings({} if settings is None else settings),
             "messages": kept,
+            "pinned": False,
+            "folder_id": None,
         }
         with WRITE_LOCK:
             return self._write(chat)
@@ -533,3 +589,144 @@ class ChatStore:
                 else:
                     deleted += bool(chat)
         return {"deleted": deleted, "failed": failed}
+
+    # ----------------------------------------------------------------------- #
+    # Pinned chats, turns and folders. ``updated`` stays where a reply being
+    # written could still be saved, except when turns are cut.
+    # ----------------------------------------------------------------------- #
+    def pin(self, chat_id: str, pinned) -> dict:
+        _flag(pinned, "pinned")
+        with WRITE_LOCK:
+            chat = self.get(chat_id)
+            if pinned and not chat["pinned"]:
+                held = sum(1 for other in self._scan("")["chats"] if other["pinned"])
+                if held >= MAX_PINNED:
+                    raise Invalid(f"at most {MAX_PINNED} chats can be pinned")
+            return self._write({**chat, "pinned": pinned})
+
+    def _cut(self, chat_id, updated, index, count, rest: bool) -> dict:
+        if type(index) is not int or type(count) is not int or index < 0 or count < 0:
+            raise Invalid("index and count must be whole numbers")
+        with WRITE_LOCK:
+            chat = self._current(chat_id, updated)
+            held = chat["messages"]
+            if count != len(held):
+                raise Stale("this chat was changed in another window: open it again")
+            if index >= len(held):
+                raise Invalid("there is no such message")
+            start, end = _exchange(held, index)
+            kept = held[:start] if rest else held[:start] + held[end:]
+            changed = {**chat, "messages": kept, "updated": max(_now_ms(), updated + 1)}
+            return self._write(changed)
+
+    def cut(self, chat_id: str, updated: int, *, index: int, count: int) -> dict:
+        """Drop the question and reply at ``index`` and every turn after them."""
+        return self._cut(chat_id, updated, index, count, True)
+
+    def remove(self, chat_id: str, updated: int, *, index: int, count: int) -> dict:
+        """Drop the one question and reply at ``index``."""
+        return self._cut(chat_id, updated, index, count, False)
+
+    def _read_folders(self) -> tuple[list[dict], bool]:
+        """``(folders, damaged)``. A file that cannot be read is empty, and left as it is."""
+        if not self._there():
+            return [], False
+        try:
+            data = read_regular(self.folder / FOLDERS_FILE, MAX_FOLDERS_BYTES)
+        except FileNotFoundError:
+            return [], False
+        except OSError:
+            return [], True
+        try:
+            record = json.loads(data.decode("utf-8"))
+            if record["v"] != FORMAT or not isinstance(record["folders"], list):
+                raise Invalid("not a folders file")
+            if len(record["folders"]) > MAX_FOLDERS:
+                raise Invalid("too many folders")
+            folders = [_folder(item) for item in record["folders"]]
+            if len({item["id"] for item in folders}) != len(folders):
+                raise Invalid("a folder id is repeated")
+        except (ValueError, KeyError, TypeError, RecursionError, ChatError):
+            return [], True
+        return folders, False
+
+    def folders(self) -> dict:
+        folders, damaged = self._read_folders()
+        return {"folders": folders, "damaged": damaged}
+
+    def _folders_to_change(self) -> list[dict]:
+        folders, damaged = self._read_folders()
+        if damaged:
+            raise Broken("the folders file cannot be read; it was left as it is")
+        return folders
+
+    def _save_folders(self, folders: list[dict]) -> None:
+        data = json.dumps({"v": FORMAT, "folders": folders}, ensure_ascii=False).encode("utf-8")
+        self._there(create=True)
+        try:
+            write_private(self.folder / FOLDERS_FILE, data)
+        except OSError:
+            raise Unavailable("the folders could not be saved") from None
+
+    @staticmethod
+    def _known(folder_id, folders: list[dict]) -> dict:
+        found = {item["id"]: item for item in folders}
+        if not (isinstance(folder_id, str) and ID_PATTERN.fullmatch(folder_id)):
+            raise NotFound("no such folder")
+        if folder_id not in found:
+            raise NotFound("no such folder")
+        return found[folder_id]
+
+    def folder_create(self, name) -> dict:
+        name = _folder_name(name)
+        with WRITE_LOCK:
+            folders = self._folders_to_change()
+            if len(folders) >= MAX_FOLDERS:
+                raise Invalid(f"there can be at most {MAX_FOLDERS} folders")
+            if any(item["name"].casefold() == name.casefold() for item in folders):
+                raise Invalid("a folder with that name already exists")
+            made = {"id": secrets.token_hex(16), "name": name, "created": _now_ms()}
+            self._save_folders([*folders, made])
+            return made
+
+    def folder_rename(self, folder_id, name) -> dict:
+        name = _folder_name(name)
+        _folder_ref(folder_id)
+        with WRITE_LOCK:
+            folders = self._folders_to_change()
+            target = self._known(folder_id, folders)
+            if any(
+                item["id"] != folder_id and item["name"].casefold() == name.casefold()
+                for item in folders
+            ):
+                raise Invalid("a folder with that name already exists")
+            renamed = {**target, "name": name}
+            self._save_folders([renamed if item["id"] == folder_id else item for item in folders])
+            return renamed
+
+    def folder_delete(self, folder_id) -> None:
+        """Remove a folder; its chats are kept and become unfiled."""
+        _folder_ref(folder_id)
+        with WRITE_LOCK:
+            folders = self._folders_to_change()
+            self._known(folder_id, folders)
+            self._save_folders([item for item in folders if item["id"] != folder_id])
+            # The folder is gone first: a chat left pointing at it is shown unfiled.
+            for name in self._names():
+                if not (match := CHAT_NAME.fullmatch(name)):
+                    continue
+                try:
+                    chat = self.get(match[1])
+                    if chat["folder_id"] == folder_id:
+                        self._write({**chat, "folder_id": None})
+                except ChatError:
+                    continue
+
+    def move(self, chat_id: str, folder_id) -> dict:
+        """Put a chat into a folder, or (``None``) take it out."""
+        _folder_ref(folder_id)
+        with WRITE_LOCK:
+            chat = self.get(chat_id)
+            if folder_id is not None:
+                self._known(folder_id, self._folders_to_change())
+            return self._write({**chat, "folder_id": folder_id})
