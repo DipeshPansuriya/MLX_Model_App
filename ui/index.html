@@ -168,8 +168,15 @@
         <div class="topbar-left">
           <div class="model-pill">
             <span class="state" id="chatState" role="status"><span class="dot dot-warn"></span>Checking…</span>
-            <label class="sr-only" for="chatModelSelect">Model</label>
-            <select id="chatModelSelect" class="select chat-model" disabled><option value="">No model served</option></select>
+            <div class="model-pick" id="chatModelPick">
+              <button class="model-btn" type="button" id="chatModelBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="chatModelMenu" aria-label="Model" disabled>
+                <span class="dot dot-warn" id="chatModelDot"></span>
+                <span class="model-name" id="chatModelName">No model served</span>
+                <svg class="ico chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg>
+              </button>
+              <ul class="model-menu" id="chatModelMenu" role="listbox" aria-label="Served models" hidden></ul>
+              <select id="chatModelSelect" class="select chat-model" aria-label="Model" tabindex="-1" hidden disabled><option value="">No model served</option></select>
+            </div>
             <button class="btn btn-ghost btn-icon" type="button" id="chatSettingsBtn" aria-expanded="false" aria-controls="chatSettingsPanel" aria-label="Chat settings" title="Chat settings">
               <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg>
             </button>

@@ -23,6 +23,7 @@ function wire() {
     },
   });
 
+  wireModelPill();
   $("#chatModelSelect").addEventListener("change", () => {
     state.chatModel = $("#chatModelSelect").value;
     renderChatMode(state.server);

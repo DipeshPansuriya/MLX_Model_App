@@ -125,6 +125,7 @@ const history = {
 };
 const intervals = [];
 for (const s of ["chat", "server", "config", "lt"]) get(`#${s}ModelSelectList`).hidden = true;
+get("#chatModelMenu").hidden = true; // as in index.html
 
 const calls = [];
 const opened = [];

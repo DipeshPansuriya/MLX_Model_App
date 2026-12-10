@@ -39,9 +39,12 @@ function renderChat(server) {
   select.value = chosen;
   const ready = status === "ready";
   select.disabled = !ready;
+  renderModelPill(served, chosen, ready);
 
   const [dot, short, long, placeholder, offer] = CHAT_STATUS[status];
   setHTML($("#chatState"), `<span class="dot ${dot}"></span>${short}`);
+  $("#chatState").classList.toggle("quiet", ready);
+  $("#chatModelDot").className = `dot ${dot}`;
   $("#chatGate").hidden = ready;
   setText($("#chatGateText"), long);
   $("#chatGoServer").hidden = !offer;
@@ -59,6 +62,91 @@ function renderChat(server) {
   $("#globalDot").className = `dot ${dot}`;
   setText($("#globalStatus"), ready ? served.map(displayName).join(", ")
     : server.running || server.starting ? short : "No model served");
+}
+
+/* ───────────── model pill ───────────── */
+// The pill shows the choice; the menu lists what the server serves. The hidden select
+// stays the one place the choice is kept, so every other part reads it as before.
+function renderModelPill(served, chosen, ready) {
+  const button = $("#chatModelBtn");
+  const menu = $("#chatModelMenu");
+  setText($("#chatModelName"), chosen ? modelLabel(chosen) : "No model served");
+  button.disabled = !ready || !served.length;
+  if (button.disabled) closeModelMenu();
+  const key = JSON.stringify([served, chosen]);
+  if (menu._key === key) return;
+  menu._key = key;
+  menu.replaceChildren(...served.map((repo) => {
+    const item = document.createElement("li");
+    item.className = "model-opt";
+    item.setAttribute("role", "option");
+    item.setAttribute("tabindex", "-1");
+    item.setAttribute("aria-selected", String(repo === chosen));
+    item.dataset.repo = repo;
+    item.textContent = modelLabel(repo);
+    return item;
+  }));
+}
+
+function openModelMenu() {
+  const menu = $("#chatModelMenu");
+  if ($("#chatModelBtn").disabled || !menu.children.length) return;
+  menu.hidden = false;
+  $("#chatModelBtn").setAttribute("aria-expanded", "true");
+  const items = menu.children;
+  (items.find((o) => o.attrs["aria-selected"] === "true") || items[0]).focus();
+}
+
+function closeModelMenu(focusButton = false) {
+  const menu = $("#chatModelMenu");
+  if (menu.hidden) return;
+  menu.hidden = true;
+  $("#chatModelBtn").setAttribute("aria-expanded", "false");
+  if (focusButton) $("#chatModelBtn").focus();
+}
+
+function chooseChatModel(repo) {
+  const select = $("#chatModelSelect");
+  select.value = repo;
+  select.dispatchEvent(new Event("change"));
+  closeModelMenu(true);
+  renderChat(state.server);
+}
+
+function wireModelPill() {
+  const button = $("#chatModelBtn");
+  const menu = $("#chatModelMenu");
+  button.addEventListener("click", () => (menu.hidden ? openModelMenu() : closeModelMenu()));
+  button.addEventListener("keydown", (event) => {
+    if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
+    event.preventDefault();
+    openModelMenu();
+  });
+  menu.addEventListener("click", (event) => {
+    const repo = event.target?.dataset?.repo;
+    if (repo) chooseChatModel(repo);
+  });
+  menu.addEventListener("keydown", (event) => {
+    const items = menu.children;
+    const at = items.indexOf(document.activeElement);
+    const go = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 };
+    if (event.key in go) {
+      event.preventDefault();
+      items[Math.max(0, Math.min(items.length - 1, go[event.key]))].focus();
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      if (items[at]) chooseChatModel(items[at].dataset.repo);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      closeModelMenu(true);
+    } else if (event.key === "Tab") {
+      closeModelMenu();
+    }
+  });
+  // Leaving the pill (a click elsewhere, a Tab out) closes the menu.
+  $("#chatModelPick").addEventListener("focusout", (event) => {
+    if (!$("#chatModelPick").contains?.(event.relatedTarget)) closeModelMenu();
+  });
 }
 
 // The mode the server reports for the chosen model; never guessed from what is saved.

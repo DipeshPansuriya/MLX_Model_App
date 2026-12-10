@@ -6,9 +6,37 @@
   display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 4px 3px 12px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 999px;
 }
-.model-pill .select { border: 0; background: transparent; min-width: 0; flex: 0 1 300px; }
-.model-pill .select:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
 #chatState { white-space: nowrap; }
+/* Ready is told by the dot on the pill: the word stays for screen readers only. */
+#chatState .dot { display: none; }
+#chatState.quiet {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  white-space: nowrap;
+}
+.model-pick { position: relative; min-width: 0; }
+.model-btn {
+  display: inline-flex; align-items: center; gap: 8px; max-width: 320px; min-height: 28px;
+  padding: 0 6px 0 2px; border: 0; border-radius: 999px; background: transparent;
+  color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.model-btn:hover:not(:disabled) { background: var(--panel-2); }
+.model-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.model-btn:disabled { color: var(--text-2); cursor: default; }
+.model-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-btn .chev { width: 14px; height: 14px; flex: none; color: var(--text-2); }
+.model-btn[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.model-menu {
+  position: absolute; z-index: 20; top: calc(100% + 8px); left: -12px; min-width: 240px;
+  max-width: min(420px, 90vw); margin: 0; padding: 4px; list-style: none;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.model-opt {
+  padding: 7px 10px; border-radius: 8px; font-size: 13px; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.model-opt:hover, .model-opt:focus-visible { background: var(--panel-2); outline: none; }
+.model-opt[aria-selected="true"] { background: var(--select); font-weight: 600; }
 .btn-icon { width: 28px; min-width: 28px; padding: 0; display: grid; place-items: center; }
 #view-chat .topbar { flex-wrap: wrap; row-gap: 8px; }
 

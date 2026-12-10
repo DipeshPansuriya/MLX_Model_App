@@ -275,5 +275,163 @@ class TestOlderControlsStayReachable:
             assert f'id="{part}"' in panel
 
 
+PILL = """
+const srv = (over = {}) => ({ running: true, ready: true, load_failed: false, starting: false,
+  repos: ["org/a", "org/b"], repo: "org/a", endpoint: "e", lines: [], tool_support: {}, ...over });
+const show = (server) => render(snap({ server }));
+const menu = () => el("#chatModelMenu");
+const opts = () => menu().children;
+const open = async () => { await click(el("#chatModelBtn")); };
+const pick = (o) => menu().listeners.click({ target: o, preventDefault() {} });
+"""
+
+
+class TestModelPillMarkup:
+    def test_a_button_and_a_listbox_replace_the_visible_select(self):
+        button = tag("chatModelBtn")
+        assert 'aria-haspopup="listbox"' in button and 'aria-expanded="false"' in button
+        assert 'aria-controls="chatModelMenu"' in button
+        menu = tag("chatModelMenu")
+        assert 'role="listbox"' in menu and re.search(r"\shidden[\s>]", menu)
+        # the select stays as the value store, out of sight and out of the tab order
+        assert re.search(r"\shidden[\s>]", tag("chatModelSelect"))
+        assert "<select" not in section('id="chatModelBtn"', 'id="chatSettingsBtn"').replace(
+            tag("chatModelSelect"), ""
+        )
+
+    def test_the_button_has_a_dot_a_name_and_a_chevron(self):
+        row = section('id="chatModelBtn"', "</button>")
+        assert 'id="chatModelDot"' in row and 'id="chatModelName"' in row
+        assert "<svg" in row and "&#" not in row
+
+    def test_the_pill_is_a_pill(self):
+        assert re.search(r"\.model-pill\s*\{[^}]*border-radius:\s*999px", ALL_CSS)
+        assert "#chatModelMenu" in ALL_CSS or ".model-menu" in ALL_CSS
+
+
+@needs_node
+class TestModelPill:
+    def test_the_menu_lists_the_served_models_and_the_button_names_the_choice(self, tmp_path):
+        out = ui(
+            tmp_path,
+            PILL
+            + """
+            show(srv());
+            return { names: opts().map((o) => o.textContent), name: el("#chatModelName").textContent,
+              picked: opts().map((o) => o.attrs["aria-selected"]), off: el("#chatModelBtn").disabled };
+            """,
+        )
+        assert out["names"] == ["org/a", "org/b"] and out["name"] == "org/a"
+        assert out["picked"] == ["true", "false"] and out["off"] is False
+
+    def test_an_unchanged_poll_does_not_rebuild_the_menu(self, tmp_path):
+        out = ui(
+            tmp_path,
+            PILL
+            + """
+            show(srv()); const first = opts().slice();
+            show(srv()); show(srv());
+            const same = opts().every((o, i) => o === first[i]);
+            show(srv({ repos: ["org/a", "org/c"] }));
+            return { same, after: opts().map((o) => o.textContent) };
+            """,
+        )
+        assert out == {"same": True, "after": ["org/a", "org/c"]}
+
+    def test_the_button_opens_and_closes_the_menu(self, tmp_path):
+        out = ui(
+            tmp_path,
+            PILL
+            + """
+            show(srv()); const shut = menu().hidden;
+            await open(); const opened = [menu().hidden, el("#chatModelBtn").attrs["aria-expanded"]];
+            await open();
+            return { shut, opened, again: [menu().hidden, el("#chatModelBtn").attrs["aria-expanded"]] };
+            """,
+        )
+        assert out == {"shut": True, "opened": [False, "true"], "again": [True, "false"]}
+
+    def test_choosing_a_model_sets_the_store_and_the_mode_line(self, tmp_path):
+        out = ui(
+            tmp_path,
+            PILL
+            + """
+            show(srv()); await open();
+            pick(opts()[1]);
+            return { value: el("#chatModelSelect").value, chosen: state.chatModel,
+              closed: menu().hidden, name: el("#chatModelName").textContent,
+              focus: document.activeElement === el("#chatModelBtn") };
+            """,
+        )
+        assert out["value"] == out["chosen"] == "org/b" and out["closed"] is True
+        assert out["name"] == "org/b" and out["focus"] is True
+
+    def test_the_keyboard_moves_picks_and_escapes(self, tmp_path):
+        out = ui(
+            tmp_path,
+            PILL
+            + """
+            show(srv());
+            const k = (node, name) => { const e = { key: name, prevented: false,
+              preventDefault() { this.prevented = true; } }; node.listeners.keydown(e); return e; };
+            const opened = k(el("#chatModelBtn"), "ArrowDown").prevented;
+            const first = document.activeElement === opts()[0];
+            k(menu(), "ArrowDown"); const second = document.activeElement === opts()[1];
+            k(menu(), "Enter");
+            const picked = el("#chatModelSelect").value;
+            await open(); k(menu(), "Escape");
+            return { opened, first, second, picked, shut: menu().hidden,
+              back: document.activeElement === el("#chatModelBtn") };
+            """,
+        )
+        assert out == {
+            "opened": True,
+            "first": True,
+            "second": True,
+            "picked": "org/b",
+            "shut": True,
+            "back": True,
+        }
+
+    def test_leaving_the_menu_closes_it(self, tmp_path):
+        out = ui(
+            tmp_path,
+            PILL
+            + """
+            show(srv()); await open();
+            const wrap = el("#chatModelPick");
+            wrap.listeners.focusout({ relatedTarget: null });
+            return menu().hidden;
+            """,
+        )
+        assert out is True
+
+    def test_no_server_disables_the_button_and_says_why(self, tmp_path):
+        out = ui(
+            tmp_path,
+            PILL
+            + """
+            show(srv({ running: false, ready: false, repos: [] }));
+            return { off: el("#chatModelBtn").disabled, name: el("#chatModelName").textContent,
+              menu: menu().hidden, dot: el("#chatModelDot").className };
+            """,
+        )
+        assert out["off"] is True and out["name"] == "No model served" and out["menu"] is True
+        assert "dot-warn" in out["dot"]
+
+    def test_ready_is_told_by_the_dot_not_by_text(self, tmp_path):
+        out = ui(
+            tmp_path,
+            PILL
+            + """
+            show(srv()); const ready = [el("#chatModelDot").className, el("#chatState").classList.contains("quiet")];
+            show(srv({ ready: false, starting: true }));
+            return { ready, starting: el("#chatState").classList.contains("quiet") };
+            """,
+        )
+        assert "dot-ok" in out["ready"][0] and out["ready"][1] is True
+        assert out["starting"] is False
+
+
 def test_general_note_points_to_settings():
     assert "under History" not in HISTORY
