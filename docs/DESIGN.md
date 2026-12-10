@@ -1,8 +1,8 @@
 ---
 type: Design
 title: "Design — MLX Studio interface"
-status: "Built at tag v2.0.0 (2026-11-24); unreleased API Server additions noted in 7.4; other 2.0.x changes not re-reviewed"
-date: 2026-11-24
+status: "2.0.14 source (unreleased): redesigned shell and screens in sections 3 to 7 and 12; text marked 2.0.0 or 2.0.13 describes older builds; not seen by a person in a real app window (UNVERIFIED)"
+date: 2026-12-10
 author: "Dipesh Pansuriya"
 project: mlx-studio
 version: "2.0.0"
@@ -22,6 +22,12 @@ related:
 >
 > In this file **unreleased** means not in 2.0.9: those changes shipped in 2.0.10 to 2.0.13 (latest release, 2026-11-28).
 
+> **2.0.14 source (unreleased) redesigned the window.** Sections 3, 4, 7.9 to 7.14, 9, 10
+> and 12 describe the new layout and tokens. The 2.0.13 screen texts in 7.1 to 7.8 keep
+> their behaviour but sit in the new places: Setup is now Settings > General, Download is
+> Models > Models, History is the chat sidebar. The old dark-only palette, the 68 px
+> collapsed sidebar and the top bar controls no longer exist.
+
 ## 1. What this document is for
 
 It records the interface as shipped: the layout model, the design tokens, the
@@ -29,48 +35,58 @@ state vocabulary, and the rules that keep the six screens consistent. It exists 
 a change can be judged against intent rather than taste, and so the visual language
 survives a rewrite of the front-end.
 
-The reference points are **LM Studio** and **Ollama**: dark, dense, keyboard-first,
-with the model's state always visible and never more than one click from chat.
+The aim: quiet, keyboard-first, with the model's state always visible and never more
+than one click from chat. Since 2.0.14 it has a light and a dark grey theme with a soft
+green tint.
 
 ## 2. Principles
 
 | # | Principle | Consequence in the UI |
 |---|---|---|
-| 1 | **State is always visible** | The sidebar pill shows model and server state on every screen |
+| 1 | **State is always visible** | The sidebar foot and the Server button on the rail show server state on every screen |
 | 2 | **One primary action per screen** | Exactly one accent-filled button; everything else is neutral |
-| 3 | **Chat is the centre** | Chat is the first nav item and the default route |
+| 3 | **Chat is the centre** | Workspace (chat) is the first rail button; chats are one click away in the sidebar |
 | 4 | **Never lie about progress** | Three distinct states — not loaded, loading, loaded — never a spinner in place of truth |
-| 5 | **Density over decoration** | 13–14 px body text, 28 px table rows, hairline borders, no shadows except on hover |
+| 5 | **Density over decoration** | 13–14 px body text, hairline borders; a shadow only on menus and dialogs |
 | 6 | **Destructive actions are quiet and red** | Delete is outlined red, right-aligned, and confirms |
-| 7 | **The keyboard is enough** | Enter sends, Shift+Enter newlines, hash routing gives Back/Forward |
+| 7 | **The keyboard is enough** | Enter sends, Shift+Enter newlines, `Cmd+N`, `Cmd+B`, `Cmd+K`, `Cmd+,`; hash routing gives Back/Forward |
 
 ## 3. Layout model
 
 ```
-┌────────────┬──────────────────────────────────────────────────────────┐
-│  Sidebar   │  Topbar: title · context controls · primary action       │
-│  232 px    ├──────────────────────────────────────────────────────────┤
-│            │                                                          │
-│  brand     │  Scroll region                                           │
-│  ─────     │  (chat transcript | cards | table | panels)              │
-│  nav ×6    │                                                          │
-│  ─────     │                                                          │
-│  hardware  ├──────────────────────────────────────────────────────────┤
-│  status    │  Composer (chat only)                                    │
-└────────────┴──────────────────────────────────────────────────────────┘
+┌────┬──────────────┬───────────────────────────────────────────────────┐
+│Rail│  Sidebar     │  Title (18 px) and page controls                  │
+│52px│  232 px      ├───────────────────────────────────────────────────┤
+│    │  section     │                                                   │
+│ W  │  pages       │  Scroll region                                    │
+│ S  │              │  (chat column 768 px | cards | table | pages)     │
+│ M  │  ─────────   │                                                   │
+│ ⚙  │  brand       ├───────────────────────────────────────────────────┤
+│ ?  │  hardware    │  Composer card (chat only)                        │
+└────┴──────────────┴───────────────────────────────────────────────────┘
 ```
 
-| Region | Fixed size | Behaviour |
+| Region | Size | Behaviour |
 |---|---|---|
-| Sidebar | 232 px, collapses to 68 px below 900 px | Brand, nav, hardware, global status |
-| Topbar | Content height (~63–65 px) | Per-screen controls; never scrolls |
-| Scroll region | Flex | The only scrolling area per screen |
-| Composer | ~80 px, grows to 190 px | Chat only; textarea auto-height |
+| Rail | 52 px | Sidebar toggle, **New chat**, then Workspace, Server, Models, Settings (with an update badge) and Help. The Server button carries a state dot |
+| Sidebar | 232 px floating panel; drag its edge from 200 to 360 px, double-click resets; hidden with `Cmd+B` | Shows the pages of the section chosen on the rail. Foot: app name and version, hardware, server status |
+| Title | 18 px | Page name; the top bar holds no action buttons |
+| Scroll region | Flex | The only scrolling area per page |
+| Chat column | 768 px at most, centred | Messages, mode and gate notes, and the composer share the width |
+| Composer | Card with 24 px radius | Auto-growing text area, round send and stop buttons |
 
-The shell is `display: flex; height: 100vh; overflow: hidden`. Each view is
-`display: none` until active, then `display: flex; flex-direction: column`. This
-guarantees exactly one scroll container per screen and no page-level scroll —
-verified at 1360×900 with zero horizontal overflow on all six views.
+Sidebar sections:
+
+| Section | Pages |
+|---|---|
+| Workspace | New chat, Search (`Cmd+K`), Pinned, Folders, Chats |
+| Server | Overview, Activity, Configuration |
+| Models | Downloads; Discover: Models, Engines; Installed, Load Test |
+| Settings | General, Files, Appearance, Shortcuts, This Mac; Workspace: Assistants |
+| Help | Guide |
+
+Below 900 px the sidebar is at most 200 px wide; its names stay. Each view is
+`display: none` until active, so exactly one scroll container per page.
 
 ## 4. Design tokens
 
@@ -78,25 +94,26 @@ Defined once in `:root` (`ui/style.css:6`) and referenced everywhere.
 
 ### 4.1 Colour
 
-| Token | Value | Use |
-|---|---|---|
-| `--bg` | `#0f1115` | App background |
-| `--bg-2` | `#14171d` | Sidebar, composer |
-| `--panel` | `#171b22` | Cards, panels, inputs |
-| `--panel-2` | `#1c2129` | Hover, active nav, user message |
-| `--line` | `#262c36` | Hairline borders |
-| `--line-2` | `#313846` | Control borders |
-| `--text` | `#e6e9ef` | Primary text |
-| `--text-2` | `#9aa4b2` | Secondary text |
-| `--text-3` | `#6b7482` | Labels, metadata |
-| `--accent` | `#4f8cff` | Primary action, links, running state |
-| `--green` | `#37d399` | Loaded, success, up to date |
-| `--amber` | `#f0a23c` | Not loaded, update available |
-| `--red` | `#ff6b6b` | Failure, destructive |
+Defined in `ui/style.css`. The dark values apply by default; the light values apply
+when macOS is light (System) or when Light is chosen in Settings > Appearance.
 
-Semantics are fixed: **green means resident or current, amber means attention
-without failure, red means a failed operation.** Colour is never the only signal —
-every pill carries a word.
+| Token | Dark | Light | Use |
+|---|---|---|---|
+| `--bg` | `#121212` | `#f9f9f9` | Page |
+| `--rail-bg` | `#1b1b1b` | `#ffffff` | Rail |
+| `--panel` | `#171717` | `#ffffff` | Cards, panels, inputs |
+| `--panel-2` | `#333333` | `#f3f3f3` | Hover, active row |
+| `--tint` | `#16241f` | `#ecf3f0` | Soft green tint behind notes and banners |
+| `--text` | `#fafafa` | `#0a0a0a` | Primary text |
+| `--text-2` | `#b7b7b7` | `#626262` | Secondary text |
+| `--accent`, `--button` | `#e5e5e5` | `#171717` | Primary action |
+| `--green` | `#37d399` | `#086743` | Ready, success |
+| `--amber` | `#f0a23c` | `#7d4a00` | Attention |
+| `--red` | `#ff6467` | `#dc000a` | Failure, destructive |
+
+Semantics are fixed: **green means ready or current, amber means attention
+without failure, red means a failed operation.** Colour is never the only signal:
+every status carries a word. The primary button is neutral grey, not blue.
 
 ### 4.2 Type
 
@@ -104,7 +121,7 @@ every pill carries a word.
 |---|---|---|---|
 | Body | `-apple-system`, SF Pro Text | 14 px | 400 |
 | Chat body | same | 12 px | 400, 1.62 line-height |
-| Title | same | 16 px | 650 |
+| Title | same | 18 px | 650 |
 | Section head | same | 12 px, uppercase, 0.08em | 750 |
 | Label | same | 10–11 px, uppercase | 700 |
 | Mono | SF Mono, Menlo | 11–12.5 px | 400 |
@@ -114,12 +131,14 @@ every pill carries a word.
 
 | Token | Value |
 |---|---|
-| `--radius` | 12 px (cards, panels, composer) |
-| `--radius-sm` | 8 px (buttons, inputs, selects) |
-| `--shadow` | `0 8px 30px rgba(0,0,0,.35)`, hover only |
-| Card padding | 15–18 px |
-| Grid gap | 12 px |
-| Card grid | `repeat(auto-fill, minmax(340px, 1fr))` |
+| Cards, panels, tiles, tables, code blocks | 12 px radius |
+| Composer card | 24 px radius |
+| Buttons, inputs | 6 to 8 px radius (`--radius-sm`, `--radius-md`) |
+| `--shadow` | `0 8px 30px` with 40% black (dark) or 14% (light); menus and dialogs |
+| Card padding | 16 px |
+| Font size | Small, Default, Large, Larger (Settings > Appearance) |
+
+All tiles share one rule (`.tile`): label, monospace value, note.
 
 ## 5. Components
 
@@ -130,12 +149,16 @@ every pill carries a word.
 | Danger button | `.btn-danger` | outlined red; hover tints background |
 | Mini button | `.btn-mini` | 11.5 px, used inside cards |
 | Select / input | `.select`, `.input` | focus ring `0 0 0 3px rgba(79,140,255,.16)` |
-| Card | `.card` | hover lifts 1 px and adds shadow |
+| Card | `.card` | static; form cards on Configuration use `.set-card` rows |
 | Panel | `.panel` | static container with uppercase head |
 | Pill | `.pill` | `.ok`, `.warn`, `.bad`, or neutral |
 | Dot | `.dot` | `.dot-ok`, `.dot-warn`, `.dot-bad`, `.dot-live` (pulse) |
-| Table | `.table` | hover row tint; status cells coloured |
-| Console | `.console` | monospace on `#0f1115`, max-height 340 px |
+| Table | `.table`, `.mtable` | hover row tint; status cells coloured; model table heads sort |
+| Tile | `.tile` | label, monospace value, note |
+| Chip | `.chip` | filter toggle, `aria-pressed` |
+| Model pill | `#chatModelBtn` | dot, name, chevron; menu of served models |
+| Search dialog | `#searchDialog` | arrows, Enter, Esc, focus trap, focus returns |
+| Console | `.console` | monospace, max-height 340 px |
 | Empty state | `.empty` | mark tile, heading, one-line hint |
 | Toast | `#toast` | bottom centre, 3.2 s, `.bad` variant. Unreleased: a refused or failed Load request uses the panel below instead |
 | Load-failure panel (unreleased) | `#loadProblemBox` | bottom right, red border, `role="alert"`; stays until **Dismiss** or the next load |
@@ -147,9 +170,7 @@ This is the contract between backend and interface. Every surface derives from
 
 ### 6.1 Model
 
-2.0.13 source (unreleased). Menu order: **API Server**, **Chat**, Models,
-Download, Configuration, Load Test, Activity, Setup; the app opens on
-**API Server**.
+2.0.13 source (unreleased). In 2.0.14 the pages sit under the rail sections (section 3); the app opens on **Server > Overview**.
 
 Chat and the sidebar follow the API server.
 
@@ -183,7 +204,8 @@ A served model's card carries a green `served` tag.
 
 ### 7.1 Chat
 
-- Topbar: `Model` label, native select of the served models (max 380 px), status,
+- 2.0.14: the model pill (7.9) replaces the select; New chat is on the rail.
+- 2.0.13: `Model` label, native select of the served models (max 380 px), status,
   **＋ New chat** on the right. Reasoning shows in a collapsed **Thinking** block.
   A reply with no answer after its thinking shows that text as the reply.
 - Transcript: max 860 px centred column; user messages use `--panel-2` and an
@@ -305,7 +327,7 @@ A served model's card carries a green `served` tag.
 - Status colouring: `success` green, `failed` red, `running` blue.
 - Empty state explains what will appear.
 
-### 7.6 Setup
+### 7.6 Setup (2.0.13; now Settings > General, see 7.12)
 
 - Application panel: version, latest release, channel, Python, hardware, last check,
   plus an **App update available** panel when the manifest is newer.
@@ -364,40 +386,80 @@ A served model's card carries a green `served` tag.
 - Table columns: Size, Status, Read tok/s, First token, Write tok/s, Peak memory,
   Settings used, and the Apply button. It scrolls sideways when narrow.
 
-## 8. Interaction rules
+### 7.9 Chat in 2.0.14
 
-| Rule | Rationale |
+- Header: the model pill (dot, name, chevron) opens a menu of served models; next to it
+  the chat settings button; on the right the **Temporary** switch.
+- Sidebar (Workspace): **New chat**, **Search**, **Pinned**, **Folders** with a **New
+  folder** button, and **Chats**. A row has a small menu: pin, move to folder, rename,
+  delete. A broken chat file is listed apart and can be deleted.
+- Search dialog (`Cmd+K`): a text box and a list; arrows move, Enter opens, Esc closes.
+- Under a saved turn: **Copy**, **Edit** (user), **Regenerate** (last reply) and
+  **Delete** (asks first).
+- Replies are blocks: headings, lists, quotes, tables, code, bold, italic. Text only.
+
+### 7.10 Server pages in 2.0.14
+
+- **Overview:** server card (state, **Start** or **Stop**, engine, model, connections),
+  a **Server is ready** banner, a four-step **Setup guide**, the endpoint, memory and
+  speed, Test Connection and **Connect your tool** cards that only copy text.
+- **Configuration:** form cards for port, start when the app opens, and API key
+  (OptiQ), then **Advanced**. The port is refused when busy. The key is never shown.
+- **Activity:** six tiles, a request list with search and an All, Completed, Errors, In
+  flight filter, a detail view, then the log folder, application log and action log.
+
+### 7.11 Models pages in 2.0.14
+
+- **Downloads:** three tiles (used space, items, free space), search, status filter and
+  rows with progress.
+- **Models (Discover):** sortable table (model, favourite, parameters, format, size, fit,
+  engine), filter chips, type menu, details row, **Import a model folder**.
+- **Engines:** engine rows with model count, build, state, **Check for updates**.
+- **Load Test:** **Use this size** on a passed OptiQ row.
+
+### 7.12 Settings pages in 2.0.14
+
+General (open at login, load last model, save history, links, application, update check,
+runtime packages), Files (placeholder, not built), Appearance (theme, font size, reset),
+Shortcuts (the list from `ui/settings.js`), This Mac (memory and processor, refreshed
+every 3 s while open), Assistants (name and instructions).
+
+### 7.13 Shortcuts
+
+| Keys | Action |
 |---|---|
-| Enter sends; Shift+Enter newlines | Chat convention; no accidental newline |
-| Composer grows to 190 px then scrolls | Long prompts stay readable without eating the transcript |
-| `location.hash` mirrors the active view | Back/Forward work; a view is linkable |
-| Unknown hash falls back to `#chat` | No blank screen from a stale link |
-| Poll every 2 s | Fast enough to feel live, cheap enough to ignore |
-| Chat streams over its own connection | State polling never blocks tokens |
-| Delete confirms; Clear confirms | Irreversible actions need a second act |
-| Stop keeps the partial answer | Losing text on cancel is worse than a truncated answer |
-| Toasts, not modals, for transient outcomes | Modals interrupt; toasts inform |
-| Console auto-scroll only when pinned to bottom | Reading history must not be yanked away |
+| `Cmd+N` | New chat |
+| `Cmd+B` | Show or hide the sidebar |
+| `Cmd+K` | Search saved chats |
+| `Cmd+,` | Open Settings |
+| `Enter`, `Shift+Enter` | Send, new line |
 
-## 9. Accessibility
+Only Command with a plain letter or comma; never Control. Ignored while composing text.
+
+### 7.14 Not built
+
+Files and local endpoints pages, connectors, skills, cloud models, image and video
+models, accounts, and drag and drop of chats into folders.
+
+## 8. Interaction rules## 9. Accessibility
 
 | Concern | State |
 |---|---|
-| Contrast | Body text `#e6e9ef` on `#0f1115` ≈ 15:1; secondary `#9aa4b2` ≈ 7:1; both pass AA |
+| Contrast | Colour pairs were set per theme; contrast ratios were not re-measured for 2.0.14 (UNVERIFIED). The 2.0.0 dark palette measured 15:1 and 7:1 |
 | Colour independence | Every status pill pairs colour with a word |
 | Keyboard | All controls are native `button`/`select`/`input`; focus rings visible |
 | Focus order | DOM order matches visual order in every view |
 | Motion | Only the cursor blink and the live dot pulse; both are opacity-only |
-| Zoom | Layout is flex-based; the 900 px breakpoint collapses the sidebar to icons |
-| Screen readers | Semantic headings and table headers; live regions **not** yet used for streaming — see §11 |
+| Zoom | Layout is flex-based; font size has four steps in Settings > Appearance |
+| Screen readers | Semantic headings, table headers, `aria-pressed` chips, a dialog with a focus trap; live regions **not** yet used for streaming (§11) |
 
 ## 10. Responsive behaviour
 
 | Width | Behaviour |
 |---|---|
-| ≥ 900 px | Full sidebar with labels and counts |
-| < 900 px | Sidebar collapses to 68 px; labels, counts and footer hidden; nav icons centred |
-| Any width | Card grid reflows by `minmax(340px, 1fr)` |
+| > 900 px | Sidebar at its chosen width (200 to 360 px) |
+| ≤ 900 px | Sidebar at most 200 px; names stay |
+| Any width | Card grid reflows by `minmax(340px, 1fr)`; the chat column is 768 px at most |
 
 ## 11. Known gaps
 
@@ -405,22 +467,21 @@ A served model's card carries a green `served` tag.
 |---|---|---|
 | No `aria-live` on the transcript | Screen readers do not announce streaming tokens | Would need a polite live region on the assistant body |
 | No reduced-motion query | Pulse and blink always animate | `prefers-reduced-motion` not yet honoured |
-| No light theme | Dark only | Tokens are centralised, so a theme is a token swap |
-| No transcript persistence | Closing the app loses chat | Activity log records actions and outcomes, not prompt text |
-| Fixed sampling | No temperature/top-p controls | `temp=0.7`, `top_p=0.95`; PRD OD-4 |
+| Saved chats are plain text | Anyone who can read your files can read them | Turn **Save history** off or use **Temporary** |
+| No real-window check | The 2.0.14 screens were built and tested by the suite, not seen by a person in the app window | UNVERIFIED |
 
 ## 12. Screenshots
 
+The README uses these files (2.0.14 captions). The others are from earlier versions.
+
 | View | File |
 |---|---|
-| Chat, empty | [01-chat-empty.png](../screenshots/01-chat-empty.png) |
-| Chat, loaded with reply | [02-chat-loaded.png](../screenshots/02-chat-loaded.png) |
-| Models | [03-models.png](../screenshots/03-models.png) |
-| Download | [04-download.png](../screenshots/04-download.png) |
-| API Server | [05-server.png](../screenshots/05-server.png) |
-| Activity | [06-activity.png](../screenshots/06-activity.png) |
-| Setup | [07-setup.png](../screenshots/07-setup.png) |
-| Setup, app update available | [08-app-update.png](../screenshots/08-app-update.png) |
+| Chat with the model pill and sidebar | [02-chat-loaded.png](../screenshots/02-chat-loaded.png) |
+| Installed models | [03-models.png](../screenshots/03-models.png) |
+| Models > Discover table | [09-catalog.png](../screenshots/09-catalog.png) |
+| Server overview | [10-server-background.png](../screenshots/10-server-background.png) |
+| Server > Activity | [11-logs-export.png](../screenshots/11-logs-export.png) |
+| Settings > General | [07-setup.png](../screenshots/07-setup.png) |
 
 ## 13. Changing this file
 
