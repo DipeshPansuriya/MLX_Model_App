@@ -57,11 +57,18 @@
       <button type="button" class="side-row" id="searchRowBtn" aria-haspopup="dialog" aria-keyshortcuts="Meta+K">
         <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></svg><span>Search</span><kbd class="keycap side-key">&#8984;K</kbd>
       </button>
+      <h3 class="side-sub" id="pinnedHead" hidden>Pinned</h3>
+      <ul class="history-list" id="historyPinned" aria-labelledby="pinnedHead"></ul>
+      <div class="side-sub-row">
+        <h3 class="side-sub" id="foldersHead">Folders</h3>
+        <button type="button" class="btn btn-mini btn-ghost" id="newFolderBtn" aria-label="New folder">New folder</button>
+      </div>
+      <ul class="history-list" id="historyFolders" aria-labelledby="foldersHead"></ul>
       <h3 class="side-sub">Chats</h3>
       <div class="chat-history" id="historyPanel" role="region" aria-label="Saved chats">
         <p class="hint" id="historyStatus" role="status"></p>
         <div class="setting" id="renameForm" role="group" aria-label="Rename chat" hidden>
-          <label for="renameInput">New title</label>
+          <label for="renameInput" id="renameLabel">New title</label>
           <input type="text" class="input" id="renameInput" maxlength="120" autocomplete="off" />
           <p class="field-error" id="renameError" role="alert"></p>
           <div class="card-actions">

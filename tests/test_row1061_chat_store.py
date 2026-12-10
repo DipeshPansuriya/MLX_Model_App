@@ -334,6 +334,8 @@ class TestListAndRename:
             "updated": new["updated"],
             "model": "org/model",
             "project_id": None,
+            "pinned": False,
+            "folder_id": None,
             "count": 2,
         }
 

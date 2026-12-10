@@ -4442,6 +4442,35 @@ def _save_turn(repo: str, messages: list[dict], extras: tuple, reply: dict, done
     return {"chat": saved_chats().summary(chat)}
 
 
+# Pinned chats, folders and cut turns (row 1935). Every id and name is checked in chat_store.
+CHAT_TURN_ROUTES = frozenset(
+    {"pin", "move", "cut", "remove", "folder-create", "folder-rename", "folder-delete"}
+)
+
+
+def _chat_turns(store: chat_store.ChatStore, name: str, body: dict) -> dict:
+    chat_id = body.get("id")
+    if name == "pin":
+        return store.summary(store.pin(chat_id, body.get("pinned")))
+    if name == "move":
+        if "folder_id" not in body:
+            raise chat_store.Invalid("folder_id must be named")
+        return store.summary(store.move(chat_id, body["folder_id"]))
+    if name in ("cut", "remove"):
+        change = store.cut if name == "cut" else store.remove
+        return store.summary(
+            change(chat_id, body.get("updated"), index=body.get("index"), count=body.get("count"))
+        )
+    if name == "folder-create":
+        return store.folder_create(body.get("name"))
+    if name == "folder-rename":
+        return store.folder_rename(chat_id, body.get("name"))
+    if body.get("confirm") is not True:
+        raise chat_store.Invalid("confirm must be true")
+    store.folder_delete(chat_id)
+    return {"ok": True}
+
+
 def chat_change(name: str, body: dict) -> tuple[int, dict]:
     """The POST routes under ``/api/chats/``: ``(status, answer)``."""
     store = saved_chats()
@@ -4462,6 +4491,8 @@ def chat_change(name: str, body: dict) -> tuple[int, dict]:
             return 200, {"ok": True}
         if name == "delete-all":
             return 200, store.delete_all()
+        if name in CHAT_TURN_ROUTES:
+            return 200, _chat_turns(store, name, body)
     except chat_store.ChatError as exc:
         return exc.status, {"error": str(exc)}
     return 404, {"error": "unknown chat action"}
@@ -4723,7 +4754,15 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/api/chats", "/api/chats/get"):
             try:
                 if path == "/api/chats":
-                    self._json(saved_chats().list())
+                    store = saved_chats()
+                    found = store.folders()
+                    self._json(
+                        {
+                            **store.list(),
+                            "folders": found["folders"],
+                            "folders_damaged": found["damaged"],
+                        }
+                    )
                 else:
                     self._json(saved_chats().get((query.get("id") or [""])[0]))
             except chat_store.ChatError as exc:

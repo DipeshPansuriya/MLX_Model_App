@@ -128,7 +128,12 @@ class TestSidebarList:
             return { labels, got: calls.some((c) => c.path.startsWith("/api/chats/get")) };
             """,
         )
-        assert out["labels"] == ["Open chat: Chat 1", "Rename chat: Chat 1", "Delete chat: Chat 1"]
+        assert out["labels"] == [
+            "Open chat: Chat 1",
+            "Rename chat: Chat 1",
+            "Delete chat: Chat 1",
+            "More for chat: Chat 1",
+        ]
         assert out["got"]
 
 

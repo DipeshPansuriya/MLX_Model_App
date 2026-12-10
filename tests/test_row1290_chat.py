@@ -54,6 +54,9 @@ def test_a_reply_is_formatted_and_a_question_stays_plain(tmp_path):
     ]  # fmt: skip
 
 
+DELETE = "Delete this question and reply"
+
+
 @needs_node
 def test_each_turn_can_be_copied_and_a_question_used_again(tmp_path):
     out = chats(
@@ -74,7 +77,10 @@ def test_each_turn_can_be_copied_and_a_question_used_again(tmp_path):
         """,
     )
     assert out == {
-        "names": [["Copy message", "Use this message again"], ["Copy message"]],
+        "names": [
+            ["Copy message", "Use this message again", "Edit message", DELETE],
+            ["Copy message", "Make this reply again", DELETE],
+        ],
         "copied": ["question", "**raw** reply"],
         "input": "half typed\nquestion",
         "sent": 1,

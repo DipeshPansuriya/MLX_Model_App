@@ -169,6 +169,100 @@ function rowOf(...parts) {
   return row;
 }
 
+// Our own small icons, drawn with DOM calls: one path in a 20 by 20 box.
+function icon(path) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "ico");
+  svg.setAttribute("viewBox", "0 0 20 20");
+  svg.setAttribute("aria-hidden", "true");
+  const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  line.setAttribute("d", path);
+  svg.appendChild(line);
+  return svg;
+}
+
+/* ───────────── row menu: pin, move to a folder ───────────── */
+const rowMenu = { el: null, button: null };
+
+function closeRowMenu(focusButton = false) {
+  const { el, button } = rowMenu;
+  if (!el) return;
+  rowMenu.el = null;
+  rowMenu.button = null;
+  el.remove();
+  button.setAttribute("aria-expanded", "false");
+  if (focusButton) button.focus();
+}
+
+// [words, what it does] for one chat.
+function menuChoices(chat) {
+  const choices = [[chat.pinned ? "Unpin chat" : "Pin chat",
+    () => changeChat(chat, "pin", { pinned: !chat.pinned }, "Could not pin")]];
+  for (const folder of state.folders) {
+    if (folder.id === chat.folder_id) continue;
+    choices.push([`Move to ${folder.name}`,
+      () => changeChat(chat, "move", { folder_id: folder.id }, "Could not move")]);
+  }
+  if (state.folders.some((folder) => folder.id === chat.folder_id)) {
+    choices.push(["Remove from folder",
+      () => changeChat(chat, "move", { folder_id: null }, "Could not move")]);
+  }
+  return choices;
+}
+
+async function changeChat(chat, route, body, failure) {
+  try {
+    await api(`/api/chats/${route}`, post({ id: chat.id, ...body }));
+  } catch (err) {
+    return historyStatus(`${failure}: ${err.message}`);
+  }
+  await loadHistory();
+  (state.historyMore.get(chat.id) || $("#searchRowBtn")).focus();
+}
+
+function openRowMenu(chat, button, row) {
+  const again = rowMenu.button === button;
+  closeRowMenu();
+  if (again) return;
+  const menu = textNode("div", "row-menu");
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", `Actions for ${chat.title}`);
+  for (const [words, run] of menuChoices(chat)) {
+    const item = rowButton("row-menu-item", words, words, () => {
+      closeRowMenu();
+      run();
+    });
+    item.setAttribute("role", "menuitem");
+    item.setAttribute("tabindex", "-1");
+    menu.appendChild(item);
+  }
+  menu.addEventListener("keydown", (event) => {
+    const items = [...menu.children];
+    const at = items.indexOf(document.activeElement);
+    const go = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 };
+    if (event.key in go) {
+      event.preventDefault();
+      items[Math.max(0, Math.min(items.length - 1, go[event.key]))].focus();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      closeRowMenu(true);
+    } else if (event.key === "Tab") {
+      closeRowMenu();
+    }
+  });
+  // Leaving the menu closes it; the button itself toggles it.
+  menu.addEventListener("focusout", (event) => {
+    if (event.relatedTarget === button || menu.contains?.(event.relatedTarget)) return;
+    closeRowMenu();
+  });
+  row.appendChild(menu);
+  rowMenu.el = menu;
+  rowMenu.button = button;
+  button.setAttribute("aria-expanded", "true");
+  menu.scrollIntoView?.({ block: "nearest" }); // a row at the foot of the list
+  menu.children[0].focus();
+}
+
 function historyRow(chat) {
   const open = rowButton("history-open", chat.title, `Open chat: ${chat.title}`,
     () => openChat(chat.id));
@@ -183,7 +277,63 @@ function historyRow(chat) {
   const remove = rowButton("btn btn-mini btn-danger", "Delete", `Delete chat: ${chat.title}`,
     () => deleteChat(chat.id, `"${chat.title}"`));
   state.historyRows.set(chat.id, rename);
-  return rowOf(open, meta, rename, remove);
+  const more = rowButton("btn btn-mini row-more", "", `More for chat: ${chat.title}`,
+    () => openRowMenu(chat, more, row));
+  more.appendChild(icon("M5 10h.01M10 10h.01M15 10h.01"));
+  more.setAttribute("aria-haspopup", "menu");
+  more.setAttribute("aria-expanded", "false");
+  state.historyMore.set(chat.id, more);
+  const row = rowOf(open, meta, rename, remove, more);
+  return row;
+}
+
+/* ───────────── folders in the sidebar ───────────── */
+function folderGroup(folder, chats) {
+  const group = textNode("li", "folder-group");
+  const shut = state.closedFolders.has(folder.id);
+  const toggle = textNode("button", "history-open folder-toggle");
+  toggle.setAttribute("type", "button");
+  toggle.setAttribute("aria-expanded", String(!shut));
+  toggle.setAttribute("aria-label", `Folder: ${folder.name}`);
+  toggle.appendChild(icon("M7 5l5 5-5 5"));
+  toggle.appendChild(textNode("span", "folder-name", folder.name));
+  const list = textNode("ul", "history-list folder-chats");
+  list.setAttribute("aria-label", `Chats in ${folder.name}`);
+  list.hidden = shut;
+  list.replaceChildren(...chats.map(historyRow));
+  toggle.addEventListener("click", () => {
+    const open = list.hidden;
+    if (open) state.closedFolders.delete(folder.id);
+    else state.closedFolders.add(folder.id);
+    list.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+  });
+  const count = textNode("span", "history-meta",
+    `${chats.length} chat${chats.length === 1 ? "" : "s"}`);
+  const rename = rowButton("btn btn-mini", "Rename", `Rename folder: ${folder.name}`,
+    () => openNameForm("folder", folder.id, folder.name));
+  const remove = rowButton("btn btn-mini btn-danger", "Delete", `Delete folder: ${folder.name}`,
+    () => deleteFolder(folder));
+  state.historyRows.set(folder.id, rename);
+  const head = textNode("div", "history-row folder-head");
+  for (const part of [toggle, count, rename, remove]) head.appendChild(part);
+  group.appendChild(head);
+  group.appendChild(list);
+  return group;
+}
+
+async function deleteFolder(folder) {
+  if (!confirm(`Delete the folder "${folder.name}"? Its chats are kept and move to Chats.`)) {
+    return;
+  }
+  try {
+    await api("/api/chats/folder-delete", post({ id: folder.id, confirm: true }));
+  } catch (err) {
+    return historyStatus(`Could not delete the folder: ${err.message}`);
+  }
+  if (state.renameId === folder.id) hideRename();
+  await loadHistory();
+  $("#newFolderBtn").focus(); // the button that was pressed is gone
 }
 
 function brokenRow({ id, reason }) {
@@ -196,14 +346,29 @@ function brokenRow({ id, reason }) {
 async function loadHistory() {
   const seq = ++state.historySeq;
   try {
-    const { chats, broken } = await api("/api/chats");
+    const { chats, broken, folders = [], folders_damaged: damaged = false } =
+      await api("/api/chats");
     if (seq !== state.historySeq) return;
+    closeRowMenu();
     state.historyRows = new Map();
-    $("#historyList").replaceChildren(...chats.map(historyRow));
+    state.historyMore = new Map();
+    state.folders = folders;
+    // Pinned chats on top; then the folders with their chats; then the rest. A chat whose
+    // folder is gone is shown with the rest.
+    const known = new Set(folders.map((folder) => folder.id));
+    const pinned = chats.filter((chat) => chat.pinned);
+    const rest = chats.filter((chat) => !chat.pinned);
+    $("#pinnedHead").hidden = !pinned.length;
+    $("#historyPinned").replaceChildren(...pinned.map(historyRow));
+    $("#historyFolders").replaceChildren(...folders.map((folder) =>
+      folderGroup(folder, rest.filter((chat) => chat.folder_id === folder.id))));
+    $("#historyList").replaceChildren(
+      ...rest.filter((chat) => !known.has(chat.folder_id)).map(historyRow));
     $("#historyBroken").replaceChildren(...broken.map(brokenRow));
     historyStatus([
       chats.length ? "" : "No saved chats yet.",
       broken.length ? `${broken.length} file(s) cannot be read.` : "",
+      damaged ? "The folders file cannot be read, so no folders are shown." : "",
     ].filter(Boolean).join(" "));
   } catch (err) {
     if (seq === state.historySeq) historyStatus(`Could not read the saved chats: ${err.message}`);
@@ -229,14 +394,17 @@ async function openChat(id) {
   $("#chatTemporary").checked = false;
   $("#messages").replaceChildren();
   $("#chatEmpty").hidden = chat.messages.length > 0;
-  for (const message of chat.messages) {
+  for (const [index, message] of chat.messages.entries()) {
     const reply = message.role === "assistant";
     const el = addMessage(message.role, reply ? "" : message.content);
-    addFiles(el, (message.files || []).map((file) => file.path));
+    const names = (message.files || []).map((file) => file.path);
+    addFiles(el, names);
+    bindTurn(el, state.messages[index], names);
     if (!reply) continue;
     paintReply(el, { thinking: message.thinking || "", answer: message.content });
     addMeta(el, statsLine(message));
   }
+  refreshRegenerate();
   fillSettings(chat);
   setText($("#chatSaveError"), "");
   paintSaveState();
@@ -249,36 +417,57 @@ async function openChat(id) {
   (input.disabled ? $("#searchRowBtn") : input).focus();
 }
 
-function openRename(chat) {
-  state.renameId = chat.id;
-  $("#renameInput").value = chat.title;
+// The one small form of the sidebar: a chat title, a new folder, or a folder name.
+// kind: [label, button, longest name]
+const NAME_FORMS = {
+  chat: ["New title", "Save title", 120],
+  folder: ["Folder name", "Save folder", 60],
+  "new-folder": ["Folder name", "Save folder", 60],
+};
+
+function openNameForm(kind, id, value) {
+  const [label, save, longest] = NAME_FORMS[kind];
+  state.nameKind = kind;
+  state.renameId = id;
+  setText($("#renameLabel"), label);
+  setText($("#renameSaveBtn"), save);
+  $("#renameInput").setAttribute("maxlength", String(longest));
+  $("#renameInput").value = value;
   setText($("#renameError"), "");
   $("#renameForm").hidden = false;
   $("#renameInput").focus();
 }
 
+const openRename = (chat) => openNameForm("chat", chat.id, chat.title);
+
 function hideRename() {
   state.renameId = "";
+  state.nameKind = "";
   $("#renameForm").hidden = true;
 }
 
 function closeRename() {
-  const id = state.renameId;
+  const { renameId: id, nameKind: kind } = state;
   hideRename();
-  (state.historyRows.get(id) || $("#searchRowBtn")).focus();
+  (state.historyRows.get(id)
+    || (kind === "new-folder" ? $("#newFolderBtn") : $("#searchRowBtn"))).focus();
 }
 
 async function saveTitle() {
   const id = state.renameId;
-  if (!id) return;
+  const kind = state.nameKind || (id ? "chat" : "");
+  if (!kind) return;
+  const text = $("#renameInput").value;
   setText($("#renameError"), "");
   try {
-    await api("/api/chats/rename", post({ id, title: $("#renameInput").value }));
+    if (kind === "chat") await api("/api/chats/rename", post({ id, title: text }));
+    else if (kind === "folder") await api("/api/chats/folder-rename", post({ id, name: text }));
+    else await api("/api/chats/folder-create", post({ name: text }));
   } catch (err) {
     return setText($("#renameError"), err.message);
   }
   await loadHistory();
-  if (state.renameId === id) closeRename();
+  if (state.renameId === id && (state.nameKind || kind) === kind) closeRename();
 }
 
 async function deleteChat(id, name) {
@@ -353,6 +542,7 @@ function wireSavedChats() {
   act("#chatSettingsSave", saveChatSettings, ...CHAT_SETTINGS.map(([field]) => field));
   $("#renameCancel").addEventListener("click", closeRename);
   $("#historyDeleteAll").addEventListener("click", deleteAllChats);
+  $("#newFolderBtn").addEventListener("click", () => openNameForm("new-folder", "", ""));
   wireSearch();
 }
 

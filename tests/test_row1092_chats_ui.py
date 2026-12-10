@@ -196,6 +196,7 @@ class TestHistory:
             None,
             "Rename chat: <img src=x>",
             "Delete chat: <img src=x>",
+            "More for chat: <img src=x>",
         ]
         assert "f" * 32 + ".json" in out["broken"][0][0]
         assert "cannot be read" in out["broken"][0][0]
