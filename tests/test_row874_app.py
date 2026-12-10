@@ -65,6 +65,8 @@ class Rig:
         monkeypatch.setattr(app, "_watch_server", lambda *a, **k: None)
         monkeypatch.setattr(app, "_ps_field", lambda pid, field: "then")
         monkeypatch.setattr(app.subprocess, "Popen", self.popen)
+        # The state asks lsof about a live server pid; a stand-in Popen must never see that.
+        monkeypatch.setattr(app, "_count_connections", lambda pid, run=None: None)
         for name in SECRETS:
             monkeypatch.setenv(name, "inherited-value")
 

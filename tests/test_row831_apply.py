@@ -58,6 +58,8 @@ def rig(app_module, monkeypatch, ram):
         return made[-1]
 
     monkeypatch.setattr(app.subprocess, "Popen", popen)
+    # The state asks lsof about a live server pid; a stand-in Popen must never see that.
+    monkeypatch.setattr(app, "_count_connections", lambda pid, run=None: None)
     monkeypatch.setattr(app, "_ps_field", lambda pid, field: "")
     real_watch = app._watch_server
     monkeypatch.setattr(app, "_watch_server", lambda *args: watched.append(args))
@@ -176,6 +178,17 @@ def run_watch(rig, monkeypatch, args, steps):
 
     monkeypatch.setattr(rig.app.time, "sleep", sleep)
     rig.watch(*args)
+
+
+def test_a_live_pid_never_sends_lsof_to_the_stand_in(rig, monkeypatch):
+    """Row 1938: a real process at the fake pid and a stale cache must not reach Popen."""
+    app = rig.app
+    monkeypatch.setattr(app, "_pid_alive", lambda pid: True)
+    app._CONNECTIONS_SEEN.update(pid=None, at=0.0, count=None)
+    proc, _ = replaced(rig)
+    ready(rig, proc)
+    assert rig.app.STATE.snapshot()["server"]["connections"] is None
+    assert all("--model" in made.cmd for made in rig.made)
 
 
 class TestFailsAfterTheStart:
