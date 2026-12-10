@@ -234,8 +234,8 @@ added; nothing else in the audit depends on them.
 `pip-audit` against the pinned runtime set:
 
 ```
-mlx==0.32.5              mlx-lm==0.32.2           huggingface-hub==2.5.0
-pywebview==6.2.1         numpy==2.5.5             transformers==5.24.1
+mlx==0.32.5              mlx-lm==0.32.2           huggingface-hub==2.6.0
+pywebview==6.2.1         numpy==2.5.5             transformers==5.26.0
 tokenizers==0.23.3       safetensors==0.8.0       truststore==0.10.5
 bottle==0.13.4
 ```

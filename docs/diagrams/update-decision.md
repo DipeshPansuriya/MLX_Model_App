@@ -76,7 +76,7 @@ flowchart TD
 |---|---|
 | MLX installed / latest | `0.32.5` / `0.32.5` |
 | MLX-LM installed / latest | `0.32.2` / `0.32.2` |
-| huggingface-hub | `2.5.0` |
+| huggingface-hub | `2.6.0` |
 | App version | `2.0.0` |
 | Channel without env var | `local build` |
 | Channel with 2.1.0 manifest | `update → 2.1.0`, panel visible |

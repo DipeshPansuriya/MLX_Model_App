@@ -178,7 +178,7 @@ person, one Mac, one process.
 
 | ID | Requirement | Acceptance |
 |---|---|---|
-| F27 | Show installed runtime versions | MLX, MLX-LM, huggingface-hub with a pill per row, including an update pill for the hub; Install / Update pins `huggingface-hub` 2.5.0 |
+| F27 | Show installed runtime versions | MLX, MLX-LM, huggingface-hub with a pill per row, including an update pill for the hub; Install / Update pins `huggingface-hub` 2.6.0 |
 | F28 | Compare against PyPI | `up to date`, `update → x.y.z`, or `missing` |
 | F29 | Badge when anything is outdated | `!` on the Setup nav item |
 | F30 | Install or update packages | pip runs, output streams into the panel, versions refresh after |

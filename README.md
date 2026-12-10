@@ -376,7 +376,7 @@ OptiQ has passed with a real model; other sizes and MLX have not been tried.** [
 - **Check for updates** queries PyPI for the latest MLX releases and, if
   configured, the app manifest.
 - **Install / Update** runs pip with the pinned `mlx`, `mlx-lm` and
-  `huggingface-hub` 2.5.0 versions; a newer installed version is kept.
+  `huggingface-hub` 2.6.0 versions; a newer installed version is kept.
 
 In **2.0.14**:
 

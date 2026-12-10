@@ -11,8 +11,13 @@ import pytest
 import optiq_engine
 
 ROOT = Path(__file__).resolve().parent.parent
-APP_PINS = {"mlx": "0.32.5", "mlx-lm": "0.32.2", "huggingface-hub": "2.5.0"}
-OLD = {"mlx": "0.32.4", "huggingface-hub": "2.4.0"}
+APP_PINS = {"mlx": "0.32.5", "mlx-lm": "0.32.2", "huggingface-hub": "2.6.0"}
+OLD = {
+    "mlx": "0.32.4",
+    "huggingface-hub": "2.4.0",
+    "huggingface-hub (before the 2.6.0 move)": "2.5.0",
+    "transformers": "5.24.1",
+}
 # Current-state documents. The CHANGELOG keeps older releases as written.
 DOCS = [
     "README.md",
@@ -38,7 +43,7 @@ def test_requirements_carry_the_same_pins_and_the_audit_pins():
     text = _read("requirements.txt")
     for name, version in APP_PINS.items():
         assert f"\n{name}=={version}\n" in text
-    assert "\ntransformers==5.24.1\n" in text
+    assert "\ntransformers==5.26.0\n" in text
     assert "\ntokenizers==0.23.3\n" in text
 
 
@@ -51,9 +56,9 @@ def test_current_docs_state_no_old_pin(path):
 
 def test_the_docs_name_the_new_pins():
     assert "0.32.5" in _read("docs/RUNBOOK.md")
-    assert "2.5.0" in _read("docs/RUNBOOK.md")
+    assert "2.6.0" in _read("docs/RUNBOOK.md")
     assert "0.32.5" in _read("docs/DEPLOYMENT.md")
-    assert "2.5.0" in _read("README.md")
+    assert "2.6.0" in _read("README.md")
 
 
 def test_the_optiq_lock_is_left_at_its_reviewed_release():
