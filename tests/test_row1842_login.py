@@ -6,8 +6,9 @@ import plistlib
 import types
 from pathlib import Path
 
-import engine_runtime
 import pytest
+
+import engine_runtime
 import settings_routes as routes
 
 GB = 1024**3
@@ -38,8 +39,11 @@ def make_app(**extra):
         return True, ""
 
     return types.SimpleNamespace(
-        engine_runtime=engine_runtime, run_cmd=run_cmd, asked=asked,
-        __file__="/src/app.py", **extra,
+        engine_runtime=engine_runtime,
+        run_cmd=run_cmd,
+        asked=asked,
+        __file__="/src/app.py",
+        **extra,
     )
 
 
@@ -81,8 +85,10 @@ def test_switching_off_removes_the_item_and_stops_the_job(home, bundle):
     routes.set_login_open(app, True, bundle)
     status = routes.set_login_open(app, False, bundle)
     assert status["enabled"] is False and not item(home).exists()
-    assert any(c[:2] == ["/bin/launchctl", "bootout"] and c[2].endswith(routes.OPEN_LABEL)
-               for c in app.asked)
+    assert any(
+        c[:2] == ["/bin/launchctl", "bootout"] and c[2].endswith(routes.OPEN_LABEL)
+        for c in app.asked
+    )
 
 
 def test_switching_off_when_it_is_already_off_is_fine(home, bundle):
@@ -119,8 +125,16 @@ def test_the_post_route_wants_a_true_or_false(home, bundle):
 def preload_app(monkeypatch):
     import login_agent
 
-    def make(*, setting="on", running=False, repos=("org/model",), engine="optiq",
-             memory=None, engine_problem=None, port=None):
+    def make(
+        *,
+        setting="on",
+        running=False,
+        repos=("org/model",),
+        engine="optiq",
+        memory=None,
+        engine_problem=None,
+        port=None,
+    ):
         monkeypatch.setattr(login_agent, "_engine_problem", lambda a, e, r: engine_problem)
         monkeypatch.setattr(login_agent, "_memory_problem", lambda a, r: memory)
         routes.PRELOAD.clear()
@@ -130,10 +144,12 @@ def preload_app(monkeypatch):
             _last_engine=lambda: engine,
             _last_anthropic=lambda: True,
             engines=types.SimpleNamespace(
-                get=lambda ident: types.SimpleNamespace(id=ident, port=8123)),
+                get=lambda ident: types.SimpleNamespace(id=ident, port=8123)
+            ),
             STATE=types.SimpleNamespace(
-                server_pending=[], server_proc=None, server_pid=1 if running else None),
-            _pid_alive=lambda pid: bool(pid),
+                server_pending=[], server_proc=None, server_pid=1 if running else None
+            ),
+            _pid_alive=bool,
             engine_runtime=types.SimpleNamespace(port_problem=lambda number: port),
         )
 
@@ -142,7 +158,9 @@ def preload_app(monkeypatch):
 
 def test_it_starts_the_last_model_when_on_and_everything_fits(preload_app):
     assert routes.preload_last(preload_app()) == (
-        200, {"start": True, "repo": "org/model", "engine": "optiq", "anthropic": True})
+        200,
+        {"start": True, "repo": "org/model", "engine": "optiq", "anthropic": True},
+    )
 
 
 def test_it_is_off_by_default_and_says_nothing(preload_app):

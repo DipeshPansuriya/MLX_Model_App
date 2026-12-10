@@ -69,56 +69,89 @@ class TestPage:
 @needs_node
 class TestScript:
     def test_every_engine_gets_a_card_with_count_build_and_state(self, tmp_path):
-        out = run(tmp_path, ENGINES + """
+        out = run(
+            tmp_path,
+            ENGINES
+            + """
           render(withEngines([mlx, optiq, splash]));
-          return [cards().length, text(cards()[0]), text(cards()[1]), document.querySelector("#engineSummary").textContent];""")
+          return [cards().length, text(cards()[0]), text(cards()[1]), document.querySelector("#engineSummary").textContent];""",
+        )
         assert out[0] == 3
-        assert "MLX (built in)" in out[1] and "3 models" in out[1] and "0.32.2" in out[1] and "installed" in out[1]
+        assert (
+            "MLX (built in)" in out[1]
+            and "3 models" in out[1]
+            and "0.32.2" in out[1]
+            and "installed" in out[1]
+        )
         assert "OptiQ" in out[2] and "2 models" in out[2] and "not installed" in out[2]
         assert out[3] == "1 of 3 installed"
 
     def test_unavailable_engine_says_why_and_has_no_buttons(self, tmp_path):
-        out = run(tmp_path, ENGINES + """
+        out = run(
+            tmp_path,
+            ENGINES
+            + """
           render(withEngines([mlx, optiq, splash]));
           const c = cards()[2];
-          return [text(c), flat(c).filter((n) => n.dataset?.engine).length];""")
+          return [text(c), flat(c).filter((n) => n.dataset?.engine).length];""",
+        )
         assert "security review pending" in out[0] and out[1] == 0
 
     def test_details_open_on_the_chevron_and_list_what_is_missing(self, tmp_path):
-        out = run(tmp_path, ENGINES + """
+        out = run(
+            tmp_path,
+            ENGINES
+            + """
           render(withEngines([mlx, optiq, splash]));
           const detail = () => flat(cards()[0]).find((n) => n.className === "eng-more").hidden;
           const before = detail();
           flat(cards()[0]).find((n) => n.dataset?.expandEngine).listeners.click();
-          return [before, detail(), text(cards()[0]).includes("API key")];""")
+          return [before, detail(), text(cards()[0]).includes("API key")];""",
+        )
         assert out == [True, False, True]
 
     def test_install_posts_for_that_engine(self, tmp_path):
-        out = run(tmp_path, ENGINES + """
+        out = run(
+            tmp_path,
+            ENGINES
+            + """
           render(withEngines([mlx, optiq, splash]));
           respond = () => reply({ ok: true });
           const b = flat(cards()[1]).find((n) => n.dataset?.action === "install");
           await b.listeners.click();
           const c = calls.find((x) => x.path === "/api/engines/install");
-          return JSON.parse(c.opts.body);""")
+          return JSON.parse(c.opts.body);""",
+        )
         assert out == {"engine": "optiq"}
 
     def test_check_for_updates_asks_the_app_and_says_so(self, tmp_path):
-        out = run(tmp_path, ENGINES + """
+        out = run(
+            tmp_path,
+            ENGINES
+            + """
           respond = () => reply({ mlx_update: false });
           await checkEngineUpdates();
-          return [calls.some((c) => c.path === "/api/versions"), document.querySelector("#toast").textContent];""")
+          return [calls.some((c) => c.path === "/api/versions"), document.querySelector("#toast").textContent];""",
+        )
         assert out[0] is True and "up to date" in out[1]
 
     def test_an_update_is_named_on_the_card(self, tmp_path):
-        out = run(tmp_path, ENGINES + """
+        out = run(
+            tmp_path,
+            ENGINES
+            + """
           const s = { ...withEngines([mlx, optiq, splash]), versions: { mlx_update: true } };
           state.snapshot = s; render(s);
-          return text(cards()[0]);""")
+          return text(cards()[0]);""",
+        )
         assert "update ready" in out
 
     def test_user_text_is_a_text_node(self, tmp_path):
-        out = run(tmp_path, ENGINES + """
+        out = run(
+            tmp_path,
+            ENGINES
+            + """
           render(withEngines([{ ...optiq, name: "<img src=x>" }]));
-          return document.querySelector("#engineCards").innerHTML.includes("<img");""")
+          return document.querySelector("#engineCards").innerHTML.includes("<img");""",
+        )
         assert out is False

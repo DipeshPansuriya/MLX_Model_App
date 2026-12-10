@@ -122,7 +122,9 @@ def test_other_keys_and_other_modifiers_are_left_alone(tmp_path):
 
 @needs_node
 def test_a_capital_letter_with_caps_lock_still_works(tmp_path):
-    out = run(tmp_path, PRELUDE + 'wireShell(); const stopped = press("B"); return [stopped, bar.hidden];')
+    out = run(
+        tmp_path, PRELUDE + 'wireShell(); const stopped = press("B"); return [stopped, bar.hidden];'
+    )
     assert out == [True, True]
 
 

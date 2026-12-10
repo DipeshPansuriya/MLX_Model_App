@@ -9,9 +9,10 @@ import urllib.error
 import urllib.request
 
 import pytest
-import settings_routes as routes
 from test_ui_behaviour import needs_node, run
 from ui_files import UI
+
+import settings_routes as routes
 
 GB = 1024**3
 TOP = """Processes: 400 total
@@ -59,29 +60,49 @@ ANSWERS = {
 
 def test_the_page_shows_os_chip_architecture_cores_and_memory():
     app = fake_app({**ANSWERS, "/usr/sbin/sysctl": (True, "10\n")})
-    info = routes.mac_info(app, mac_ver=lambda: ("15.1.1", ("", "", ""), ""),
-                           machine=lambda: "arm64", threads=lambda: 12)
+    info = routes.mac_info(
+        app,
+        mac_ver=lambda: ("15.1.1", ("", "", ""), ""),
+        machine=lambda: "arm64",
+        threads=lambda: 12,
+    )
     assert info["os_name"] == "macOS" and info["os_version"] == "15.1.1"
     assert info["chip"] == "Apple M2 Pro" and info["arch"] == "arm64"
     assert info["cores"] == 10 and info["threads"] == 12
     assert info["ram_total_bytes"] == 32 * GB
     # (100000 + 100000 + 24576) pages of 16384 bytes are free
     assert info["ram_free_bytes"] == 224576 * 16384
-    assert info["ram_used_percent"] == pytest.approx(100 * (1 - 224576 * 16384 / (32 * GB)), abs=0.1)
+    assert info["ram_used_percent"] == pytest.approx(
+        100 * (1 - 224576 * 16384 / (32 * GB)), abs=0.1
+    )
 
 
 def test_cpu_use_is_the_second_sample_not_the_first():
-    info = routes.mac_info(fake_app(ANSWERS), mac_ver=lambda: ("15.1", ("", "", ""), ""),
-                           machine=lambda: "arm64", threads=lambda: 8)
+    info = routes.mac_info(
+        fake_app(ANSWERS),
+        mac_ver=lambda: ("15.1", ("", "", ""), ""),
+        machine=lambda: "arm64",
+        threads=lambda: 8,
+    )
     assert info["cpu_percent"] == 10.0
 
 
 def test_what_cannot_be_read_is_none_never_zero():
     app = fake_app({}, hardware={"chip": "", "ram_bytes": 0, "ram": ""})
-    info = routes.mac_info(app, mac_ver=lambda: ("", ("", "", ""), ""),
-                           machine=lambda: "", threads=lambda: None)
-    for key in ("os_version", "chip", "arch", "cores", "threads", "ram_total_bytes",
-                "ram_free_bytes", "ram_used_percent", "cpu_percent"):
+    info = routes.mac_info(
+        app, mac_ver=lambda: ("", ("", "", ""), ""), machine=lambda: "", threads=lambda: None
+    )
+    for key in (
+        "os_version",
+        "chip",
+        "arch",
+        "cores",
+        "threads",
+        "ram_total_bytes",
+        "ram_free_bytes",
+        "ram_used_percent",
+        "cpu_percent",
+    ):
         assert info[key] is None, key
 
 
@@ -89,8 +110,12 @@ def test_the_cpu_figure_is_cached_for_a_moment_so_polling_does_not_pile_up_top()
     app = fake_app(ANSWERS)
     clock = iter([100.0, 100.5, 105.0])
     routes.CPU_CACHE.clear()
-    kwargs = {"mac_ver": lambda: ("15", ("", "", ""), ""), "machine": lambda: "arm64",
-              "threads": lambda: 8, "now": lambda: next(clock)}
+    kwargs = {
+        "mac_ver": lambda: ("15", ("", "", ""), ""),
+        "machine": lambda: "arm64",
+        "threads": lambda: 8,
+        "now": lambda: next(clock),
+    }
     for _ in range(3):
         routes.mac_info(app, **kwargs)
     tops = [c for c in app.asked if c[0] == "/usr/bin/top"]
@@ -138,8 +163,15 @@ def test_the_routes_need_the_token(base, app_module):
 def test_the_mac_route_answers_with_the_real_machine(base, app_module):
     code, info = call(base, app_module, "/api/mac")
     assert code == 200 and info["os_name"] == "macOS"
-    assert set(info) >= {"os_version", "chip", "arch", "cores", "ram_total_bytes",
-                         "ram_free_bytes", "cpu_percent"}
+    assert set(info) >= {
+        "os_version",
+        "chip",
+        "arch",
+        "cores",
+        "ram_total_bytes",
+        "ram_free_bytes",
+        "cpu_percent",
+    }
 
 
 # --- the page --------------------------------------------------------------
@@ -174,8 +206,16 @@ def test_the_page_draws_the_figures_and_two_bars(tmp_path):
         """,
     )
     text, bars = out
-    for part in ("macOS 15.1", "Apple M2 Pro", "arm64", "10 cores", "12 threads",
-                 "32.0 GB", "8.0 GB free", "13%"):
+    for part in (
+        "macOS 15.1",
+        "Apple M2 Pro",
+        "arm64",
+        "10 cores",
+        "12 threads",
+        "32.0 GB",
+        "8.0 GB free",
+        "13%",
+    ):
         assert part in text, part
     assert bars == [["Processor use", "13"], ["Memory use", "75"]]
 
@@ -217,7 +257,7 @@ def test_the_page_asks_only_while_it_is_open(tmp_path):
         tmp_path,
         """
         const asked = () => calls.filter((c) => c.path === "/api/mac").length;
-        respond = (p) => p === "/api/mac" ? reply(%s) : new Promise(() => {});
+        respond = (p) => p === "/api/mac" ? reply(__MAC__) : new Promise(() => {});
         showView("server");
         const closed = asked();
         showView("mac");
@@ -226,7 +266,7 @@ def test_the_page_asks_only_while_it_is_open(tmp_path):
         const timers = intervals.length;
         showView("server");
         return [closed, open, timers, state.macTimer === null];
-        """ % MAC,
+        """.replace("__MAC__", MAC),
     )
     assert out[0] == 0 and out[1] == 1 and out[3] is True
 

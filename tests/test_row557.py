@@ -229,7 +229,6 @@ class TestDownloadsSection:
         assert out == text
 
 
-
 PICK = """
 const q = (s) => document.querySelector(s);
 const sel = q('#testSelect'); const box = q('#testSelectSearch');

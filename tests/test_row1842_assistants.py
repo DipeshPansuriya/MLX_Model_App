@@ -7,6 +7,7 @@ import os
 import stat
 
 import pytest
+
 import settings_routes as routes
 
 
@@ -53,7 +54,9 @@ def test_an_edit_keeps_the_id_and_changes_the_text(app_module):
 def test_delete_removes_one_and_a_second_delete_says_not_found(app_module):
     first = save(app_module, "One")[1]["assistants"][0]["id"]
     save(app_module, "Two")
-    code, answer = routes.handle_post(app_module, "/api/assistants", {"action": "delete", "id": first})
+    code, answer = routes.handle_post(
+        app_module, "/api/assistants", {"action": "delete", "id": first}
+    )
     assert code == 200 and [a["name"] for a in answer["assistants"]] == ["Two"]
     code, _ = routes.handle_post(app_module, "/api/assistants", {"action": "delete", "id": first})
     assert code == 404
@@ -61,8 +64,18 @@ def test_delete_removes_one_and_a_second_delete_says_not_found(app_module):
 
 @pytest.mark.parametrize(
     "name,prompt",
-    [("", "x"), ("   ", "x"), ("n" * 61, "x"), ("ok", ""), ("ok", "  "), ("ok", "p" * 8001),
-     (5, "x"), ("ok", None), ("bad\x00name", "x"), ("ok", "bad\x00prompt")],
+    [
+        ("", "x"),
+        ("   ", "x"),
+        ("n" * 61, "x"),
+        ("ok", ""),
+        ("ok", "  "),
+        ("ok", "p" * 8001),
+        (5, "x"),
+        ("ok", None),
+        ("bad\x00name", "x"),
+        ("ok", "bad\x00prompt"),
+    ],
 )
 def test_bad_text_is_refused_and_nothing_is_written(app_module, name, prompt):
     code, answer = save(app_module, name, prompt)
@@ -73,7 +86,10 @@ def test_bad_text_is_refused_and_nothing_is_written(app_module, name, prompt):
 def test_the_longest_allowed_text_is_kept_whole_and_a_newline_stays(app_module):
     code, answer = save(app_module, "n" * 60, "line one\nline two" + "p" * (8000 - 17))
     assert code == 200
-    assert answer["assistants"][0]["prompt"].count("\n") == 1 and len(answer["assistants"][0]["prompt"]) == 8000
+    assert (
+        answer["assistants"][0]["prompt"].count("\n") == 1
+        and len(answer["assistants"][0]["prompt"]) == 8000
+    )
 
 
 def test_two_with_the_same_name_are_refused(app_module):
@@ -89,7 +105,9 @@ def test_at_most_fifty(app_module):
     assert code == 400 and "50" in answer["error"]
 
 
-@pytest.mark.parametrize("body", [{}, {"action": "nope"}, {"action": "delete"}, {"action": "delete", "id": 3}])
+@pytest.mark.parametrize(
+    "body", [{}, {"action": "nope"}, {"action": "delete"}, {"action": "delete", "id": 3}]
+)
 def test_an_unknown_request_is_refused(app_module, body):
     assert routes.handle_post(app_module, "/api/assistants", body)[0] == 400
 
@@ -109,7 +127,9 @@ def test_a_bad_entry_in_the_file_is_left_out_not_fatal(app_module):
     path = app_module.APP_DIR / "assistants.json"
     app_module.APP_DIR.mkdir(parents=True, exist_ok=True)
     good = {"id": "abc123", "name": "Good", "prompt": "p"}
-    path.write_text(json.dumps({"assistants": [good, {"id": 1}, "x", {"id": "d", "name": "", "prompt": "p"}]}))
+    path.write_text(
+        json.dumps({"assistants": [good, {"id": 1}, "x", {"id": "d", "name": "", "prompt": "p"}]})
+    )
     assert listed(app_module) == [good]
 
 

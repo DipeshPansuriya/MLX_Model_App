@@ -22,7 +22,13 @@ const two = [{ id: "a1", name: "Writer", prompt: "Write plainly." },
 
 
 def test_the_page_has_a_list_and_a_form_with_limits():
-    for ident in ("assistantList", "assistantForm", "assistantSave", "assistantCancel", "assistantNew"):
+    for ident in (
+        "assistantList",
+        "assistantForm",
+        "assistantSave",
+        "assistantCancel",
+        "assistantNew",
+    ):
         assert f'id="{ident}"' in VIEW, ident
     assert re.search(r'id="assistantName"[^>]*maxlength="60"', VIEW)
     assert re.search(r'id="assistantPrompt"[^>]*maxlength="8000"', VIEW)
@@ -42,7 +48,8 @@ def test_assistant_text_never_goes_through_innerhtml():
 def test_the_list_shows_names_as_text_and_the_pick_offers_the_same(tmp_path):
     out = run(
         tmp_path,
-        PRELUDE + """
+        PRELUDE
+        + """
         paintAssistants(two);
         const rows = sw("#assistantList").children.length;
         const opts = sw("#chatAssistant").children.map((o) => [o.value, o.textContent]);
@@ -63,7 +70,8 @@ def test_an_empty_list_says_how_to_start(tmp_path):
 def test_saving_a_new_one_posts_name_and_prompt_and_clears_the_form(tmp_path):
     out = run(
         tmp_path,
-        PRELUDE + """
+        PRELUDE
+        + """
         respond = () => reply({ assistants: two });
         sw("#assistantName").value = "  Writer "; sw("#assistantPrompt").value = "Write plainly.";
         await saveAssistant();
@@ -77,7 +85,8 @@ def test_saving_a_new_one_posts_name_and_prompt_and_clears_the_form(tmp_path):
 def test_editing_fills_the_form_and_saves_with_the_id(tmp_path):
     out = run(
         tmp_path,
-        PRELUDE + """
+        PRELUDE
+        + """
         respond = () => reply({ assistants: two });
         paintAssistants(two);
         editAssistant("b2");
@@ -88,14 +97,17 @@ def test_editing_fills_the_form_and_saves_with_the_id(tmp_path):
         """,
     )
     assert out[0] == ["<b>Coder</b>", "Reply with code."]
-    assert out[1] == [{"action": "save", "id": "b2", "name": "<b>Coder</b>", "prompt": "Reply with short code."}]
+    assert out[1] == [
+        {"action": "save", "id": "b2", "name": "<b>Coder</b>", "prompt": "Reply with short code."}
+    ]
 
 
 @needs_node
 def test_a_refused_save_keeps_the_form_and_says_why(tmp_path):
     out = run(
         tmp_path,
-        PRELUDE + """
+        PRELUDE
+        + """
         respond = () => reply({ error: "An assistant with this name already exists." }, false);
         sw("#assistantName").value = "Writer"; sw("#assistantPrompt").value = "x";
         await saveAssistant();
@@ -109,7 +121,8 @@ def test_a_refused_save_keeps_the_form_and_says_why(tmp_path):
 def test_an_empty_form_is_not_sent(tmp_path):
     out = run(
         tmp_path,
-        PRELUDE + """
+        PRELUDE
+        + """
         respond = () => reply({ assistants: [] });
         sw("#assistantName").value = " "; sw("#assistantPrompt").value = "x";
         await saveAssistant();
@@ -123,7 +136,8 @@ def test_an_empty_form_is_not_sent(tmp_path):
 def test_delete_asks_first_and_posts_only_when_confirmed(tmp_path):
     out = run(
         tmp_path,
-        PRELUDE + """
+        PRELUDE
+        + """
         respond = () => reply({ assistants: [two[0]] });
         paintAssistants(two);
         confirm = () => false;
@@ -141,7 +155,8 @@ def test_delete_asks_first_and_posts_only_when_confirmed(tmp_path):
 def test_picking_an_assistant_fills_the_system_prompt_and_none_leaves_it(tmp_path):
     out = run(
         tmp_path,
-        PRELUDE + """
+        PRELUDE
+        + """
         paintAssistants(two);
         sw("#chatAssistant").value = "b2";
         pickAssistant();
@@ -159,7 +174,8 @@ def test_picking_an_assistant_fills_the_system_prompt_and_none_leaves_it(tmp_pat
 def test_the_list_is_read_when_the_page_or_the_sheet_opens(tmp_path):
     out = run(
         tmp_path,
-        PRELUDE + """
+        PRELUDE
+        + """
         respond = (p) => p === "/api/assistants" ? reply({ assistants: two }) : new Promise(() => {});
         showView("assistants");
         await flush();

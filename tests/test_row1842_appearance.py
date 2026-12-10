@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import json
 import re
 
 import pytest
-from test_row678_theme import main_thread, post  # noqa: F401  (a fixture)
+from test_row678_theme import main_thread, post  # noqa: F401  (main_thread is a fixture)
 from test_ui_behaviour import needs_node, run
 from ui_files import UI, style_text
 
@@ -19,7 +18,8 @@ def test_the_default_size_is_the_normal_one(app_module):
 
 
 @pytest.mark.parametrize("size", SIZES)
-def test_each_size_is_saved_and_read_back(app_module, base_url, main_thread, size):
+@pytest.mark.usefixtures("main_thread")
+def test_each_size_is_saved_and_read_back(app_module, base_url, size):
     assert post(base_url, {"font_size": size}) == (200, {"ok": True})
     assert app_module.ui_settings()["font_size"] == size
 
@@ -31,7 +31,8 @@ def test_an_unknown_size_is_refused(app_module, base_url, bad):
     assert not (app_module.APP_DIR / "settings.json").exists()
 
 
-def test_theme_and_size_can_be_reset_in_one_save(app_module, base_url, main_thread):
+@pytest.mark.usefixtures("main_thread")
+def test_theme_and_size_can_be_reset_in_one_save(app_module, base_url):
     post(base_url, {"theme": "dark", "font_size": "larger"})
     assert post(base_url, {"theme": "system", "font_size": "default"})[0] == 200
     saved = app_module.ui_settings()
@@ -42,7 +43,9 @@ def test_the_page_has_a_size_select_with_the_four_sizes_and_a_reset():
     page = PAGE.split('id="view-appearance"', 1)[1].split("</section>", 1)[0]
     select = re.search(r'<select[^>]*id="fontSize"[^>]*>(.*?)</select>', page, re.S).group(1)
     assert re.findall(r'<option value="(\w+)"', select) == SIZES
-    assert re.search(r'<button[^>]*id="appearanceReset"[^>]*btn-danger|btn-danger[^>]*id="appearanceReset"', page)
+    assert re.search(
+        r'<button[^>]*id="appearanceReset"[^>]*btn-danger|btn-danger[^>]*id="appearanceReset"', page
+    )
 
 
 def test_the_size_scales_the_app_by_zoom_and_the_app_fills_the_window_without_vh():

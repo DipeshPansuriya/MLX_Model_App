@@ -296,15 +296,43 @@ class TestReplies:
 
 
 ORDER = [
-    "chat", "server", "logs", "config", "downloads", "download", "engines", "models",
-    "loadtest", "settings", "files", "appearance", "shortcuts", "mac", "assistants", "help",
+    "chat",
+    "server",
+    "logs",
+    "config",
+    "downloads",
+    "download",
+    "engines",
+    "models",
+    "loadtest",
+    "settings",
+    "files",
+    "appearance",
+    "shortcuts",
+    "mac",
+    "assistants",
+    "help",
 ]
 
 
 # The script's own list; its first view is where the app opens.
 VIEWS = [
-    "server", "chat", "models", "download", "downloads", "engines", "config", "loadtest",
-    "logs", "settings", "files", "appearance", "shortcuts", "mac", "assistants", "help",
+    "server",
+    "chat",
+    "models",
+    "download",
+    "downloads",
+    "engines",
+    "config",
+    "loadtest",
+    "logs",
+    "settings",
+    "files",
+    "appearance",
+    "shortcuts",
+    "mac",
+    "assistants",
+    "help",
 ]
 
 

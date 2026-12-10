@@ -40,7 +40,8 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 def test_the_login_switch_shows_what_the_app_reports(tmp_path):
     out = run(
         tmp_path,
-        PRELUDE + """
+        PRELUDE
+        + """
         paintLoginOpen(status({ enabled: true }));
         const on = [sw("#loginOpenSwitch").checked, sw("#loginOpenSwitch").attrs["aria-disabled"]];
         paintLoginOpen(status({ available: false, unavailable_reason: "Only the installed app." }));
@@ -55,7 +56,8 @@ def test_the_login_switch_shows_what_the_app_reports(tmp_path):
 def test_switching_login_open_on_and_off_posts_the_choice(tmp_path):
     out = run(
         tmp_path,
-        PRELUDE + """
+        PRELUDE
+        + """
         respond = (p, o) => reply(status({ enabled: JSON.parse(o.body).enabled }));
         sw("#loginOpenSwitch").checked = true;
         await switchLoginOpen();
@@ -71,7 +73,8 @@ def test_switching_login_open_on_and_off_posts_the_choice(tmp_path):
 def test_a_refused_switch_goes_back_and_says_why(tmp_path):
     out = run(
         tmp_path,
-        PRELUDE + """
+        PRELUDE
+        + """
         respond = () => reply({ error: "Only the installed MLX Studio app can start at login." }, false);
         sw("#loginOpenSwitch").checked = true;
         await switchLoginOpen();
@@ -85,7 +88,8 @@ def test_a_refused_switch_goes_back_and_says_why(tmp_path):
 def test_the_login_item_is_read_when_the_general_page_opens(tmp_path):
     out = run(
         tmp_path,
-        PRELUDE + """
+        PRELUDE
+        + """
         respond = (p) => p === "/api/login-open" ? reply(status({ enabled: true })) : new Promise(() => {});
         showView("settings");
         await flush();
@@ -99,7 +103,8 @@ def test_the_login_item_is_read_when_the_general_page_opens(tmp_path):
 def test_the_preload_switch_saves_and_polls_follow_the_file(tmp_path):
     out = run(
         tmp_path,
-        PRELUDE + """
+        PRELUDE
+        + """
         respond = () => reply({ ok: true });
         sw("#preloadSwitch").checked = true;
         await switchPreload();
@@ -115,7 +120,8 @@ def test_the_preload_switch_saves_and_polls_follow_the_file(tmp_path):
 def test_a_failed_preload_save_puts_the_switch_back(tmp_path):
     out = run(
         tmp_path,
-        PRELUDE + """
+        PRELUDE
+        + """
         render(snap({ ui: { preload_last: "off" } }));
         respond = () => reply({ error: "disk full" }, false);
         sw("#preloadSwitch").checked = true;
@@ -130,7 +136,8 @@ def test_a_failed_preload_save_puts_the_switch_back(tmp_path):
 def test_the_first_state_asks_once_and_starts_what_the_app_allows(tmp_path):
     out = run(
         tmp_path,
-        PRELUDE + """
+        PRELUDE
+        + """
         respond = (p) => p === "/api/preload/last"
           ? reply({ start: true, repo: "org/model", engine: "optiq", anthropic: true })
           : p === "/api/server/start" ? reply({ ok: true }) : new Promise(() => {});
@@ -140,14 +147,18 @@ def test_the_first_state_asks_once_and_starts_what_the_app_allows(tmp_path):
         return [posted("/api/preload/last").length, posted("/api/server/start")];
         """,
     )
-    assert out == [1, [{"repo": "org/model", "engine": "optiq", "anthropic": True, "background": False}]]
+    assert out == [
+        1,
+        [{"repo": "org/model", "engine": "optiq", "anthropic": True, "background": False}],
+    ]
 
 
 @needs_node
 def test_a_refused_preload_says_why_and_starts_nothing(tmp_path):
     out = run(
         tmp_path,
-        PRELUDE + """
+        PRELUDE
+        + """
         respond = (p) => p === "/api/preload/last"
           ? reply({ start: false, reason: "org/model is too large for this Mac's memory." })
           : new Promise(() => {});
@@ -162,7 +173,8 @@ def test_a_refused_preload_says_why_and_starts_nothing(tmp_path):
 def test_a_silent_answer_shows_nothing_and_starts_nothing(tmp_path):
     out = run(
         tmp_path,
-        PRELUDE + """
+        PRELUDE
+        + """
         respond = (p) => p === "/api/preload/last" ? reply({ start: false }) : new Promise(() => {});
         render(snap({ ui: { preload_last: "on" } })); await flush(); await flush();
         return [posted("/api/server/start"), sw("#toast").textContent];
@@ -190,7 +202,8 @@ def test_nothing_opens_until_a_link_is_pressed(tmp_path):
 def test_with_the_switch_off_nothing_is_asked(tmp_path):
     out = run(
         tmp_path,
-        PRELUDE + """
+        PRELUDE
+        + """
         render(snap()); await flush(); await flush();
         render(snap({ ui: { preload_last: "off" } })); await flush();
         return calls.filter((c) => c.path === "/api/preload/last").length;
