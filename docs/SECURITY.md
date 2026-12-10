@@ -203,6 +203,21 @@ diagnostic bundle before sharing: it includes the logs, local paths, model names
 | Reply | Treated as untrusted: at most 512 KiB, drafts and pre-releases refused, only a strict `x.y.z` version taken, no GitHub text shown |
 | Result | The release page link is built by the app. Nothing is downloaded, saved or run. The timeout applies to each read, not the whole exchange |
 
+### 4.8 Redesigned UI (2.0.14 source, unreleased)
+
+| Area | Control |
+|---|---|
+| Model import (`POST /api/models/import`) | The path text comes from the user. It must be absolute with no `..`, sit inside your home folder or on an external disk (`/Volumes`), name a real folder (not a link) and hold `config.json` and `model*.safetensors`. The check returns one value, the one that passed, and only that value is used. A link inside the folder that points outside it refuses the whole import. Hidden files, files with secret-like names and sub folders are never brought in. Files go into a new folder beside the final one and are renamed into place, so a failure leaves nothing half done. Your folder is not changed. A home folder of `/` allows nothing. Code: `model_import.py` |
+| Rendering of model text | Replies, chat titles, request details, assistants and model names are put into text nodes with DOM calls (`textContent`). Reply text is not parsed as markup, nothing in it becomes an attribute, and there are no links or images in a reply (`ui/markdown.js`) |
+| Server key | The own OptiQ key is written to a private file, never shown in the page, never logged (the log records only the word `generate`, `set` or `clear`) and never in an answer. The page can fetch the running key only with **Copy key**, and only while this app's own keyed server holds the port. A key set by hand must match `sk-optiq-` plus 32 to 128 letters, digits, dashes or underscores |
+| Port | A saved port is refused when another program holds it. The host stays `127.0.0.1` |
+| Request list | In memory only, last 200. Prompt and reply text are kept only while **Save history** is on; turning it off drops them. Other programs' requests are not counted |
+| Chats | Ids are matched by a fixed pattern and looked up in parsed data; only the store joins a path. A damaged `folders.json` is not followed or rewritten. Edit, Regenerate and Delete are refused with 409 when another window changed the chat |
+| Tool cards | Copy only. This app writes no other app's settings file |
+| Code scanning | The import check was changed after a CodeQL path-injection finding (commits `780520a`, `0f3c24c`). CodeQL settings: [BRANCH-POLICY](BRANCH-POLICY.md) |
+
+Not checked by a person in a real app window: UNVERIFIED.
+
 ## 5. Accepted and open risks
 
 | Risk | State | Reason or workaround |
