@@ -383,7 +383,7 @@ function paintServerCard() {
   $("#serverModelSelect").value = "";
   const noAdd = set.length >= MAX_SERVER_MODELS
     ? "The server serves one model. Remove it to choose another."
-    : !ready.length ? "No models installed. Get one on the Download page."
+    : !ready.length ? "No models installed. Get one on the Models page."
       : !others.length ? "No other installed model to add." : "";
   $("#serverAddBtn").disabled = !!noAdd;
   setText($("#serverAddWhy"), noAdd);

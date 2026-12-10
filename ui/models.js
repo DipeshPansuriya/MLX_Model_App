@@ -3,6 +3,9 @@
 // A search box and list in front of a hidden <select>, which stays the value the
 // app reads. Polling never overwrites an open list's typed text or highlight.
 const pickers = {};
+// A model's folder: our own icon, then the path as escaped text.
+const FOLDER_ICON = '<svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 014.5 5H8l2 2h5.5A1.5 1.5 0 0117 8.5v6a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 013 14.5z"/></svg>';
+const folderRow = (path) => FOLDER_ICON + esc(path);
 
 function createPicker(sel, { onLeave } = {}) {
   const select = $(sel);
@@ -184,7 +187,7 @@ function renderModelCards(models, server, downloads) {
       badge,
       `${metaLine(m.size_h, info.params, info.pick)}
        ${metaLine(info.use)}
-       <div class="card-path" title="${esc(m.path)}">📁 ${esc(m.path)}</div>`,
+       <div class="card-path" title="${esc(m.path)}">${folderRow(m.path)}</div>`,
       (partial ? button("download", "Resume download", "", MAIN) : "") +
         button("reveal", "Reveal") +
         aliasButton(m.repo) +
@@ -377,7 +380,7 @@ function renderDownloads(downloads) {
     // Show the on-disk path once the download has finished.
     const installed = (state.snapshot?.models || []).find((m) => m.repo === d.repo);
     const pathLine = d.status === "success" && installed
-      ? `<div class="card-path" title="${esc(installed.path)}">📁 ${esc(installed.path)}</div>`
+      ? `<div class="card-path" title="${esc(installed.path)}">${folderRow(installed.path)}</div>`
       : "";
     const cancel = d.status === "running"
       ? `<button class="btn btn-mini" data-cancel="${esc(d.repo)}" aria-label="Cancel download of ${esc(d.repo)}">Cancel</button>`

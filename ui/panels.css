@@ -56,6 +56,7 @@
   word-break: break-all; line-height: 1.45; cursor: text;
   user-select: all;
 }
+.card-path .ico { width: 13px; height: 13px; flex-basis: 13px; margin-right: 6px; vertical-align: -2px; }
 .card-path:hover { color: var(--text-2); border-color: var(--line-2); }
 
 /* ───────────── Stat tile: label, large mono value, note (one rule for every page) ───────────── */
@@ -176,6 +177,7 @@
   display: grid; place-items: center;
   border-radius: 18px; background: var(--panel); border: 1px solid var(--line);
 }
+.empty-mark .ico { width: 28px; height: 28px; flex-basis: 28px; }
 .empty h2 { font-size: 15.5px; color: var(--text); margin: 0 0 8px; font-weight: 620; }
 .empty p { font-size: 13px; line-height: 1.6; margin: 0; }
 .empty code { font-family: var(--mono); background: var(--panel); padding: 1px 6px; border-radius: 5px; }

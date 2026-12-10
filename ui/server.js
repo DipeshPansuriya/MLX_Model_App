@@ -367,7 +367,7 @@ function paintInstall(prefix, id) {
   $(`#${prefix}UseMlx`).hidden = id === "mlx";
 }
 
-// The same two actions as the Setup page.
+// The same two actions as the Engines page.
 async function installEngine(id) {
   if (id !== "mlx") return changeEngine(id, "install");
   const kind = state.snapshot?.versions?.mlx_missing ? "install" : "update";

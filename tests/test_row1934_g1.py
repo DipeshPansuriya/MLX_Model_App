@@ -470,5 +470,83 @@ class TestTokens:
         assert "border-radius: 12px" in css_rule(".tile")
 
 
+MODELS_JS = (UI / "models.js").read_text(encoding="utf-8")
+SERVER_JS = (UI / "server.js").read_text(encoding="utf-8")
+LOADTEST_JS = (UI / "loadtest.js").read_text(encoding="utf-8")
+
+
+def stray_symbols(text: str) -> list[str]:
+    """Emoji, arrows and dingbats a button or an empty state should draw as SVG instead."""
+    return [
+        c
+        for c in text
+        if ord(c) >= 0x1F000
+        or 0x2190 <= ord(c) <= 0x21FF
+        or 0x2900 <= ord(c) <= 0x297F
+        or 0x2B00 <= ord(c) <= 0x2BFF
+    ]
+
+
+class TestOwnIcons:
+    def test_no_emoji_or_arrow_glyphs_in_the_page_or_the_model_cards(self):
+        body = "\n".join(ln for ln in PAGE.splitlines() if not ln.strip().startswith("<!--"))
+        assert stray_symbols(body) == []
+        assert stray_symbols(MODELS_JS) == []
+
+    def test_every_empty_state_mark_is_an_svg(self):
+        marks = re.findall(r'<div class="empty-mark">(.*?)</div>', PAGE, re.S)
+        assert len(marks) >= 4 and all("<svg" in m for m in marks)
+
+    def test_refresh_buttons_use_our_button_with_an_icon(self):
+        for ident in ("refreshModelsBtn", "refreshLogsBtn", "reqRefresh", "refreshLogFiles"):
+            button = section(f'id="{ident}"', "</button>")
+            assert "<svg" in button and "Refresh" in button
+        export = section('id="exportLogsBtn"', "</button>")
+        assert "<svg" in export and "Export diagnostics" in export
+
+    @needs_node
+    def test_a_model_path_row_has_an_svg_and_the_path_as_text(self, tmp_path):
+        out = ui(
+            tmp_path,
+            """
+            const m = { repo: "org/custom", path: "/c/<b>x</b>", size_h: "1 GB", installed: true };
+            return folderRow(m.path);
+            """,
+        )
+        assert out.startswith("<svg") and "/c/&lt;b&gt;x&lt;/b&gt;" in out and "<b>" not in out
+
+
+class TestWording:
+    def test_the_old_page_names_are_gone(self):
+        assert "Download page" not in PAGE + LOADTEST_JS
+        assert "Setup page" not in SERVER_JS
+        assert "Get one on the Models page" in LOADTEST_JS
+        assert "Get one on the Models page" in PAGE
+        assert "<b>Download</b>" not in PAGE
+
+
+class TestGeneralRows:
+    def test_update_and_runtime_panels_are_rows_inside_general(self):
+        general = section('id="view-settings"', "</section>")
+        for ident in (
+            "setAppVersion",
+            "appUpdatePanel",
+            "ftUpdateBtn",
+            "planBtn",
+            "installBtn",
+            "setMlx",
+            "setMlxLm",
+            "setHf",
+            "setupHint",
+            "installLog",
+            "appUpdateSha",
+        ):
+            assert f'id="{ident}"' in general, ident
+        assert 'class="panel"' not in general and "kv-row" not in general
+        assert re.search(r"\shidden[\s>]", tag("appUpdatePanel")) and "set-card" in tag(
+            "appUpdatePanel"
+        )
+
+
 def test_general_note_points_to_settings():
     assert "under History" not in HISTORY

@@ -17,6 +17,12 @@
 .set-help { margin: 2px 0 0; font-size: 12px; line-height: 1.45; color: var(--text-2); }
 .set-control { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .set-row > .select { flex: 0 0 auto; width: 150px; }
+.set-row > .set-help { margin: 0; }
+.set-value { min-width: 0; max-width: 62%; text-align: right; overflow-wrap: anywhere; color: var(--text-2); font-size: 12.5px; }
+.set-note { margin: 0; padding: 10px 0; border-top: 1px solid var(--line); }
+.set-note:empty { display: none; }
+ul.set-note { padding-left: 18px; list-style-position: inside; }
+.set-card > .console { margin: 0 0 12px; }
 
 /* Font size: the whole app is zoomed. #app fills the window by its edges, not by vh. */
 html[data-font-size="small"] #app, html[data-font-size="small"] #toast { zoom: .92; }

@@ -294,7 +294,7 @@
           <span class="muted" id="modelsSummary"></span>
         </div>
         <div class="topbar-right">
-          <button class="btn btn-ghost" id="refreshModelsBtn">↻ Refresh</button>
+          <button class="btn btn-ghost" id="refreshModelsBtn"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 11-1.8-4.3M16 3.5V6h-2.5"/></svg>Refresh</button>
         </div>
       </header>
       <div class="scroll">
@@ -314,9 +314,9 @@
         </div>
         <div class="cards" id="modelCards"></div>
         <div class="empty" id="modelsEmpty" hidden>
-          <div class="empty-mark">🗂</div>
+          <div class="empty-mark"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg></div>
           <h2>No models yet</h2>
-          <p>Head to <b>Download</b> and grab something from <code>mlx-community</code>.</p>
+          <p>Head to <b>Models</b> and grab something from <code>mlx-community</code>.</p>
         </div>
       </div>
     </section>
@@ -384,7 +384,7 @@
           <tbody id="catalogCards"></tbody>
         </table>
         <div class="empty" id="catalogEmpty" hidden>
-          <div class="empty-mark">🎯</div>
+          <div class="empty-mark"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4M6.5 9h5"/></svg></div>
           <h2>Nothing matches those filters</h2>
           <p>Switch a filter off or pick another type.</p>
         </div>
@@ -417,7 +417,7 @@
         <div class="cards" id="downloadCards"></div>
         <div class="cards" id="downloadDone"></div>
         <div class="empty" id="downloadEmpty" hidden>
-          <div class="empty-mark">⬇</div>
+          <div class="empty-mark"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 9.5l4 4 4-4M4 17h12"/></svg></div>
           <h2>No downloads</h2>
           <p id="downloadEmptyText">Downloads will appear here.</p>
         </div>
@@ -906,7 +906,7 @@
         </div>
       </header>
       <div class="scroll">
-        <p class="hint" id="ltNoModel" hidden>No model is installed. <a href="#download">Get one on the Download page</a>.</p>
+        <p class="hint" id="ltNoModel" hidden>No model is installed. <a href="#download">Get one on the Models page</a>.</p>
         <div class="panel">
           <p class="hint">Measures one model on this Mac at the context sizes you choose, with made-up text. It starts its own server, so the API server must be stopped. Every size you pick is tried: there is no memory limit. The test server is still stopped when macOS reports critical memory pressure, swap grows by more than 0.5 GB, memory cannot be read, or memory is not sampled for more than 1 second (for example the Mac slept). Memory is sampled, so the Mac can still freeze: save your work in other apps first.</p>
           <div class="setting page-picker">
@@ -1021,8 +1021,8 @@
           </select>
         </div>
         <div class="topbar-right">
-          <button class="btn btn-ghost" id="refreshLogsBtn">↻ Refresh</button>
-          <button class="btn btn-primary" id="exportLogsBtn">⤓ Export diagnostics</button>
+          <button class="btn btn-ghost" id="refreshLogsBtn"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 11-1.8-4.3M16 3.5V6h-2.5"/></svg>Refresh</button>
+          <button class="btn btn-primary" id="exportLogsBtn"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 9.5l4 4 4-4M4 17h12"/></svg>Export diagnostics</button>
           <button class="btn btn-danger" id="clearLogsBtn">Clear</button>
         </div>
       </header>
@@ -1049,7 +1049,7 @@
               <option value="errors">Errors</option>
               <option value="running">In flight</option>
             </select>
-            <button type="button" class="btn btn-ghost" id="reqRefresh">↻ Refresh</button>
+            <button type="button" class="btn btn-ghost" id="reqRefresh"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 11-1.8-4.3M16 3.5V6h-2.5"/></svg>Refresh</button>
             <button type="button" class="btn btn-ghost" id="reqClear">Clear requests</button>
           </div>
           <div class="req-split">
@@ -1080,7 +1080,7 @@
           </p>
           <div class="card-actions" style="margin-top:12px">
             <button class="btn btn-ghost" id="copyLogDir">Copy folder path</button>
-            <button class="btn btn-ghost" id="refreshLogFiles">↻ Refresh files</button>
+            <button class="btn btn-ghost" id="refreshLogFiles"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 11-1.8-4.3M16 3.5V6h-2.5"/></svg>Refresh files</button>
           </div>
           <table class="table" id="logFileTable" hidden>
             <thead>
@@ -1107,7 +1107,7 @@
             <tbody id="appLogBody"></tbody>
           </table>
           <div class="empty" id="appLogEmpty">
-            <div class="empty-mark">🧾</div>
+            <div class="empty-mark"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h10v14l-2.5-1.5L10 17l-2.5-1.5L5 17zM8 7h4M8 10h4"/></svg></div>
             <h2>No application events yet</h2>
             <p>Startup, HTTP errors and worker failures land here.</p>
           </div>
@@ -1120,7 +1120,7 @@
           <tbody id="logBody"></tbody>
         </table>
         <div class="empty" id="logsEmpty">
-          <div class="empty-mark">📜</div>
+          <div class="empty-mark"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="3" width="12" height="14" rx="2"/><path d="M7 7h6M7 10h6M7 13h3"/></svg></div>
           <h2>Nothing logged yet</h2>
           <p>Loads, chats, downloads and installs all land here.</p>
         </div>
@@ -1188,79 +1188,135 @@
           </div>
         </div>
 
-        <div class="panel">
-          <div class="panel-head">
-            <span>Application</span>
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Application</div>
+            </div>
             <span class="pill" id="setAppPill"></span>
           </div>
-          <div class="kv">
-            <div class="kv-row"><span>MLX Studio</span><span class="mono" id="setAppVersion">—</span></div>
-            <div class="kv-row"><span>Latest release</span><span class="mono" id="setAppLatest">—</span></div>
-            <div class="kv-row"><span>Update channel</span><span class="mono" id="setAppChannel">—</span></div>
-            <div class="kv-row"><span>Python</span><span class="mono" id="setPython">—</span></div>
-            <div class="kv-row"><span>Hardware</span><span class="mono" id="setHardware">—</span></div>
-            <div class="kv-row"><span>Last update check</span><span class="mono" id="setCheckedAt">never</span></div>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">MLX Studio</div>
+            </div>
+            <span class="set-value mono" id="setAppVersion">—</span>
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Latest release</div>
+            </div>
+            <span class="set-value mono" id="setAppLatest">—</span>
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Update channel</div>
+            </div>
+            <span class="set-value mono" id="setAppChannel">—</span>
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Python</div>
+            </div>
+            <span class="set-value mono" id="setPython">—</span>
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Hardware</div>
+            </div>
+            <span class="set-value mono" id="setHardware">—</span>
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Last update check</div>
+            </div>
+            <span class="set-value mono" id="setCheckedAt">never</span>
           </div>
         </div>
 
-        <div class="panel" id="appUpdatePanel" hidden>
-          <div class="panel-head">
-            <span>App update available</span>
+        <div class="set-card" id="appUpdatePanel" hidden>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">App update available</div>
+            </div>
             <span class="pill warn" id="appUpdatePill"></span>
           </div>
-          <div class="kv">
-            <div class="kv-row"><span>New version</span><span class="mono" id="appUpdateVersion">—</span></div>
-            <div class="kv-row"><span>Release notes</span><span class="mono" id="appUpdateNotes">—</span></div>
-            <div class="kv-row"><span>SHA-256</span><span class="mono sha" id="appUpdateSha">—</span></div>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">New version</div>
+            </div>
+            <span class="set-value mono" id="appUpdateVersion">—</span>
           </div>
-          <div class="card-actions" style="margin-top:12px">
-            <button class="btn btn-primary" id="appUpdateDownload">Download installer</button>
-            <button class="btn btn-ghost" id="appUpdateCopy">Copy link</button>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Release notes</div>
+            </div>
+            <span class="set-value mono" id="appUpdateNotes">—</span>
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">SHA-256</div>
+            </div>
+            <span class="set-value mono sha" id="appUpdateSha">—</span>
+          </div>
+          <div class="set-row">
+            <div class="set-control">
+              <button class="btn btn-primary" id="appUpdateDownload">Download installer</button>
+              <button class="btn btn-ghost" id="appUpdateCopy">Copy link</button>
+            </div>
           </div>
         </div>
 
-<div class="panel">
-  <div class="panel-head">
-    <span>New MLX Studio release</span>
-    <button class="btn btn-mini" type="button" id="ftUpdateBtn">Check GitHub for a new release</button>
-  </div>
-  <p class="hint">Asks GitHub only when you press the button. Nothing is downloaded.</p>
-  <p class="hint" id="ftUpdateMsg" role="status"></p>
-  <button class="btn btn-mini btn-ghost" type="button" id="ftUpdateOpen" hidden>Open release page</button>
-</div>
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">New MLX Studio release</div>
+              <p class="set-help">Asks GitHub only when you press the button. Nothing is downloaded.</p>
+            </div>
+            <button class="btn btn-mini" type="button" id="ftUpdateBtn">Check GitHub for a new release</button>
+          </div>
+          <div class="set-row">
+            <p class="set-help" id="ftUpdateMsg" role="status"></p>
+            <button class="btn btn-mini btn-ghost" type="button" id="ftUpdateOpen" hidden>Open release page</button>
+          </div>
+        </div>
 
-<div class="panel">
-  <div class="panel-head">
-    <span>Install or update everything</span>
-    <button class="btn btn-mini btn-primary" type="button" id="planBtn" disabled>Install or update all</button>
-  </div>
-  <ul class="ft-list" id="planItems"></ul>
-  <p class="hint" id="planWhy" role="status"></p>
-</div>
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Install or update everything</div>
+            </div>
+            <button class="btn btn-mini btn-primary" type="button" id="planBtn" disabled>Install or update all</button>
+          </div>
+          <ul class="ft-list set-note" id="planItems"></ul>
+          <p class="set-help set-note" id="planWhy" role="status"></p>
+        </div>
 
-        <div class="panel">
-          <div class="panel-head">
-            <span>Runtime packages</span>
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">Runtime packages</div>
+            </div>
             <button class="btn btn-mini" id="installBtn">Install / Update</button>
           </div>
-          <div class="kv">
-            <div class="kv-row">
-              <span>MLX</span>
-              <span class="mono" id="setMlx">—</span>
-              <span class="pill" id="setMlxPill"></span>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">MLX</div>
             </div>
-            <div class="kv-row">
-              <span>MLX-LM</span>
-              <span class="mono" id="setMlxLm">—</span>
-              <span class="pill" id="setMlxLmPill"></span>
-            </div>
-            <div class="kv-row">
-              <span>huggingface-hub</span>
-              <span class="mono" id="setHf">—</span>
-              <span class="pill" id="setHfPill"></span>
-            </div>
+            <span class="set-control"><span class="mono" id="setMlx">—</span><span class="pill" id="setMlxPill"></span></span>
           </div>
-          <p class="hint" id="setupHint"></p>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">MLX-LM</div>
+            </div>
+            <span class="set-control"><span class="mono" id="setMlxLm">—</span><span class="pill" id="setMlxLmPill"></span></span>
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <div class="set-title">huggingface-hub</div>
+            </div>
+            <span class="set-control"><span class="mono" id="setHf">—</span><span class="pill" id="setHfPill"></span></span>
+          </div>
+          <p class="set-help set-note" id="setupHint"></p>
           <pre class="console" id="installLog" hidden></pre>
         </div>
 

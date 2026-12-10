@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from test_ui_behaviour import needs_node, run
 
@@ -148,7 +150,7 @@ class TestDownloadCards:
             CARD + " const s = snap({ downloads: [{ repo: 'org/custom', status: 'success' }] });"
             " state.snapshot = s; render(s); return card().innerHTML;",
         )
-        assert 'class="card-path" title="/c/custom">📁 /c/custom<' in out
+        assert re.search(r'class="card-path" title="/c/custom"><svg [^>]*>.*</svg>/c/custom<', out)
         assert "data-cancel" not in out and "progressbar" not in out
 
     def test_cancel_stops_that_download(self, tmp_path):
