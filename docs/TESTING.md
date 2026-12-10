@@ -47,7 +47,7 @@ python3 scripts/check_secrets.py
 ```
 
 Use `-o addopts=""`: `pytest.ini` sets `addopts = -q --strict-markers`, and with `-q` given
-twice the final summary line (for example `3739 passed in 480s`) is not printed. The full
+twice the final summary line (for example `3739 passed in 524s`) is not printed. The full
 suite takes more than 8 minutes; do not start a second copy while one runs. A quick check
 of the documentation tests: `python3 -m pytest -o addopts="" -q -p no:cacheprovider -k "readme or doc or changelog or pin"`.
 
@@ -152,7 +152,7 @@ Other jobs are listed in [DEPLOYMENT.md](DEPLOYMENT.md) §8.
 
 | Date | Result | Limit |
 |---|---|---|
-| 2026-12-10 | 2.0.14 source with the redesigned UI (local `main`, unreleased): full suite **3739 passed** at the latest local `main`; `ruff check .` and `ruff format --check .` passed on the whole repo after the G1 fixes | Reported by the builder runs and the coordinator, not re-run for this table. The documentation tests were run again after the docs change: 77 passed (`-k "readme or doc or changelog or pin"`). Nothing was run in a real app window: UNVERIFIED |
+| 2026-12-10 | 2.0.14 source with the redesigned UI (local `main`, unreleased): full suite **3739 passed in 524.44s** (`python3 -m pytest -o addopts="" -q --tb=short -p no:cacheprovider`, run once in the foreground on local `main` after the documentation changes); `ruff check .`: No issues found; `ruff format --check .`: 206 files already formatted | Run on the developer Mac, not in CI. The documentation tests alone: 77 passed (`-k "readme or doc or changelog or pin"`). Nothing was run in a real app window: UNVERIFIED |
 | 2026-11-28 | 2.0.13 pre-release source (background default per engine, open-server warnings, version 2.0.13): full suite 1747 passed, 0 failed, 0 skipped, all 59 test files in 4 groups, temporary `HOME`; `ruff check`, format check, `node --check`, `git diff --check`, `check_docs.py`, `check_secrets.py`, `security_audit.sh --quick` and the release manifest check clean | Fakes only. This change was not viewed in a browser. The real-model check of 2026-11-28 ran on commit `5630379`, before it |
 | 2026-11-28 | 2.0.13 source with the QA fixes, Load Test sizes up to 1M and the Thinking switch (unreleased): full suite 2536 passed, 0 failed, 0 skipped (7:06), temporary `HOME`; `ruff check`, format check, `node --check`, `git diff --check` and `check_docs.py` clean | Fakes only. No real model or engine start; not viewed in a browser |
 | 2026-11-28 | 2.0.13 source with the MLX cache limit setting and the corrected one-model memory formula (unreleased): full suite 2169 passed, 0 failed, 0 skipped (6:10), temporary `HOME`; `ruff check`, format check, `node --check`, `git diff --check` and `check_docs.py` clean | No real model loaded. The formula is fitted to earlier measurements of one model on one Mac and was not re-measured; the cache limit's effect is not measured |

@@ -214,7 +214,7 @@ diagnostic bundle before sharing: it includes the logs, local paths, model names
 | Request list | In memory only, last 200. Prompt and reply text are kept only while **Save history** is on; turning it off drops them. Other programs' requests are not counted |
 | Chats | Ids are matched by a fixed pattern and looked up in parsed data; only the store joins a path. A damaged `folders.json` is not followed or rewritten. Edit, Regenerate and Delete are refused with 409 when another window changed the chat |
 | Tool cards | Copy only. This app writes no other app's settings file |
-| Code scanning | The import check was changed after a CodeQL path-injection finding (commits `780520a`, `0f3c24c`). CodeQL settings: [BRANCH-POLICY](BRANCH-POLICY.md) |
+| Code scanning | The import check was changed after a CodeQL path-injection finding (commits `780520a`, `0f3c24c`). CodeQL also runs as a check on pull requests (seen as a check run on pull requests #46 and #47). CodeQL settings: [BRANCH-POLICY](BRANCH-POLICY.md) |
 
 Not checked by a person in a real app window: UNVERIFIED.
 
