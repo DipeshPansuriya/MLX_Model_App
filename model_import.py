@@ -40,13 +40,26 @@ def free_bytes(path: Path) -> int:
     return shutil.disk_usage(path).free
 
 
-def _roots() -> list[str]:
-    """Where a model folder may be: the real home folder, or an external disk."""
-    roots = [os.path.realpath(os.path.expanduser("~")), EXTERNAL_DISKS]
-    return [root.rstrip(os.sep) + os.sep for root in roots if root.rstrip(os.sep)]
+def _allowed(path: str) -> str:
+    """The path, only if it is below the home folder or an external disk; else refused.
+
+    Each root has its own ``if`` so the check is plain: the value returned is the one
+    that passed it. The root itself does not pass (the prefix ends with a separator).
+    """
+    home = os.path.realpath(os.path.expanduser("~")).rstrip(os.sep) + os.sep
+    safe = ""
+    if path.startswith(home):
+        safe = path
+    if home == os.sep:  # a home folder of "/" would allow everything
+        safe = ""
+    if path.startswith(EXTERNAL_DISKS + os.sep):
+        safe = path
+    if not safe:
+        raise ImportRefused(WHERE)
+    return safe
 
 
-def _folder(text) -> Path:
+def _folder(text) -> str:
     if not isinstance(text, str) or not text.strip():
         raise ImportRefused("path required: the full path of the model folder")
     text = text.strip()
@@ -55,19 +68,17 @@ def _folder(text) -> Path:
     expanded = os.path.expanduser(text)
     if not os.path.isabs(expanded) or ".." in expanded.split(os.sep):
         raise ImportRefused("path must be a full path without '..'")
-    # Resolve once, then use only this value. It must sit below an allowed root (the root
-    # itself is not a model folder), so a path text can never reach system files.
-    real = os.path.realpath(expanded)
-    if not any(real.startswith(prefix) for prefix in _roots()):
-        raise ImportRefused(WHERE)
+    # Resolve once, then use only the checked value. It must sit below an allowed root
+    # (the root itself is not a model folder), so a path text can never reach system files.
+    safe = _allowed(os.path.realpath(expanded))
     # A link in the folder's own name is refused; a link higher up that stays inside is fine.
     plain = os.path.normpath(expanded)
-    own = os.path.join(os.path.realpath(os.path.dirname(plain)), os.path.basename(plain))
-    if own != real:
+    parent = _allowed(os.path.realpath(os.path.dirname(plain)) + os.sep)
+    if os.path.join(parent, os.path.basename(plain)) != safe:
         raise ImportRefused("the folder is a link: give the real folder")
-    if not os.path.isdir(real):
+    if not os.path.isdir(safe):
         raise ImportRefused("path is not a folder")
-    return Path(real)
+    return safe
 
 
 def _inside(root: Path, target: Path) -> bool:
@@ -106,7 +117,7 @@ def _name(root: Path) -> str:
 
 def import_folder(text, cache_dir: Path, patterns) -> str:
     """Bring the folder into ``cache_dir``; returns its model id (``local/<name>``)."""
-    root = _folder(text)
+    root = Path(_folder(text))
     try:
         files = _files(root, patterns)
     except (OSError, RuntimeError):  # a loop of links, or a file that cannot be read
@@ -117,8 +128,11 @@ def import_folder(text, cache_dir: Path, patterns) -> str:
     if not any(fnmatch.fnmatch(n, "model*.safetensors") for n in names):
         raise ImportRefused("no weights: model*.safetensors files are missing")
     name = _name(root)
-    entry = cache_dir / f"models--{REPO_OWNER}--{name}"
-    if entry.exists():
+    base = os.path.normpath(str(cache_dir))
+    entry = os.path.normpath(os.path.join(base, f"models--{REPO_OWNER}--{name}"))
+    if not entry.startswith(base + os.sep):
+        raise ImportRefused("the model name is not usable")
+    if os.path.exists(entry):
         raise ImportRefused(f"{REPO_OWNER}/{name} is already imported")
     cache_dir.mkdir(parents=True, exist_ok=True)
     size = sum(f.stat().st_size for f in files)

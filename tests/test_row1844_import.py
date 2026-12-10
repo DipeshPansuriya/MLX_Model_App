@@ -84,6 +84,30 @@ class TestWhereFromRefused:
         make_model(tmp_path, "inside")
         assert model_import.import_folder("~/inside", cache, RUNTIME) == "local/inside"
 
+    def test_an_external_disk_path_passes_the_check_and_then_must_be_a_folder(self, cache):
+        with pytest.raises(model_import.ImportRefused, match="not a folder"):
+            do_import("/Volumes/no-such-disk-1844/model", cache)
+
+    def test_the_disk_root_itself_and_a_lookalike_are_refused(self, cache):
+        for where in ("/Volumes", "/VolumesX/model"):
+            with pytest.raises(model_import.ImportRefused, match="home folder or an exter"):
+                do_import(where, cache)
+
+    def test_a_link_in_the_folders_own_name_is_refused(self, tmp_path, cache):
+        real = make_model(tmp_path / "elsewhere")
+        os.symlink(real, tmp_path / "linked")
+        with pytest.raises(model_import.ImportRefused, match="is a link"):
+            do_import(tmp_path / "linked", cache)
+
+    def test_a_cache_entry_name_that_leaves_the_cache_is_refused(
+        self, tmp_path, cache, monkeypatch
+    ):
+        make_model(tmp_path, "inside")
+        monkeypatch.setattr(model_import, "_name", lambda root: "/../../../evil")
+        with pytest.raises(model_import.ImportRefused, match="not usable"):
+            do_import(tmp_path / "inside", cache)
+        assert not (tmp_path / "evil").exists() and list(cache.iterdir()) == []
+
     def test_a_dotdot_is_still_refused(self, tmp_path, cache):
         with pytest.raises(model_import.ImportRefused, match="without"):
             do_import(f"{tmp_path}/a/../b", cache)
