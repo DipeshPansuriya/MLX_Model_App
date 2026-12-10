@@ -436,8 +436,8 @@ Since 2.0.14 (the **Setup** tab is gone). **Settings > General** holds:
   last update check, with an **App update available** panel when the manifest is newer.
 - **Check GitHub for a new release:** asks GitHub only when you press it. Nothing is
   downloaded; a newer release gets an **Open release page** button.
-- **Runtime packages:** MLX, MLX-LM and huggingface-hub with **Install / Update** at the
-  pinned versions (a newer installed version is kept), and **Install or update all**:
+- **Runtime packages:** MLX 0.32.5, MLX-LM 0.32.2 and huggingface-hub 2.6.0 with **Install / Update**
+  at the pinned versions (a newer installed version is kept), and **Install or update all**:
   it lists what would change for the pinned packages and the installable engines
   (OptiQ), asks you to confirm, then installs, updates and verifies, stopping at the
   first failure. It can be a large download. Stop the API server first; it cannot run
