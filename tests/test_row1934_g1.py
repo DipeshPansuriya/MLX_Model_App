@@ -433,5 +433,42 @@ class TestModelPill:
         assert out["starting"] is False
 
 
+def css_rule(selector: str) -> str:
+    found = re.search(rf"(?:^|\n|\}})\s*{re.escape(selector)}\s*\{{([^}}]*)\}}", ALL_CSS)
+    assert found, f"no CSS rule for {selector}"
+    return " ".join(found.group(1).split())
+
+
+class TestTokens:
+    def test_title_is_18_and_cards_are_12(self):
+        assert "font-size: 18px" in css_rule(".title")
+        assert "border-radius: 12px" in css_rule(".card")
+        assert "border-radius: 12px" in css_rule(".panel")
+        assert "border-radius: 24px" in css_rule(".composer-card")
+        assert "border-radius: 14px" in css_rule(".sidebar")  # the spec keeps the panel at 14
+
+    def test_the_resize_handle_takes_no_room_of_its_own(self):
+        rule = css_rule(".side-resize")
+        assert "flex: 0 0 0" in rule or "width: 0" in rule
+        assert ".side-resize::before" in ALL_CSS  # the grab area is a pseudo element
+
+    def test_the_chat_column_is_768_at_1080(self):
+        # 52 rail + 8 inset + 232 sidebar + a zero-width handle leaves 788 for the page.
+        page = 1080 - 52 - 8 - 232
+        for name in (".chat-dock", ".chat-gate"):
+            assert "calc(100% - 20px)" in css_rule(name) or "calc(100% - 20px)" in ALL_CSS
+        assert re.search(r"\.chat-mode, \.chat-gate[^{]*\{[^}]*calc\(100% - 20px\)", ALL_CSS)
+        assert "padding: 16px 10px 8px" in css_rule(".chat-scroll")
+        assert "max-width: 768px" in css_rule("#messages")
+        assert page - 2 * 10 == 768
+
+    def test_one_tile_rule_and_one_side_sub_rule(self):
+        assert len(re.findall(r"(?m)^\.tile \{", ALL_CSS)) == 1
+        assert len(re.findall(r"(?m)^\.tile-value \{", ALL_CSS)) == 1
+        assert len(re.findall(r"(?m)^\.side-sub \{", ALL_CSS)) == 1
+        assert "var(--mono)" in css_rule(".tile-value")
+        assert "border-radius: 12px" in css_rule(".tile")
+
+
 def test_general_note_points_to_settings():
     assert "under History" not in HISTORY

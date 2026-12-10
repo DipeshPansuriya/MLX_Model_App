@@ -1,5 +1,4 @@
 /* MLX Studio: Settings pages, Help, shortcuts, This Mac, assistants. */
-.side-sub { padding-top: 18px; }
 .help-steps, .help-list { margin: 0; padding: 0 0 0 20px; display: grid; gap: 10px; line-height: 1.5; }
 .help-list { gap: 8px; }
 
