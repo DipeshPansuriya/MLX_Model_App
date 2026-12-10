@@ -233,8 +233,12 @@
 .folder-toggle[aria-expanded="true"] .ico { transform: rotate(90deg); }
 .folder-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .folder-chats { padding-left: 12px; }
-.history-row .btn + .btn + .btn { right: 112px; }
-.row-more { width: 28px; min-width: 28px; padding: 0; display: grid; place-items: center; }
+/* Small buttons over the meta line only: More, then Rename, then Delete from the right. */
+.history-row .btn { height: 22px; padding: 0 8px; font-size: 11px; }
+.history-row:has(.row-more) .btn { right: 36px; }
+.history-row:has(.row-more) .btn + .btn { right: 96px; }
+.history-row:has(.row-more) .btn.row-more { right: 4px; }
+.row-more, .history-row .btn.row-more { width: 28px; min-width: 28px; padding: 0; display: grid; place-items: center; }
 .row-more .ico { width: 14px; height: 14px; }
 .row-menu {
   position: absolute; z-index: 20; top: calc(100% - 2px); right: 4px; min-width: 190px;

@@ -259,6 +259,7 @@ function openRowMenu(chat, button, row) {
   rowMenu.el = menu;
   rowMenu.button = button;
   button.setAttribute("aria-expanded", "true");
+  menu.scrollIntoView?.({ block: "nearest" }); // a row at the foot of the list
   menu.children[0].focus();
 }
 
