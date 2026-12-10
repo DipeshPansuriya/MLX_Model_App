@@ -38,13 +38,18 @@ The app code is not tested against a real browser or native window in `pytest`.
 
 ```bash
 python3 -m pip install pytest ruff
-PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider
+PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -o addopts="" -q --tb=short -p no:cacheprovider
 ruff check --no-cache . && ruff format --check --no-cache .
 node --check ui/app.js
 python3 scripts/check_docs.py
 python3 scripts/check_secrets.py
 ./scripts/security_audit.sh --quick
 ```
+
+Use `-o addopts=""`: `pytest.ini` sets `addopts = -q --strict-markers`, and with `-q` given
+twice the final summary line (for example `3739 passed in 480s`) is not printed. The full
+suite takes more than 8 minutes; do not start a second copy while one runs. A quick check
+of the documentation tests: `python3 -m pytest -o addopts="" -q -p no:cacheprovider -k "readme or doc or changelog or pin"`.
 
 `security_audit.sh` also reads the real `~/.mlx_studio` permissions. Without
 `--quick` it runs `pip-audit` if installed.
@@ -147,6 +152,7 @@ Other jobs are listed in [DEPLOYMENT.md](DEPLOYMENT.md) §8.
 
 | Date | Result | Limit |
 |---|---|---|
+| 2026-12-10 | 2.0.14 source with the redesigned UI (local `main`, unreleased): full suite **3739 passed** at the latest local `main`; `ruff check .` and `ruff format --check .` passed on the whole repo after the G1 fixes | Reported by the builder runs and the coordinator, not re-run for this table. The documentation tests were run again after the docs change: 77 passed (`-k "readme or doc or changelog or pin"`). Nothing was run in a real app window: UNVERIFIED |
 | 2026-11-28 | 2.0.13 pre-release source (background default per engine, open-server warnings, version 2.0.13): full suite 1747 passed, 0 failed, 0 skipped, all 59 test files in 4 groups, temporary `HOME`; `ruff check`, format check, `node --check`, `git diff --check`, `check_docs.py`, `check_secrets.py`, `security_audit.sh --quick` and the release manifest check clean | Fakes only. This change was not viewed in a browser. The real-model check of 2026-11-28 ran on commit `5630379`, before it |
 | 2026-11-28 | 2.0.13 source with the QA fixes, Load Test sizes up to 1M and the Thinking switch (unreleased): full suite 2536 passed, 0 failed, 0 skipped (7:06), temporary `HOME`; `ruff check`, format check, `node --check`, `git diff --check` and `check_docs.py` clean | Fakes only. No real model or engine start; not viewed in a browser |
 | 2026-11-28 | 2.0.13 source with the MLX cache limit setting and the corrected one-model memory formula (unreleased): full suite 2169 passed, 0 failed, 0 skipped (6:10), temporary `HOME`; `ruff check`, format check, `node --check`, `git diff --check` and `check_docs.py` clean | No real model loaded. The formula is fitted to earlier measurements of one model on one Mac and was not re-measured; the cache limit's effect is not measured |
@@ -169,10 +175,25 @@ Other jobs are listed in [DEPLOYMENT.md](DEPLOYMENT.md) §8.
 
 The suite was not re-run for this document.
 
+### 7a. Test files of the redesign (2.0.14 source)
+
+| Area | Files in `tests/` |
+|---|---|
+| Shell, tokens, look | `test_row1273_shell.py`, `test_row1273_tokens.py`, `test_row1273_ui_split.py`, `test_row1290_look.py`, `test_row1842_appearance.py` |
+| Chat, markdown, saved chats | `test_row1290_chat.py`, `test_row1290_markdown.py`, `test_row1934_g1.py`, `test_row1935_g2_store.py`, `test_row1935_g2_ui.py` |
+| Settings pages | `test_row1842_general.py`, `test_row1842_settings_pages.py`, `test_row1842_shortcuts.py`, `test_row1842_login.py`, `test_row1842_mac.py`, `test_row1842_assistants.py`, `test_row1842_assistants_ui.py` |
+| Server pages | `test_row1843_port.py`, `test_row1843_key.py`, `test_row1843_open_start.py`, `test_row1843_requests.py`, `test_row1843_connections.py`, `test_row1843_ui.py` |
+| Models pages | `test_row1844_downloads_page.py`, `test_row1844_model_table.py`, `test_row1844_engines.py`, `test_row1844_import.py`, `test_row1844_tool_cards.py` |
+| Pins | `test_row1846_pins.py` (mlx 0.32.5, huggingface-hub 2.6.0, transformers 5.26.0) |
+
+These tests use a fake page harness and temporary folders. A shortcut, a dialog or a
+menu is tested as code, not as a click in the app window.
+
 ## 8. Gaps
 
 | Gap | Risk |
 |---|---|
+| New 2.0.14 screens not seen in a real window | Focus return of the search dialog, native Esc, the folder import with a real disk, login items and the Connect-your-tool copy buttons are UNVERIFIED |
 | No automated test of the native window | Layout, focus and dialogs break unnoticed |
 | No test with real model weights | `mlx_lm` behaviour differences missed |
 | One hardware profile used for manual checks | Other chips, memory sizes and older macOS untested |
