@@ -24,8 +24,8 @@ default browser.
 ## 2. Context
 
 An earlier prototype used Tkinter. It worked, but every visual change meant widget
-code, and the result could not approach the density and typography of LM Studio or
-Ollama. The interface needs: a scrolling transcript, streaming text updates, a
+code, and the result could not approach the density and typography of current
+desktop model apps. The interface needs: a scrolling transcript, streaming text updates, a
 card grid, a data table, colour tokens, and hover states.
 
 ## 3. Alternatives considered
@@ -77,3 +77,7 @@ a local HTTP server.
 | Window size and minimum | `app.py` `create_window(..., width=1360, height=900, min_size=(1080, 720))` |
 | No build step | `ui/` contains only `.html`, `.css`, `.js` |
 | Static serving | `app.py:560` (`_static`) |
+
+> Note, 2026-12-10: the 2.0.14 source redesigned the window (rail, sidebar, light and dark
+> grey themes). The decision above, a web UI in a native window, still holds. See
+> [DESIGN](../DESIGN.md). The wording of the context was changed so that it names no other product.

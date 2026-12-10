@@ -126,11 +126,11 @@ classDiagram
 
 | Field | Meaning | Consumed by |
 |---|---|---|
-| `app.version` | Running build | Sidebar, Setup |
-| `app.latest` | Newest manifest version, or null | Setup pill, update panel |
+| `app.version` | Running build | Sidebar foot, Settings > General |
+| `app.latest` | Newest manifest version, or null | Settings > General pill, update panel |
 | `app.update` | `latest > version` | Nav badge, update panel |
-| `versions.mlx_update` | PyPI newer than installed | Setup pill, nav badge |
-| `versions.mlx_missing` | Not importable | Setup pill, install button label |
+| `versions.mlx_update` | PyPI newer than installed | Settings > General pill, rail badge |
+| `versions.mlx_missing` | Not importable | Settings > General pill, install button label |
 | `models[]` | Cached repos with true size | Models cards, API Server selects |
 | `server.running` | Child process alive | Server pill, nav dot |
 | `server.lines` | Last 400 stdout lines | Server console |
@@ -147,7 +147,7 @@ classDiagram
 | `server.context_tokens` (unreleased) | Context per model of a two-model server, else `null` | Prompt length line, **Loaded without enough memory** text |
 | `server.preload_done` (unreleased) | Preload has ended, however it ended | Gate for `server.memory_low` |
 | `downloads[]` | Per-repo download status | Download cards |
-| `install.lines` | pip output | Setup console |
+| `install.lines` | pip output | Settings > General console |
 | `generating` | A chat stream is in flight | Send/Stop visibility |
 
 ## Invariants

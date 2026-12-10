@@ -3,22 +3,22 @@
 The API Server runs one engine at a time. On the API Server and Load Test screens OptiQ
 is the default; the engine of the last ready server is kept. A start request that names
 no engine still means MLX. If the chosen engine is not installed, the Start area offers
-the same install as Setup, or MLX.
+the same install as Settings > General, or MLX.
 
 A live check of commit `ee4cbc6` over the app's HTTP routes passed with a real model on a
 copied engine folder: OptiQ start, key, Chat, OpenAI and Anthropic tool calls, Stop, then
 MLX. A later check on 2026-11-28 (commit `5630379`, outgoing network blocked) started both
 engines with real models: chat and tool calls on both, Claude Code 2.1.332 on OptiQ, and
-one 4096-token load test on OptiQ. Still untried: the Setup install button, DeepSeek
+one 4096-token load test on OptiQ. Still untried: the Install button, DeepSeek
 Harness, the native window, **Apply changes** and **Restart**.
 
 | Engine | State |
 |---|---|
 | MLX (built in) | 2.0.13 starts `mlx_lm server` itself, without the earlier request guard |
-| OptiQ 0.8.6 | default; install on Setup or from the Start area |
+| OptiQ 0.8.6 | default; install on the Engines page or from the Start area |
 | Splash, Rapid-MLX | shown as "Not available yet: security review pending"; no install, no command |
 
-## Install, update, remove (Setup, "Other engines")
+## Install, update, remove (Models > Engines)
 
 - Installs only `packaging/optiq-lock.txt` (hashed, wheels only, from pypi.org) into
   `~/.mlx_studio/engines/optiq/venv`. The lock's own hash is checked first.

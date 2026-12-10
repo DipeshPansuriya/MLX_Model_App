@@ -46,7 +46,7 @@ flowchart TD
     R1 --> BADGE
     R2 --> BADGE
     R4 --> BADGE
-    BADGE["nav Setup badge =<br/>any of the above"]
+    BADGE["Settings rail badge =<br/>any of the above"]
 ```
 
 ## Comparison rules

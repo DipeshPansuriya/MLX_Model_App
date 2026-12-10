@@ -267,6 +267,59 @@ when memory cannot be read, when samples (every 0.1 s) are more than 1 s apart, 
 the size's time limit, or after 120 s without a byte of a reply. A passed size is
 evidence for the Mac as it was during the test, not a promise.
 
+## 6d. Routes of the redesigned UI (2.0.14 source, unreleased)
+
+Same token, Host, Origin and JSON rules as section 2. Route tables: `app.py`,
+`settings_routes.py` (This Mac, login, assistants) and `feature_routes.py` (tools, install
+all, update check). No answer holds a key, a prompt or a reply except where stated.
+
+| Route | Body or query | Reply |
+|---|---|---|
+| `GET /api/mac` | - | system version, chip, cores, memory and processor use; a value that cannot be read is `null` |
+| `POST /api/mac/monitor` | `{}` | opens the system monitor with `/usr/bin/open` |
+| `GET /api/login-open` | - | whether the window opens at login |
+| `POST /api/login-open` | `enabled` (true or false) | status; 400 type, 409 not the installed app. Writes a second login item that only opens the window |
+| `POST /api/preload/last` | `{}` | runs the fit check for the model served last; the page then starts it. Used once per app run, only when `preload_last` is `on` |
+| `GET /api/assistants` | - | `{assistants: [{id, name, prompt}]}`; `problem` when the file cannot be read |
+| `POST /api/assistants` | `action`: `save` (`name`, `prompt`, optional `id`) or `delete` (`id`) | the list; 400 name 1 to 60 characters, instructions 1 to 8000, duplicate name, over 50 assistants; 404 unknown id; 409 unreadable file |
+| `GET /api/server/config` | - | `host`, `port`, `running_port`, `open_start`, `key_mode` |
+| `POST /api/server/config` | `port` (whole number) and or `open_start` (true or false) | `{ok, ...}` as above; 400 bad value or nothing to change, 409 port in use by another program (a running server keeps its port until restarted) |
+| `POST /api/server/key/generate` | `{}` | `{ok, mode, pending}`; the key is never in the answer |
+| `POST /api/server/key/set` | `key`: `sk-optiq-` then 32 to 128 letters, digits, dashes or underscores | as above; 400 bad shape, nothing saved |
+| `POST /api/server/key/clear` | `{}` | as above; removes the own key file |
+| `GET /api/requests` | optional `id` | this app's own chat requests (newest first, last 200) with `tiles`; with `id` one request with `prompt` and `reply` (empty unless Save history is on); 400 id, 404 gone |
+| `POST /api/requests/clear` | `{}` | empties the list and the tiles |
+| `POST /api/models/import` | `path` | `{ok, repo}` with `repo` = `local/<name>`; 400 with the reason (path rules in [SECURITY.md](SECURITY.md)), 500 disk error |
+| `POST /api/models/favourite` | `repo`, `on` (true or false) | `{ok: true}`; 400 not a model id or more than 200 favourites; the list is in `/api/state` as `favourites` |
+| `GET /api/tools` | - | the tool cards (copy-only text) |
+| `POST /api/update/check` | `{}` | one anonymous request to GitHub's latest release; nothing is downloaded |
+| `GET /api/engines`, `POST /api/engines/install`, `/remove` | see Engine routes | the Engines page |
+
+### Saved chat routes (all under `/api/chats`)
+
+| Route | Body | Reply |
+|---|---|---|
+| `GET /api/chats` | - | chats, unreadable files, and `folders` (`folders_damaged` when `folders.json` cannot be read: then folder writes are refused) |
+| `POST /api/chats/pin` | `id`, `pinned` | the chat summary; at most 50 pinned |
+| `POST /api/chats/move` | `id`, `folder_id` (null: out of a folder) | the chat summary |
+| `POST /api/chats/cut` | `id`, `updated`, `index`, `count` | cuts saved messages from `index`; the chat summary; 409 when another window changed the chat. Used by Edit and Regenerate |
+| `POST /api/chats/remove` | `id`, `updated`, `index`, `count` | removes messages (the page sends one question with its reply); 409 as above |
+| `POST /api/chats/folder-create`, `folder-rename`, `folder-delete` | `name`; `id`, `name`; `id`, `confirm`: true | the folder, or `{ok: true}` for delete; at most 100 folders, names up to 60 characters. Deleting a folder does not delete its chats |
+
+Old chat files open unchanged (`pinned` false, `folder_id` null). A chat file with a bad
+new field is listed as broken and never rewritten.
+
+### UI settings keys (`POST /api/ui/settings`)
+
+| Key | Values | Default |
+|---|---|---|
+| `theme` | `system`, `light`, `dark` | `system` |
+| `save_history` | `on`, `off` | `on` |
+| `font_size` | `small`, `default`, `large`, `larger` | `default` |
+| `preload_last` | `on`, `off` | `off` |
+
+Turning `save_history` off drops the prompt and reply text held for the Activity list.
+
 ## 7. Not applicable
 
 Webhooks, SDKs and published API versions: the app has none.

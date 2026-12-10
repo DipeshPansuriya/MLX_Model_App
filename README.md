@@ -1,6 +1,6 @@
 # MLX Studio
 
-**A native macOS app for running local AI models on Apple Silicon — LM Studio / Ollama style, built on Apple's MLX.**
+**A native macOS app for running local AI models on Apple Silicon, built on Apple's MLX.**
 
 [![Release](https://img.shields.io/github/v/release/DipeshPansuriya/MLX_Model_App?color=4f8cff&label=release)](https://github.com/DipeshPansuriya/MLX_Model_App/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-macOS%2012%2B%20Apple%20Silicon-000000?logo=apple)](#requirements)
@@ -18,7 +18,7 @@ available.
 > is **2.0.13** (2026-11-28). Read
 > [what is no longer protected](#protections-removed-in-2013) before you use it.
 > Text that says **2.0.9** describes that older release ([CHANGELOG](CHANGELOG.md)).
-> The screenshots show an earlier version.
+> The screenshots show the 2.0.14 source (the redesigned window), not a release.
 >
 > **2.0.14 is not released.** Text marked **2.0.14** describes the source of that
 > version; see [what it adds and its limits](#2014-unreleased-limits).
@@ -131,7 +131,7 @@ cd MLX_Model_App
 |---|---|
 | OS | macOS 12+ on Apple Silicon. The launcher is built for 12.0; macOS 12 was not tested, and the MLX packages may need a newer macOS (not verified) |
 | Python | 3.10+ from [python.org](https://www.python.org/downloads/macos/) or `brew install python` |
-| Packages | `mlx`, `mlx-lm`, installed from the in-app **Setup** tab at the pinned versions |
+| Packages | `mlx`, `mlx-lm`, installed from **Settings > General** at the pinned versions |
 | Optional | `pywebview` for the native window (falls back to the browser) |
 
 ```bash
@@ -146,17 +146,52 @@ The double-clicked app does not look in that folder.
 
 ## Screens
 
-| Chat | Models |
+The 2.0.14 source has a new window layout. A 52 px rail on the left holds Workspace,
+Server, Models, Settings and Help. Next to it, a floating 232 px sidebar shows the
+pages of the chosen section (you can drag its edge between 200 and 360 px, or hide it).
+The window follows macOS: a light and a dark grey theme with a soft green tint.
+
+| Chat: model pill, saved chats in the sidebar | Models > Installed: one card per model |
 |---|---|
 | ![Chat](screenshots/02-chat-loaded.png) | ![Models](screenshots/03-models.png) |
 
-| Download — best for your Mac | API Server — background mode |
+| Models > Models: the download catalog table | Server: the server card and the Connect your tool cards |
 |---|---|
 | ![Download](screenshots/09-catalog.png) | ![Server](screenshots/10-server-background.png) |
 
-| Activity — log folder and export | Setup |
+| Server > Activity: this app's requests, one picked | Settings > General: updates and packages |
 |---|---|
-| ![Activity](screenshots/11-logs-export.png) | ![Setup](screenshots/07-setup.png) |
+| ![Activity](screenshots/11-logs-export.png) | ![Settings](screenshots/07-setup.png) |
+
+The file names are kept from earlier versions; the captions say what each picture shows.
+Nothing here was seen by a person in a real app window for this text: see
+[known limits](#2014-unreleased-limits).
+
+### Tour
+
+1. **Workspace** holds Chat. The sidebar lists **New chat**, **Search** (`Cmd+K`), your
+   pinned chats, folders and saved chats.
+2. **Server** has **Overview** (the server card), **Activity** and **Configuration**.
+3. **Models** has **Downloads**, **Models** (discover and download), **Engines**,
+   **Installed** and **Load Test**.
+4. **Settings** has **General**, **Files**, **Appearance**, **Shortcuts**, **This Mac** and
+   **Assistants**.
+5. **Help** has a short in-app guide.
+
+### Keyboard shortcuts
+
+The list is in `ui/settings.js` and on **Settings > Shortcuts**. A shortcut needs the
+Command key, with a plain letter or the comma key. It is ignored while you type with an
+input method.
+
+| Keys | Action |
+|---|---|
+| `Cmd+N` | New chat |
+| `Cmd+B` | Show or hide the sidebar |
+| `Cmd+K` | Search saved chats |
+| `Cmd+,` | Open Settings |
+| `Enter` | Send the message |
+| `Shift+Enter` | New line in the message |
 
 ---
 
@@ -168,7 +203,8 @@ own. Earlier releases load a second copy for Chat.
 
 - Start the API server first. While it is stopped, Chat says so and offers
   **Go to API Server**; while it starts or restarts, typing is off.
-- The **Model** list holds only the served model, already selected.
+- The **model pill** at the top shows the served model; its menu lists the served
+  models. Chat settings sit next to it.
 - Streaming replies. A reply's reasoning sits in a collapsed **Thinking** block
   above the answer.
 - Under each reply, a small line: reply size, time to the first answer, writing
@@ -184,11 +220,24 @@ own. Earlier releases load a second copy for Chat.
 #### Saved chats and chat settings
 In the 2.0.14 source (unreleased).
 
-- **Save history** (under **History**) is on by default. Each chat is saved after a
+- **Sidebar:** under Workspace the sidebar has **New chat**, **Search** (`Cmd+K`, a
+  dialog that searches titles and messages), **Pinned**, **Folders** and **Chats**. A
+  row menu pins a chat, moves it into a folder, renames it or deletes it. Folders are
+  made, renamed and deleted from the sidebar. Drag and drop into folders is not built.
+- **Message actions:** under each saved turn, **Copy**, **Edit**, **Regenerate** and
+  **Delete**. Edit and Regenerate cut the saved chat at that turn and send again;
+  Delete removes the question and its reply. If another window changed the chat, the
+  action is refused and the page is left as it was. A chat with unsaved turns refuses
+  all three until a new message saves. Files attached earlier are not sent again.
+- **Formatted replies:** headings, lists, quotes, tables, code blocks and bold or
+  italic text are drawn from DOM calls only. Reply text is never parsed as markup, and
+  there are no links or images in a reply.
+
+- **Save history** (under **Settings > General**) is on by default. Each chat is saved after a
   reply as a plain text file in `~/.mlx_studio/chats`, readable only by your user
   account. Anyone who can read your files can read it.
-- **History** lists saved chats: open, search titles and messages, rename, delete
-  one or all. Nothing expires. Delete removes the file; it is not a secure erase.
+- The sidebar lists saved chats: open, search titles and messages, rename, delete
+  one (**Delete all saved chats** is under **Settings > General**). Nothing expires. Delete removes the file; it is not a secure erase.
 - **Temporary** saves nothing. Switching it starts a new chat.
 - With **Save history** off, nothing new is saved. After you turn it on again, the
   next save also adds the turns on screen that the saved chat lacks; those have no
@@ -226,7 +275,7 @@ Open **Project files** on the Chat page, press **Choose folder…**, tick files,
 - With the MLX engine the server has no password: see
   [protections removed](#protections-removed-in-2013).
 
-### Models
+### Installed
 - Card per cached model with its size on disk, repo id and folder path.
 - **Reveal** (opens the folder in Finder), **Copy model
   name** (full repo id) and **Delete**.
@@ -252,17 +301,30 @@ Up to 2.0.13:
 - Progress counted in bytes, current file name, **Cancel**, and an Active
   Downloads section that starts collapsed and shows count and progress. Cancelling inside a Xet-backed file was not tested.
 
-In **2.0.14** the screen changes:
+In **2.0.14** the screen is **Models > Models** in the sidebar (Discover):
 
-- One **Models** list opens with the recommended picks. One filter covers fit (**Best
-  for Mac**, great, good, tight), use (code, reasoning, fast) and task.
+- One table of recommended picks. Columns: model, favourite, parameters, format, size,
+  fit and engine. Click a column head to sort; empty values go last. A row opens a
+  details line.
+- Filter chips (all must match): **Best for Mac**, **Great fit**, **Good fit**,
+  **Tight fit**, **Code**, **Reasoning**, **Fast**, **Installed** and **Favourites**. A
+  type menu offers Text, Vision, Speech to text, Speech and audio and Embedding.
 - **Search**, or **More from Hugging Face**, adds `mlx-community` results (matching
   picks first, then by download count, up to 80 from the Hub). **Recommended only**
   goes back. If Hugging Face cannot be reached, the picks still show.
-- Sizes are checked for cards on screen. A fit filter hides models whose size is not
+- Sizes are checked for rows on screen. A fit filter hides models whose size is not
   checked yet, and says how many.
 - Search and size requests send no Hugging Face token. A download asks without it
   first; your saved token is used only for a gated or private model.
+- **Import a model folder:** type the full path of a folder with an MLX model
+  (`config.json` and `model*.safetensors`). The folder must be inside your home folder
+  or on an external disk (`/Volumes`). Only the files the engines read are brought in:
+  hidden files, files with secret-like names and sub folders are left out. A link that
+  points outside the folder refuses the import. Files are hard linked on the same disk,
+  copied otherwise; your folder is not changed. The model appears as `local/<name>`.
+- **Downloads** (sidebar, Models) has three tiles (used space, items, free space), a
+  search box, a status filter (all, in progress, done, failed or stopped) and a row per
+  download with progress and **Cancel**.
 
 ### API Server
 Since 2.0.13.
@@ -283,6 +345,13 @@ Since 2.0.13.
 
 In **2.0.14**:
 
+- **Overview** (Server in the sidebar) is the server card: state, **Start** or
+  **Stop**, engine, model and the number of open connections to the running server.
+  A **Server is ready** banner shows when it runs; a **Setup guide** with four steps
+  (install MLX, get a model, start the server, connect a tool) shows until it is done.
+- **Connect your tool:** cards with search and **Show all**. They only **copy** text
+  (settings, endpoint, key); this app changes no other app's files. The key is never
+  shown; use **Copy key**.
 - **Test Connection** sends a ready server a short reply and one tool call, and shows
   a result for each. The tool call is never run. A slow model may take over a minute;
   the page keeps checking. One pass does not prove tools always work.
@@ -317,6 +386,19 @@ Since 2.0.13. Replaces the Settings box on the API Server card.
   to the next message.
 - The memory limit, MLX buffer cache limit and two-model context cap are removed.
 - [Keys and ranges](docs/API.md#6b-user-settings).
+
+In **2.0.14** the page starts with form cards:
+
+- **Port:** the API server port, with a check that nobody else uses it before it is
+  saved. A running server keeps its port until it is restarted. The host stays
+  `127.0.0.1`.
+- **Start the server when MLX Studio opens:** off by default. The last model and
+  engine start again after the memory fit check; nothing starts if the model does not
+  fit or the port is busy.
+- **API key (OptiQ only):** **Generate a key**, or **Use your own key** (it must start
+  with `sk-optiq-`), **Copy key**, **Forget my key**. The key lives in a private file
+  and is never shown or logged. The MLX engine has no key.
+- **Advanced: reply, cache and context limits:** the fields above, folded away.
 
 #### Performance mode (no commands needed)
 
@@ -362,31 +444,62 @@ OptiQ has passed with a real model; other sizes and MLX have not been tried.** [
   settings used, with earlier runs. Old results are tagged **stale**. A size can
   no longer be applied to the config: MLX has no setting for it.
 
+- 2.0.14, **Use this size:** a passed row of the latest OptiQ run has this button. It
+  sets the model's context limit to that size. MLX has no context limit, so an MLX
+  run shows a line that says so instead.
 - 2.0.14, **MLX and OptiQ side by side:** compares the last finished run of each
   engine for one model, size by size. Better figures are marked only when both runs
   can be compared; otherwise the reasons are listed. It does not run the two tests for you.
 
 ### Activity
-- Filterable log of chats, loads, downloads, deletes, installs and server events.
+- Filterable log of chats, loads, downloads, deletes, installs, imports and server events.
 - **Export diagnostics** downloads a zip of the log folder plus an environment
   report.
 
-### Setup
-- Installed versions of MLX, MLX-LM and huggingface-hub.
-- **Check for updates** queries PyPI for the latest MLX releases and, if
-  configured, the app manifest.
-- **Install / Update** runs pip with the pinned `mlx`, `mlx-lm` and
-  `huggingface-hub` 2.6.0 versions; a newer installed version is kept.
+In **2.0.14** (Server, then Activity) the page has six tiles: in flight, requests,
+completed, errors, average latency and throughput. Below them is a list of this app's
+own chat requests (newest first, last 200) with a search box and an All, Completed,
+Errors or In flight filter, and a detail view. Requests from other programs are not
+counted. The list is kept in memory only and is gone when the app quits. The prompt
+and reply text appear in the detail only while **Save history** is on; turning it off
+drops that text. **Clear requests** empties the list.
 
-In **2.0.14**:
+### Settings
+Since 2.0.14 (the **Setup** tab is gone). **Settings > General** holds:
 
-- **Install or update all:** lists what would change for the pinned packages and the
-  installable engines (OptiQ), asks you to confirm, then checks, installs, updates and
-  verifies, stopping at the first failure. It can be a large download. Stop the API
-  server first; it cannot run during a load test or another install.
+- **Open MLX Studio when I log in** (off by default): opens the window; starts no model.
+  Installed app only.
+- **Load the last model at start** (off by default): starts the model you served last,
+  after the memory fit check.
+- **Save chat history** and **Delete all saved chats**.
+- Project, issue and bug-report links. They open your browser only when you press them.
+- **Application** rows: version, latest release, update channel, Python, hardware and
+  last update check, with an **App update available** panel when the manifest is newer.
 - **Check GitHub for a new release:** asks GitHub only when you press it. Nothing is
   downloaded; a newer release gets an **Open release page** button.
-- **Appearance:** System (default, follows macOS), Light or Dark.
+- **Runtime packages:** MLX 0.32.5, MLX-LM 0.32.2 and huggingface-hub 2.6.0 with **Install / Update**
+  at the pinned versions (a newer installed version is kept), and **Install or update all**:
+  it lists what would change for the pinned packages and the installable engines
+  (OptiQ), asks you to confirm, then installs, updates and verifies, stopping at the
+  first failure. It can be a large download. Stop the API server first; it cannot run
+  during a load test or another install.
+
+The other pages:
+
+- **Files:** a placeholder. Attaching files to a chat from here is not built; use the
+  plus button in the chat box for project files.
+- **Appearance:** theme (System, Light or Dark), font size (Small, Default, Large,
+  Larger) and **Reset**.
+- **Shortcuts:** the list in [Keyboard shortcuts](#keyboard-shortcuts).
+- **This Mac:** system version, chip, cores, memory and processor use, refreshed every
+  3 seconds while the page is open, and a button that opens the system monitor.
+- **Assistants:** a name with instructions (up to 50). Pick one in the chat settings to
+  fill the system prompt.
+
+### Engines (2.0.14)
+**Models > Engines** lists each engine with its model count, build and state, with
+**Check for updates**, **Install** and **Remove** (Remove keeps your models). Only
+reviewed packages from PyPI are installed.
 
 ---
 
@@ -399,6 +512,9 @@ In **2.0.14**:
 | Image | No image input or image generation |
 | Video | None |
 | MLX server | Still no password. No start at login |
+| Not built | A files page and local endpoints page; batches of connectors, skills and cloud models; image and video models; accounts. **Files** in Settings is a placeholder |
+| Chats | Drag and drop into folders; files attached in an opened chat are not sent again on Edit or Regenerate |
+| New window | The layout, the sidebar, the search dialog, message actions, the import and the settings pages were built and tested by the test suite. They were not checked by a person in a real app window for this text: UNVERIFIED |
 | Real use | One run on one Mac checked alias names, the OptiQ key and Test Connection through the app's functions, not its window. A real Mac logout and login, the folder dialog, Install or update all with real packages and the GitHub release check were not tried |
 
 ---
@@ -430,7 +546,7 @@ Point the app at it:
 export MLX_STUDIO_UPDATE_URL="https://raw.githubusercontent.com/DipeshPansuriya/MLX_Model_App/main/release/latest.json"
 ```
 
-When the manifest version is newer, Setup shows an **App update available** panel
+When the manifest version is newer, Settings > General shows an **App update available** panel
 with the release notes, the published SHA-256 and a **Download installer** button
 (the published link is the `.pkg`). Only `https` links are opened. The app does not check the downloaded file for you.
 
@@ -460,7 +576,7 @@ python3 packaging/release_manifest.py --verify --release --dist dist
 
 ## Engines
 
-OptiQ is the default on the API Server and Load Test screens (a saved choice is kept). It can be installed on Setup or from the Start area;
+OptiQ is the default on the API Server and Load Test screens (a saved choice is kept). It can be installed on the Engines page or from the Start area;
 it needs an API key. Both lack protections that earlier releases had; the card lists
 them. See [docs/ENGINES.md](docs/ENGINES.md).
 
@@ -618,7 +734,15 @@ MLX_Model_App/
 ├── model_info.py               # model facts: context limit, weight size, compression
 ├── ui/
 │   ├── index.html              # single-page interface
-│   ├── style.css               # dark LM Studio–style theme
+│   ├── style.css               # colour tokens: light and dark grey theme
+│   ├── shell.css, shell.js     # rail, sidebar, section switching
+│   ├── chat.js, history.js     # chat, saved chats, search dialog
+│   ├── markdown.js             # replies drawn from DOM calls only
+│   ├── server.js, config.js    # server card, port, key, advanced settings
+│   ├── activity.js             # this app's own requests
+│   ├── models.js, download.js  # installed models, downloads, discover, import
+│   ├── engines.js, loadtest.js # engines page, load test
+│   ├── settings.js             # settings pages, shortcuts, This Mac, assistants
 │   └── app.js                  # routing, streaming, polling
 ├── packaging/
 │   ├── build_app.sh            # .app, .dmg and .pkg builder
@@ -750,9 +874,13 @@ login, model sizes, install all and the release check: [docs/API.md](docs/API.md
 | User settings | `~/.mlx_studio/settings.json` |
 | Load test results | `~/.mlx_studio/loadtest.json` |
 | Last models that started | `~/.mlx_studio/server.last.json` |
-| Saved chats (2.0.14) | `~/.mlx_studio/chats/` |
+| Saved chats (2.0.14) | `~/.mlx_studio/chats/`; chat folders in `folders.json` there |
+| Port and open-start choice (2.0.14) | `~/.mlx_studio/server-prefs.json` |
+| Own OptiQ key (2.0.14) | `~/.mlx_studio/server-own.key` (private, never shown) |
+| Assistants (2.0.14) | `~/.mlx_studio/assistants.json` |
+| Imported models (2.0.14) | in the model cache, as `local/<name>` |
 | Project folder list (2.0.14) | `~/.mlx_studio/projects.json` |
-| Start at login (2.0.14) | `~/.mlx_studio/default-model.json`, `autostart.key`, `login-start.json`; `~/Library/LaunchAgents/com.mlxstudio.app.login-server.plist` |
+| Start at login (2.0.14); open at login uses `com.mlxstudio.app.login-open` | `~/.mlx_studio/default-model.json`, `autostart.key`, `login-start.json`; `~/Library/LaunchAgents/com.mlxstudio.app.login-server.plist` |
 
 Logs rotate at 2 MB with three backups (`server.log` before a background start).
 The folder is `0700`. The activity, application, launch and server logs are

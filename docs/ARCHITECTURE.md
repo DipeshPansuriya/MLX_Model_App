@@ -54,7 +54,7 @@ system and no network listener beyond loopback.
 ┌──────────────────────────────────────────────────────────────────────┐
 │  MLX Studio.app  (pywebview window, 1360×900)                        │
 │  ┌────────────────────────────────────────────────────────────────┐  │
-│  │  ui/index.html + style.css + app.js   (no build step)          │  │
+│  │  ui/index.html + ui/*.css + ui/*.js   (no build step)          │  │
 │  └───────────────────────────┬────────────────────────────────────┘  │
 └──────────────────────────────┼───────────────────────────────────────┘
                                │ HTTP + SSE, same origin
@@ -89,7 +89,12 @@ system and no network listener beyond loopback.
 | State | `app.py`, class `State` | Single mutable snapshot behind a lock |
 | Workers | `app.py`, `worker_*` functions | Server start, download, install, version check, server pump |
 | Chat | `app.py`, `stream_chat` | Passes a chat to the API server child and streams its reply back |
-| Log | `app.py`, `log_app`, `log_activity` | Append JSON lines, read back for the Activity tab |
+| Log | `app.py`, `log_app`, `log_activity` | Append JSON lines, read back for the Activity page |
+| Request log (2.0.14) | `app.py`, `request_begin`, `request_end` | The app's own chat requests, last 200, in memory only; prompt and reply text kept only while Save history is on |
+| Chat store (2.0.14) | `chat_store.py` | Saved chats, pins, folders (`folders.json`), cutting turns; standard library only, no logging of chat text |
+| Settings routes (2.0.14) | `settings_routes.py` | This Mac, open at login, load the last model, assistants |
+| Feature routes (2.0.14) | `feature_routes.py` | Tool cards, install all, GitHub release check |
+| Model import (2.0.14) | `model_import.py` | Brings a local MLX model folder into the cache; path checks first |
 | Packaging | `packaging/` | Bundle, sign, DMG, pkg, manifest, launcher |
 
 ## 4. Process and thread model
@@ -190,6 +195,20 @@ Logs from 2.0.0 that sat directly in `~/.mlx_studio/` are moved into the folder 
   "size": 0
 }
 ```
+
+### 5.4 Files added in 2.0.14 (source, unreleased)
+
+| File | Owner | Notes |
+|---|---|---|
+| `~/.mlx_studio/chats/<id>.json`, `folders.json` | `chat_store.py` | One private JSON file per chat; folders in one fixed-name file. A damaged `folders.json` is treated as empty and writes are refused |
+| `~/.mlx_studio/server-prefs.json` | `app.py` | Port and start-when-opened choice |
+| `~/.mlx_studio/server-own.key` | `app.py` | The user's own OptiQ key; private; never in an answer or log |
+| `~/.mlx_studio/assistants.json` | `settings_routes.py` | Up to 50 assistants |
+| `~/.mlx_studio/settings.json` | `app.py` | Also holds `theme`, `save_history`, `font_size`, `preload_last` and `favourites` |
+| Model cache, `local/<name>` | `model_import.py` | Imported models; files are hard linked on the same disk, else copied |
+
+The request log of the Activity page is not a file: it lives in memory and is gone when
+the app quits.
 
 ## 6. Request paths
 
@@ -384,9 +403,16 @@ a few KB and idempotent rendering removes a class of stale-state bugs.
 |---|---|
 | `app.py` | Config, logs, `State`, `stream_chat`, workers, `Handler`, `serve`, `main` |
 | `mlx_guard.py` | Request guard that starts the API server ([ADR-009](adr/ADR-009-api-server-guard.md)) |
-| `ui/index.html` | Views, panels, controls |
-| `ui/style.css` | Tokens, layout, components, responsive rules |
-| `ui/app.js` | API client, router, renderers, SSE reader, wiring |
+| `ui/index.html` | Rail, sidebar sections, views, panels, controls, search dialog |
+| `ui/style.css` | Colour tokens for the light and dark themes |
+| `ui/shell.css`, `ui/shell.js` | 52 px rail, 232 px sidebar, section switching, sidebar resize |
+| `ui/chat.js`, `ui/chat.css`, `ui/history.js`, `ui/markdown.js` | Chat, message actions, saved chats, pins, folders, search dialog, replies drawn from DOM calls only |
+| `ui/server.js`, `ui/config.js`, `ui/connect.js` | Server card, port, key, advanced settings, copy-only tool cards |
+| `ui/activity.js`, `ui/activity.css` | Tiles, request list and detail |
+| `ui/models.js`, `ui/download.js`, `ui/engines.js`, `ui/loadtest.js` | Installed models, downloads, catalog table, import, engines, load test with Use this size |
+| `ui/settings.js`, `ui/settings.css` | Settings pages, the shortcut table, This Mac, assistants |
+| `ui/core.js`, `ui/start.js`, `ui/app.js` | Shared helpers, start-up, API client, router, SSE reader, wiring |
+| `model_import.py`, `chat_store.py`, `settings_routes.py`, `feature_routes.py` | See Building blocks |
 | `packaging/build_app.sh` | Bundle, plist, icon, sign, DMG, pkg |
 | `packaging/launcher.c` | Interpreter discovery, log redirect |
 | `packaging/release_manifest.py` | Release manifest and checksums |

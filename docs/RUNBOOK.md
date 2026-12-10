@@ -39,9 +39,9 @@ cd "/Users/dipesh/Desktop/Dipesh/Project Idea/MLX_Model_App"
 ./run.sh
 ```
 
-Expected: a 1360×900 window on the API Server page (2.0.13), sidebar pill
-`● No model served` (released: `● No model loaded`), Setup reporting the
-installed MLX versions.
+Expected: a 1360×900 window on Server > Overview (2.0.14 source; 2.0.13: the API
+Server page), the server state `Stopped` in the sidebar foot (released: `● No model
+loaded`), and **Settings > General** reporting the installed MLX versions.
 
 ### 1.2 Normal stop
 
@@ -71,19 +71,19 @@ curl -s http://127.0.0.1:8765/api/ping
 
 ### 3.2 Chat with a model
 
-2.0.13 source (unreleased): start the API server (API Server page), wait for
-**Ready** on the Chat tab, then type. **Stop** on the API Server page frees the
-memory. Released builds load a model on the Chat tab instead (**Load**,
+2.0.13 source (unreleased): start the API server (Server > Overview), wait for
+**Ready** in the model pill on Chat (Workspace), then type. **Stop** on Server > Overview frees the
+memory. Saved chats, search (`Cmd+K`), pins and folders are in the sidebar. Released builds load a model on the Chat tab instead (**Load**,
 **Unload**).
 
 ### 3.3 Download a model
 
-Download tab → search → **Download**. Status goes `running` → `success`. Weights
+Models → Models (Discover) → search or pick → **Download**; progress is under Models → Downloads. To use a model already on disk, press **Import a model folder** and give its full path (inside your home folder or on an external disk; a link that points outside it is refused). Status goes `running` → `success`. Weights
 land in `~/.cache/huggingface/hub/models--<org>--<name>/`.
 
 ### 3.4 Start the OpenAI-compatible server
 
-API Server tab → **+ Add model** → choose one → **Start Server**. In the
+Server → Overview → **+ Add model** → choose one → **Start Server**. In the
 unreleased 2.0.12 source the models that last started are already chosen after the
 app opens; delete `~/.mlx_studio/server.last.json` to open with an empty list.
 
@@ -134,13 +134,13 @@ is interrupted.
 | You see | Meaning and what to do |
 |---|---|
 | **Changes not applied** | The new server did not start; the last working models were started again. Read the reason, change the choice or free memory, apply again |
-| **API server stopped**, naming two reasons | Neither the new nor the previous models started. Fix the reasons (memory, model files, Setup), then **Restart** or **Start Server**. **Restart** may retry the failed new set, not the previous one: check the list on the card. **Background** mode is not remembered after the app is closed: tick it again if you want it |
+| **API server stopped**, naming two reasons | Neither the new nor the previous models started. Fix the reasons (memory, model files, Settings > General), then **Restart** or **Start Server**. **Restart** may retry the failed new set, not the previous one: check the list on the card. **Background** mode is not remembered after the app is closed: tick it again if you want it |
 | **API server stopped**: **… was started again**, then **stopped unexpectedly** | The restored server stopped as well; nothing more is started. Check the server log and free memory, then **Restart** or **Start Server** |
 | **Apply changes** is off | Nothing differs from what runs, no model is listed (add one or **Stop**), or two do not fit |
 
 ### 3.5 Update the runtime
 
-Setup tab → **Check for updates** → **Install / Update**. Output streams into the
+Settings → General → **Install / Update** under Runtime packages (or **Install or update all**). Output streams into the
 panel; versions refresh afterwards. It installs `mlx`, `mlx-lm` and
 `huggingface-hub` 2.6.0, keeps newer versions, and the hub row shows an update
 pill. Equivalent CLI on a machine without newer versions:
@@ -151,7 +151,7 @@ python3 -m pip install mlx==0.32.5 mlx-lm==0.32.2 huggingface-hub==2.6.0
 
 ### 3.6 Check for an app update
 
-Setup tab → **Check for updates**. With `MLX_STUDIO_UPDATE_URL` set, a newer
+Settings → General → **Check GitHub for a new release** (asks GitHub only when pressed). With `MLX_STUDIO_UPDATE_URL` set, a newer
 manifest shows the update panel with notes and a **Download installer** button
 (the published manifest URL is the `.pkg`).
 
@@ -211,7 +211,7 @@ tail -40 ~/.mlx_studio/logs/launch.log
 |---|---|---|
 | `no Python 3.10+ interpreter found` | No suitable Python | Install from python.org or `brew install python` |
 | `cannot find …/app.py` | Bundle damaged | Reinstall the app |
-| `ModuleNotFoundError: mlx` | Runtime missing | Setup tab → Install, or `pip install mlx mlx-lm` |
+| `ModuleNotFoundError: mlx` | Runtime missing | Settings → General → Install / Update, or `pip install mlx mlx-lm` |
 | `ModuleNotFoundError: webview` | pywebview absent | `pip install pywebview`, or let it fall back to the browser |
 
 Unreleased: **"This page has no session"** means the page was opened without the
@@ -239,7 +239,7 @@ lsof -nP -iTCP:8080 -sTCP:LISTEN
 lsof -ti:8080 | xargs kill -9
 ```
 
-Common causes: a previous `mlx_lm server`, Ollama, or another local model server.
+Common causes: a previous `mlx_lm server` or another local model server. A busy port is also refused when you save it under Server > Configuration.
 
 ### 4.4 An orphaned API server
 
@@ -376,7 +376,7 @@ automatically when the pid is gone.
 
 The guard found that the installed `mlx_lm` cannot be imported or its server no
 longer matches what the guard patches. It fails closed. Read `server.log` and
-`app.log`, then install the pinned version from the **Setup** tab. Do not bypass
+`app.log`, then install the pinned version from **Settings > General**. Do not bypass
 the guard ([ADR-009](adr/ADR-009-api-server-guard.md)).
 
 This message also appears if the `mlx_lm` tool call formatter has changed.

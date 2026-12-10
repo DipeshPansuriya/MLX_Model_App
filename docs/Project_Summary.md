@@ -14,8 +14,14 @@
 
 MLX Studio is a macOS app for running local AI models on Apple Silicon through Apple's MLX
 runtime: chat, model download and delete, an OpenAI-compatible API server, activity logs and
-version checks. One Python backend (`app.py`), a plain HTML/CSS/JS interface (`ui/`), and a
+version checks. One Python backend (`app.py` and small route modules), a plain HTML/CSS/JS interface (`ui/`), and a
 request guard for the API server (`mlx_guard.py`). No database, cloud service or account.
+
+2.0.14 source (unreleased) has a redesigned window: a 52 px rail and a 232 px sidebar (Workspace,
+Server, Models, Settings, Help), a light and a dark grey theme, saved chats with pins, folders and
+search, a server overview, this app's own request list, a model table with import of a local
+folder, and settings pages ([README](../README.md#screens)). Not built: a files page, a local
+endpoints page, connectors, skills, cloud models, image and video models, accounts.
 
 ## System design phases
 
@@ -73,7 +79,7 @@ request guard for the API server (`mlx_guard.py`). No database, cloud service or
 | Token on 8765 is readable by any local program (2.0.9; no longer served in the unreleased source); 8080 has no authentication | Accepted ([SECURITY.md](SECURITY.md) section 5) |
 | Ad-hoc signature, unsigned pkg, no notarisation | Accepted |
 | CI on GitHub and the released 2.0.9 app on one Mac (ping, guarded server, 403 refusals) | Passed 2026-11-26 ([DEPLOYMENT.md](DEPLOYMENT.md) sections 5.3 and 11) |
-| App window and UI clicks, pkg install, DeepSeek Harness end to end, macOS 12 | UNVERIFIED |
+| App window and UI clicks (including the 2.0.14 redesign), pkg install, DeepSeek Harness end to end, macOS 12 | UNVERIFIED |
 | Content-Security-Policy only sets `frame-ancestors` | Known issue in 2.0.9; fixed in the unreleased source |
 | Browser-mode token history, inline style allowance; two-model limits (load without enough memory, unchecked switch, open port 8080, memory limits not re-tested) | Known limits, unreleased source; the token fallback is fixed ([SECURITY.md](SECURITY.md) section 5) |
 | App process without `HF_HUB_OFFLINE`: possible Hub contact or same-named local folder on a Chat load | UNVERIFIED |
