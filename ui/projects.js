@@ -18,6 +18,13 @@ const ProjectsUI = (() => {
     }
   }
 
+  function node(tag, className, text) {
+    const made = document.createElement(tag);
+    if (className) made.className = className;
+    if (text != null) made.textContent = text;
+    return made;
+  }
+
   function bind(host, kind, act) {
     host.querySelectorAll(`[data-${kind}]`).forEach((button) =>
       button.addEventListener("click", () => act(button.dataset[kind])));
@@ -34,27 +41,48 @@ const ProjectsUI = (() => {
 
   function drawProjects() {
     const host = $("#projectList");
-    const html = view.projects.map((p) => `<li>
-      <button type="button" class="btn btn-ghost" data-open="${esc(p.id)}"
-        aria-pressed="${p.id === view.open}">${esc(p.name)}</button>
-      <span class="muted project-path">${esc(p.root)}</span>
-      <button type="button" class="btn btn-ghost" data-remove="${esc(p.id)}"
-        aria-label="Remove project ${esc(p.name)}">Remove</button></li>`).join("");
-    if (!setHTML(host, html)) return;
+    const sig = JSON.stringify([view.projects, view.open]);
+    if (host._sig === sig) return;
+    host._sig = sig;
+    host.replaceChildren(...view.projects.map((p) => {
+      const item = node("li");
+      const pick = node("button", "btn btn-ghost", p.name);
+      pick.type = "button";
+      pick.dataset.open = p.id;
+      pick.setAttribute("aria-pressed", String(p.id === view.open));
+      const path = node("span", "muted project-path", p.root);
+      const drop = node("button", "btn btn-ghost", "Remove");
+      drop.type = "button";
+      drop.dataset.remove = p.id;
+      drop.setAttribute("aria-label", `Remove project ${p.name}`);
+      for (const part of [pick, path, drop]) item.appendChild(part);
+      return item;
+    }));
     bind(host, "open", open);
     bind(host, "remove", remove);
   }
 
   function drawFiles() {
     const host = $("#projectFiles");
-    const html = view.files.map((f) => `<li>
-      <button type="button" class="project-file" data-pick="${esc(f.path)}"
-        aria-pressed="${view.picked.has(f.path)}">${esc(f.path)}</button>
-      <span class="muted">${esc(f.size)} bytes</span></li>`).join("");
+    const sig = JSON.stringify([view.files, [...view.picked]]);
     setText($("#projectCount"), view.open
       ? `${view.picked.size} of at most ${view.max} files chosen. ${view.note}` : "");
     $("#projectPreviewBtn").disabled = !view.picked.size || view.picked.size > view.max;
-    if (setHTML(host, html)) bind(host, "pick", pick);
+    if (host._sig === sig) return;
+    host._sig = sig;
+    host.replaceChildren(...view.files.map((f) => {
+      const item = node("li");
+      const file = node("button", "project-file");
+      file.type = "button";
+      file.dataset.pick = f.path;
+      file.setAttribute("aria-pressed", String(view.picked.has(f.path)));
+      file.innerHTML = TICK_SVG; // fixed markup; the file name below is only ever text
+      file.appendChild(node("span", "", f.path));
+      item.appendChild(file);
+      item.appendChild(node("span", "muted", `${f.size} bytes`));
+      return item;
+    }));
+    bind(host, "pick", pick);
   }
 
   function drawAttached() {

@@ -40,7 +40,10 @@
   border: 1.5px solid var(--line-2); display: grid; place-items: center;
 }
 .guide-steps li.done .guide-mark { background: var(--tint-strong); border-color: var(--green); }
-.guide-steps li.done .guide-mark::after { content: "✓"; font-size: 10px; color: var(--green); line-height: 1; }
+.guide-steps li.done .guide-mark::after {
+  content: ""; width: 3px; height: 7px; margin-top: -1px; transform: rotate(45deg);
+  border: solid var(--green); border-width: 0 1.5px 1.5px 0;
+}
 .guide-steps li.done > span:nth-child(2) { color: var(--text-2); }
 
 /* ───────────── form cards: label above, full-width field ───────────── */

@@ -34,3 +34,10 @@
   .req-split { grid-template-columns: 1fr; }
   .req-listbox, .req-detail { max-height: none; }
 }
+
+/* Activity cards: the action filter and buttons sit in the card head; no inline styles. */
+.panel-tools { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.panel-tools .select { width: auto; }
+.panel .card-actions { margin-top: 12px; }
+.panel > .table, .panel > .empty { margin-top: 4px; }
+#view-logs .req-head { margin-top: 4px; }

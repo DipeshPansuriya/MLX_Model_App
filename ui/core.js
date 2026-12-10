@@ -180,6 +180,10 @@ function clientName(repo) {
   return (repo === server.repo && server.alias) || repo;
 }
 
+// Our own check mark: fixed markup, never built from data.
+const TICK_SVG = '<svg class="ico tick" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' +
+  '<path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>';
+
 function copyButton(repo) {
   const name = clientName(repo);
   return `<button class="btn btn-mini btn-ghost" type="button" data-copy="${esc(name)}" aria-label="${COPY_LABEL} ${esc(name)}">${COPY_LABEL}</button>`;
@@ -195,9 +199,10 @@ document.addEventListener("click", async (e) => {
     return;
   }
   toast(`Copied ${repo}`);
-  btn.textContent = "Copied ✓";
+  btn.textContent = "Copied";
+  btn.dataset.done = "1"; // a check mark drawn by the style sheet
   clearTimeout(btn._t);
-  btn._t = setTimeout(() => { btn.textContent = COPY_LABEL; }, 1600);
+  btn._t = setTimeout(() => { btn.textContent = COPY_LABEL; delete btn.dataset.done; }, 1600);
 });
 
 function notify(title, body) {

@@ -1,5 +1,19 @@
 /* MLX Studio: activity logs, starting the server and the confirm step. */
 /* ───────────── logs ───────────── */
+// Rows are built with DOM calls: a model name, a message or a file name is only ever text.
+function logCell(text, className) {
+  const cell = document.createElement("td");
+  if (className) cell.className = className;
+  cell.textContent = text;
+  return cell;
+}
+
+function logRow(cells) {
+  const row = document.createElement("tr");
+  for (const cell of cells) row.appendChild(cell);
+  return row;
+}
+
 async function loadLogs() {
   try {
     const { entries } = await api("/api/logs");
@@ -7,16 +21,11 @@ async function loadLogs() {
     const rows = entries.filter((e) => filter === "all" || e.action === filter).reverse();
     $("#logsEmpty").hidden = rows.length > 0;
     $("#logTable").hidden = rows.length === 0;
-    $("#logBody").innerHTML = rows.map((e) => {
+    $("#logBody").replaceChildren(...rows.map((e) => {
       const cls = e.status === "success" ? "st-ok" : e.status === "failed" ? "st-bad" : e.status === "running" ? "st-run" : "";
-      return `<tr>
-        <td>${esc(e.timestamp)}</td>
-        <td>${esc(e.action)}</td>
-        <td>${esc(e.model || "—")}</td>
-        <td class="${cls}">${esc(e.status)}</td>
-        <td>${esc(e.detail)}</td>
-      </tr>`;
-    }).join("");
+      return logRow([logCell(e.timestamp), logCell(e.action), logCell(e.model || "—"),
+        logCell(e.status, cls), logCell(e.detail)]);
+    }));
   } catch (err) { toast(err.message, true); }
   loadLogFiles();
   loadAppLog();
@@ -28,11 +37,8 @@ async function loadLogFiles() {
     $("#logDirPill").textContent = `${files.length} file${files.length === 1 ? "" : "s"}`;
     $("#logDirPath").textContent = dir;
     $("#logFileTable").hidden = files.length === 0;
-    $("#logFileBody").innerHTML = files.map((f) => `<tr>
-        <td class="mono">${esc(f.name)}</td>
-        <td>${esc(f.size_h)}</td>
-        <td>${esc(f.modified)}</td>
-      </tr>`).join("");
+    $("#logFileBody").replaceChildren(...files.map((f) =>
+      logRow([logCell(f.name, "mono"), logCell(f.size_h), logCell(f.modified)])));
   } catch (err) { toast(err.message, true); }
 }
 
@@ -43,18 +49,22 @@ async function loadAppLog() {
     const rows = entries.filter((e) => level === "all" || e.level === level).reverse();
     $("#appLogEmpty").hidden = rows.length > 0;
     $("#appLogTable").hidden = rows.length === 0;
-    $("#appLogBody").innerHTML = rows.map((e) => {
+    $("#appLogBody").replaceChildren(...rows.map((e) => {
       const cls = e.level === "error" ? "st-bad" : e.level === "warning" ? "st-run" : "st-ok";
       const extra = Object.entries(e)
         .filter(([k]) => !["timestamp", "level", "message"].includes(k))
         .map(([k, v]) => `${k}=${typeof v === "object" ? JSON.stringify(v) : v}`)
         .join(" ");
-      return `<tr>
-        <td>${esc(e.timestamp)}</td>
-        <td class="${cls}">${esc(e.level)}</td>
-        <td>${esc(e.message)}${extra ? ` <span class="mono">${esc(extra)}</span>` : ""}</td>
-      </tr>`;
-    }).join("");
+      const message = logCell(e.message);
+      if (extra) {
+        const detail = document.createElement("span");
+        detail.className = "mono";
+        detail.textContent = extra;
+        message.appendChild(document.createTextNode(" "));
+        message.appendChild(detail);
+      }
+      return logRow([logCell(e.timestamp), logCell(e.level, cls), message]);
+    }));
   } catch (err) { toast(err.message, true); }
 }
 
