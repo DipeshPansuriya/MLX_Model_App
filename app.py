@@ -123,6 +123,10 @@ CHAT_BEAT_SECONDS = 1.0  # how often a silent wait is reported to the browser
 CHAT_LINE_BYTES = 1024 * 1024
 CHAT_ERROR_BYTES = 64 * 1024
 CHAT_CUT_SHORT = "The API server stopped before the reply finished. Check the API Server page."
+CHAT_EMPTY_RESPONSE = "The model returned no content. The request may have been too complex or hit a limit."
+CHAT_STREAM_TIMEOUT_SECONDS = 300  # 5 minutes: generous but not infinite
+CHAT_RETRY_ATTEMPTS = 3
+CHAT_RETRY_DELAY_BASE = 0.5  # exponential backoff: 0.5s, 1s, 2s
 CONNECTION_TEST_SECONDS = 90  # for each of the two requests of Test Connection
 CONNECTION_TEST_LOCK = threading.Lock()
 # One request is held no longer than this: the window's fetch gives up near 60 s.
@@ -1346,41 +1350,61 @@ def start_connection_test() -> tuple[int, dict]:
 def _read_reply(conn: http.client.HTTPConnection, body: bytes, put, headers=None) -> None:
     """Send the request and ``put`` what comes back; runs in its own thread."""
     usage, finish = {}, None
-    try:
-        headers = {"Content-Type": "application/json", **(headers or {})}
-        conn.request("POST", "/v1/chat/completions", body, headers)
-        response = conn.getresponse()
-        if response.status != 200:
-            put(("error", _chat_refusal(response)))
-            return
-        while line := response.readline(CHAT_LINE_BYTES):
-            line = line.decode("utf-8").strip()
-            if line.startswith(": keepalive "):
-                done, _, total = line.removeprefix(": keepalive ").partition("/")
-                with contextlib.suppress(ValueError):  # no figures: only the progress is lost
-                    put(("status", {"state": "prompt", "done": int(done), "total": int(total)}))
-            if not line.startswith("data: "):
-                continue
-            if line == "data: [DONE]":
-                put(("end", {"usage": usage, "finish": finish}))
+    last_error = None
+
+    for attempt in range(CHAT_RETRY_ATTEMPTS):
+        try:
+            headers = {"Content-Type": "application/json", **(headers or {})}
+            conn.request("POST", "/v1/chat/completions", body, headers)
+            response = conn.getresponse()
+            if response.status != 200:
+                put(("error", _chat_refusal(response)))
                 return
-            data = json.loads(line.removeprefix("data: "))
-            usage = data.get("usage") or usage
-            for choice in data.get("choices") or []:
-                finish = choice.get("finish_reason") or finish
-                delta = choice.get("delta") or {}
-                for kind, key in (
-                    ("reasoning", "reasoning"),
-                    ("reasoning", "reasoning_content"),
-                    ("token", "content"),
-                ):
-                    if isinstance(delta.get(key), str) and delta[key]:
-                        put((kind, delta[key]))
-        put(("error", CHAT_CUT_SHORT))
-    except (OSError, http.client.HTTPException):
-        put(("error", CHAT_CUT_SHORT))
-    except Exception as exc:  # a reply that is not what mlx_lm sends
-        put(("error", f"The API server sent a reply that could not be read: {exc}"[:500]))
+            token_count = 0
+            while line := response.readline(CHAT_LINE_BYTES):
+                line = line.decode("utf-8").strip()
+                if line.startswith(": keepalive "):
+                    done, _, total = line.removeprefix(": keepalive ").partition("/")
+                    with contextlib.suppress(ValueError):  # no figures: only the progress is lost
+                        put(("status", {"state": "prompt", "done": int(done), "total": int(total)}))
+                if not line.startswith("data: "):
+                    continue
+                if line == "data: [DONE]":
+                    # Check for empty response: no tokens and not truncated by length
+                    if token_count == 0 and finish != "length":
+                        put(("error", CHAT_EMPTY_RESPONSE))
+                    else:
+                        put(("end", {"usage": usage, "finish": finish}))
+                    return
+                data = json.loads(line.removeprefix("data: "))
+                usage = data.get("usage") or usage
+                for choice in data.get("choices") or []:
+                    finish = choice.get("finish_reason") or finish
+                    delta = choice.get("delta") or {}
+                    for kind, key in (
+                        ("reasoning", "reasoning"),
+                        ("reasoning", "reasoning_content"),
+                        ("token", "content"),
+                    ):
+                        if isinstance(delta.get(key), str) and delta[key]:
+                            token_count += 1
+                            put((kind, delta[key]))
+            put(("error", CHAT_CUT_SHORT))
+            return
+        except (OSError, http.client.HTTPException) as exc:
+            # Connection errors: retry with exponential backoff
+            last_error = exc
+            if attempt < CHAT_RETRY_ATTEMPTS - 1:
+                delay = CHAT_RETRY_DELAY_BASE * (2**attempt)
+                time.sleep(delay)
+                continue
+            else:
+                # Final attempt failed
+                put(("error", CHAT_CUT_SHORT))
+                return
+        except Exception as exc:  # a reply that is not what mlx_lm sends: no retry
+            put(("error", f"The API server sent a reply that could not be read: {exc}"[:500]))
+            return
 
 
 def _reply_stats(usage: dict, asked: float, first, ended: float, mode: str | None) -> dict:
@@ -1431,8 +1455,8 @@ def _stream_chat(
     sock = conn.sock
     # Once closed here, a late reader thread must not open it again and ask after all.
     conn.auto_open = 0
-    # No time limit from here: the server may be busy with another client for minutes.
-    sock.settimeout(None)
+    # Streaming timeout: generous but not infinite, so a hung server does not block forever.
+    sock.settimeout(CHAT_STREAM_TIMEOUT_SECONDS)
     inbox: queue.Queue = queue.Queue()
     asked = time.monotonic()
     try:

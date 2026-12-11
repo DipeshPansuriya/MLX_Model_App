@@ -72,6 +72,10 @@ CHAT_BEAT_SECONDS = 1.0  # how often a silent wait is reported to the browser
 CHAT_LINE_BYTES = 1024 * 1024
 CHAT_ERROR_BYTES = 64 * 1024
 CHAT_CUT_SHORT = "The API server stopped before the reply finished. Check the API Server page."
+CHAT_EMPTY_RESPONSE = "The model returned no content. The request may have been too complex or hit a limit."
+CHAT_STREAM_TIMEOUT_SECONDS = 300  # 5 minutes: generous but not infinite
+CHAT_RETRY_ATTEMPTS = 3
+CHAT_RETRY_DELAY_BASE = 0.5  # exponential backoff: 0.5s, 1s, 2s
 CONNECTION_TEST_SECONDS = 90  # for each of the two requests of Test Connection
 CONNECTION_TEST_LOCK = threading.Lock()
 # One request is held no longer than this: the window's fetch gives up near 60 s.
