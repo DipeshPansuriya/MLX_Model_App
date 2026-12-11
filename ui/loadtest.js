@@ -380,7 +380,7 @@ function serverReason(server, set) {
   if (server.starting) return "Starting the server…";
   if (state.serverStartError) return state.serverStartError;
   if (set.length) return "";
-  return server.running ? "Add a model, or press Stop." : "Add a model to start the server.";
+  return server.running ? "Add a model to restart the server." : "Add a model to start the server.";
 }
 
 // A line inside the card, hidden while it has nothing to say.
@@ -430,16 +430,16 @@ function paintServerCard() {
   setText($("#serverStartWhy"), direct ? "" : reason);
   paintEngine(set);
   const start = $("#serverStartBtn");
-  const stop = $("#serverStopBtn");
   const focused = document.activeElement;
   setText(start, server.starting ? "Starting…" : server.running ? "Stop" : "Start Server");
-  start.disabled = !!server.starting || !set.length || (server.running && !pending) ||
-    !!engineReason(set) || !!engineNeed(engineId());
-  stop.hidden = true;
-  // Focus must not stay on a button that can no longer be used, nor move from Start
-  // to Stop, where a second Enter would stop the server.
+  // One button: Start Server when off, Stop while the server runs. While it runs it
+  // is never disabled, so it can always stop the server (and apply a pending change
+  // when the card differs from what runs). While it is off it needs a model and a
+  // working engine.
+  start.disabled = !!server.starting ||
+    (!server.running && (!set.length || !!engineReason(set) || !!engineNeed(engineId())));
+  // Focus must not stay on a button that can no longer be used.
   if (focused === start && start.disabled) spareControl().focus();
-  if (focused === stop && stop.hidden) (start.disabled ? spareControl() : start).focus();
   setText($("#serverApplyNote"), pending && set.length && !server.starting
     ? "Applying restarts the server: a reply in progress will be interrupted." : "");
 }

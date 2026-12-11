@@ -119,7 +119,9 @@ class TestRow891Background:
     def test_the_page_says_what_it_does(self):
         words = " ".join(PAGE.split())
         assert "Run in background" in words
-        assert "keeps running and holding memory until you press Stop" in words
+        # The note names the one Stop button (marked up, so the plain text differs).
+        assert "keeps running and holding memory until you press" in words
+        assert "Stop" in words
 
 
 @needs_node

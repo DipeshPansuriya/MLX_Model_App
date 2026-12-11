@@ -124,11 +124,12 @@ def test_a_hostile_model_name_is_text_on_the_card(tmp_path):
 
 @needs_node
 def test_the_stop_button_stops_a_running_server_and_says_stopping(tmp_path):
+    # One button: while the server runs it reads Stop; pressing it stops the server.
     out = js(
         tmp_path,
         """
       render(up()); respond = () => reply({ ok: true });
-      document.querySelector("#serverStopBtn").listeners.click({});
+      document.querySelector("#serverStartBtn").listeners.click({});
       await new Promise((r) => setTimeout(r, 0));
       return [calls.filter((c) => c.path === "/api/server/stop").length, state.stopping];""",
     )

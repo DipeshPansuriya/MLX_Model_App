@@ -15,8 +15,8 @@ const CHAT_STATUS = {
     "Start the API server first. Chat uses the models it serves.",
     "Start the API server first…", true],
   failed: ["dot-bad", "Model not loaded",
-    "The API server could not load its model. On the API Server page, press Stop, then Start Server.",
-    "Model not loaded: press Stop, then Start Server", true],
+    "The API server could not load its model. On the API Server page, press Stop, then Start Server again.",
+    "Model not loaded: press Stop, then Start Server again", true],
 };
 
 function chatStatus(server) {

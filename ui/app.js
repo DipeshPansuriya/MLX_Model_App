@@ -135,8 +135,11 @@ function wire() {
   $("#view-server").addEventListener("click", secondClick, true);
   $("#view-server").addEventListener("mousedown", secondClick, true);
 
-  $("#serverStartBtn").addEventListener("click", startFromCard);
-  $("#serverStopBtn").addEventListener("click", stopServer);
+  // One button. While the server runs (and is not starting) it reads Stop and stops
+  // it. Otherwise it starts with the card's choices; startFromCard/sendStart already
+  // ignore a press while a start is on its way, so an edit made mid-start is kept.
+  $("#serverStartBtn").addEventListener("click", () =>
+    (state.server?.running && !state.server?.starting) ? stopServer() : startFromCard());
   const dismissNotice = async () => {
     try { await api("/api/server/notice/clear", { method: "POST", body: "{}" }); refreshState(); }
     catch (err) { toast(err.message, true); }

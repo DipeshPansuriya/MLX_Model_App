@@ -28,7 +28,7 @@ function render(snap) {
   const runningDot = unloaded ? "dot-bad" : "dot-ok";
   setHTML($("#serverState"), server.running
     ? `<span class="dot ${runningDot}"></span>${esc(unloaded
-      ? "Model not loaded: press Stop, then Start Server" : runningNames(server))}`
+      ? "Model not loaded: press Stop, then Start Server again" : runningNames(server))}`
     : `<span class="dot dot-warn"></span>Stopped`);
   $("#navServerDot").className = "dot " + (server.running ? runningDot : "");
   setText($("#navServerText"),

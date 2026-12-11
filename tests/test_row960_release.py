@@ -8,7 +8,7 @@ from test_ui_behaviour import needs_node, run
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGE = " ".join((ROOT / "ui" / "index.html").read_text("utf-8").split())
-WARNING = "A background MLX server has no password and keeps running until Stop."
+WARNING = "A background MLX server has no password and keeps running until you press"
 
 
 def _remember(app, monkeypatch, engine, background):
@@ -130,7 +130,8 @@ pick("optiq"); seen.push(box(), el("#serverStartBtn").disabled);
 return seen;
 """,
         )
-        assert out == [True, False, True, True]
+        # The one server button is never disabled while the server runs (it is Stop).
+        assert out == [True, False, True, False]
 
     def test_use_mlx_instead_turns_it_off(self, tmp_path):
         out = run(

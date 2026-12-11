@@ -177,7 +177,6 @@ class TestToolbarButtons:
         ("button", "path"),
         [
             ("#stopBtn", "/api/chat/stop"),
-            ("#serverStopBtn", "/api/server/stop"),
             ("#serverNoticeDismiss", "/api/server/notice/clear"),
             ("#clearLogsBtn", "/api/logs/clear"),
         ],
@@ -186,9 +185,31 @@ class TestToolbarButtons:
         out = go(tmp_path, f"await click('{button}'); return posts();")
         assert out == [[path, {}]]
 
-    @pytest.mark.parametrize("button", ["#serverStopBtn", "#serverNoticeDismiss", "#clearLogsBtn"])
+    @pytest.mark.parametrize("button", ["#serverNoticeDismiss", "#clearLogsBtn"])
     def test_a_refusal_is_reported(self, tmp_path, button):
         out = go(tmp_path, f"fail = 'not now'; await click('{button}'); return toasted();")
+        assert out == ["not now", "show bad"]
+
+    # The one server button reads Stop while the server runs: pressing it stops it.
+    @needs_node
+    def test_the_server_button_stops_a_running_server(self, tmp_path):
+        out = go(
+            tmp_path,
+            "state.snapshot = snap({ server: { running: true, repo: 'org/run',"
+            " repos: ['org/run'], endpoint: 'e', lines: [], tool_support: {} } });"
+            " render(state.snapshot); await click('#serverStartBtn'); return posts();",
+        )
+        assert out == [["/api/server/stop", {}]]
+
+    @needs_node
+    def test_a_refused_stop_is_reported(self, tmp_path):
+        out = go(
+            tmp_path,
+            "state.snapshot = snap({ server: { running: true, repo: 'org/run',"
+            " repos: ['org/run'], endpoint: 'e', lines: [], tool_support: {} } });"
+            " render(state.snapshot); fail = 'not now';"
+            " await click('#serverStartBtn'); return toasted();",
+        )
         assert out == ["not now", "show bad"]
 
     def test_keeping_the_log_sends_nothing(self, tmp_path):
@@ -303,10 +324,14 @@ class TestToolbarButtons:
 @needs_node
 class TestEveryRequestCarriesTheToken:
     def test_actions_chat_and_export(self, tmp_path):
+        # The one server button stops a running server; chat and export carry the token.
         out = go(
             tmp_path,
-            "state.chatStatus = 'ready';"
-            " await click('#serverStopBtn'); el('#input').value = 'hi'; await click('#sendBtn');"
+            "state.snapshot = snap({ server: { running: true, ready: true, repo: 'org/run',"
+            " repos: ['org/run'], endpoint: 'e', lines: [], tool_support: {} } });"
+            " render(state.snapshot); state.chatStatus = 'ready';"
+            " await click('#serverStartBtn');"
+            " el('#input').value = 'hi'; await click('#sendBtn');"
             " await click('#exportLogsBtn');"
             " return calls.map((c) => [c.path, c.opts.headers['X-MLX-Token']]);",
         )

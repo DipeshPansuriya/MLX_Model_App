@@ -16,7 +16,7 @@ ui, needs_node = base.ui, base.needs_node
 HTML = (ROOT / "ui" / "index.html").read_text("utf-8")
 
 VIEW = HTML[HTML.index('id="view-server"') : HTML.index('id="view-logs"')]
-CARD = VIEW[VIEW.index('id="serverCard"') : VIEW.index('id="serverStopBtn"') + 200]
+CARD = VIEW[VIEW.index('id="serverCard"') : VIEW.index('id="serverToolsWarn"')]
 
 
 class Tags(HTMLParser):
@@ -49,12 +49,13 @@ def test_one_card_holds_the_choice_in_order():
         "serverWhy",
         "serverBackground",
         "serverStartBtn",
-        "serverStopBtn",
     ]
     positions = [CARD.index(f'id="{name}"') for name in order]
     assert positions == sorted(positions)
     assert "max 2" not in CARD.lower()
     assert "Also keep loaded" not in HTML and "serverModel2" not in HTML
+    # One start/stop control on the card: no separate Stop button anywhere on the page.
+    assert "serverStopBtn" not in HTML
 
 
 def test_the_controls_are_labelled():
@@ -77,6 +78,10 @@ def test_the_controls_are_labelled():
 # behaviour ------------------------------------------------------------------- #
 HELPERS = """
 const tick = () => new Promise((r) => setTimeout(r, 0));
+const baseAnswer = respond;
+// Refuse the next start so a running server stays running (the one button reads Stop).
+const refuseStart = () => { respond = (path, opts) => path === '/api/server/start'
+  ? reply({ error: 'not now' }, false) : baseAnswer(path, opts); };
 const add = async (repo) => {
   $("#serverModelSelect").value = repo; $("#serverModelSelect").listeners.change(); await tick(); };
 const removers = () => $("#serverModelList").querySelectorAll("[data-remove]");
@@ -103,7 +108,6 @@ def test_stopped_with_no_model(tmp_path):
         tmp_path,
         "await show(view()); return { main: main(), why: why(), spoken: text('#serverStartWhy'),"
         " list: listed(), empty: $('#serverModelEmpty').hidden,"
-        " stop: $('#serverStopBtn').hidden,"
         " note: text('#serverApplyNote') };",
     )
     assert out == {
@@ -112,7 +116,6 @@ def test_stopped_with_no_model(tmp_path):
         "spoken": "Add a model to start the server.",
         "list": [],
         "empty": False,
-        "stop": True,
         "note": "",
     }
 
@@ -200,13 +203,13 @@ def test_running_shows_what_really_runs(tmp_path):
     out = screen(
         tmp_path,
         "await show(loaded());"
-        " return { list: listed(), main: main(), stop: $('#serverStopBtn').hidden,"
+        " return { list: listed(), main: main(),"
         " note: text('#serverApplyNote'), why: why() };",
     )
     assert out == {
         "list": ["org/a"],
-        "main": ["Stop", True],
-        "stop": True,
+        # The one button reads Stop and stays usable while the server runs.
+        "main": ["Stop", False],
         "note": "",
         "why": "",
     }
@@ -214,77 +217,108 @@ def test_running_shows_what_really_runs(tmp_path):
 
 @needs_node
 def test_a_pending_change_survives_polls_and_is_applied(tmp_path):
+    # One button: while the server runs it reads Stop and is always usable. A change
+    # on the card survives the polls; pressing the button stops the server (the one
+    # button stops while it runs), so no start is sent.
     out = screen(
         tmp_path,
         "await show(loaded()); await drop('org/a'); await add('org/c');"
         " await show(loaded()); await show(loaded());"
         " const seen = { list: listed(), main: main(), note: text('#serverApplyNote'),"
         " state: html('#serverState') };"
-        " await press('#serverStartBtn'); seen.sent = sent('/api/server/start'); return seen;",
+        " await press('#serverStartBtn');"
+        " seen.starts = sent('/api/server/start').length;"
+        " seen.stops = sent('/api/server/stop').length; return seen;",
     )
     assert out["list"] == ["org/c"]
+    # One button: while the server runs it reads Stop and is never disabled.
     assert out["main"] == ["Stop", False]
     assert out["note"] == "Applying restarts the server: a reply in progress will be interrupted."
     assert "Running — a" in out["state"]
-    assert out["sent"] == [{"repo": "org/c", "background": False}]
+    # Pressing it while the server runs stops it; it does not start again.
+    assert out["starts"] == 0
+    assert out["stops"] == 1
 
 
 @needs_node
 def test_background_alone_is_a_change_and_undoing_it_is_not(tmp_path):
+    # Ticking Run in background is a change (the note says so); undoing it is not.
+    # One button: while the server runs it reads Stop. Pressing it stops the server
+    # (it does not restart), so no start is sent for the background change.
     out = screen(
         tmp_path,
         "await show(loaded()); const box = $('#serverBackground');"
         " box.checked = true; box.listeners.change(); await show(loaded()); const on = main();"
+        " const note = text('#serverApplyNote');"
         " const kept = box.checked; box.checked = false; box.listeners.change();"
         " const off = main(); box.checked = true; box.listeners.change();"
         " await press('#serverStartBtn');"
-        " return [on, kept, off, sent('/api/server/start')];",
+        " return [on, note, kept, off, sent('/api/server/start').length,"
+        " sent('/api/server/stop').length];",
     )
-    assert out == [
-        ["Stop", False],
-        True,
-        ["Stop", True],
-        [{"repo": "org/a", "background": True}],
-    ]
+    # One button: while the server runs it reads Stop and is never disabled.
+    assert out[0] == ["Stop", False]
+    assert out[1] == "Applying restarts the server: a reply in progress will be interrupted."
+    assert out[2] is True
+    assert out[3] == ["Stop", False]
+    # Pressing Stop sends a stop, not a start.
+    assert out[4] == 0
+    assert out[5] == 1
 
 
 @needs_node
 def test_choosing_the_running_model_again_is_not_a_change(tmp_path):
+    # Choosing another model is a change (the note appears); choosing the running
+    # one back is not. The button stays Stop and usable either way.
     out = screen(
         tmp_path,
-        "await show(loaded()); await drop('org/a'); await add('org/b'); const other = main();"
-        " await drop('org/b'); await add('org/a'); return [other, main()];",
+        "await show(loaded()); await drop('org/a'); await add('org/b');"
+        " const other = [main(), text('#serverApplyNote')];"
+        " await drop('org/b'); await add('org/a');"
+        " return [other, main(), text('#serverApplyNote')];",
     )
-    assert out == [["Stop", False], ["Stop", True]]
+    # Choosing another model is a change (the note appears, the button stays Stop);
+    # choosing the running one back is not a change.
+    assert out[0] == [["Stop", False],
+                      "Applying restarts the server: a reply in progress will be interrupted."]
+    assert out[1] == ["Stop", False]
+    assert out[2] == ""
 
 
 @needs_node
-def test_removing_every_model_asks_for_one_or_stop(tmp_path):
+def test_removing_every_model_leaves_the_button_on_stop(tmp_path):
+    # With no model chosen the running server's button still reads Stop and says
+    # what to add to restart.
     out = screen(
         tmp_path,
         "await show(loaded()); await drop('org/a'); await show(loaded());"
         " return [listed(), main(), why()];",
     )
-    assert out == [[], ["Stop", True], "Add a model, or press Stop."]
+    assert out == [[], ["Stop", False], "Add a model to restart the server."]
 
 
 @needs_node
 def test_a_new_server_replaces_the_edits_with_what_runs(tmp_path):
-    # After a failed Apply the previous model comes back under a new process.
+    # A refused Apply keeps the old server running: the button stays Stop, the card
+    # shows what really runs again on the next poll, and the notice is said.
     out = screen(
         tmp_path,
         "await show(loaded()); await drop('org/a'); await add('org/c');"
         " $('#serverBackground').checked = true; $('#serverBackground').listeners.change();"
-        " await press('#serverStartBtn'); await show(view({ starting: true }));"
-        " const during = [listed(), main(), $('#serverStopBtn').hidden];"
-        " await show(loaded({ pid: 8, apply_notice: 'The new server did not start: no.' }));"
+        " refuseStart(); await press('#serverStartBtn');"
+        " const during = [listed(), main()];"
+        " await show(loaded({ pid: 8, repo: 'org/a', repos: ['org/a'], background: false,"
+        " apply_notice: 'The new server did not start: no.' }));"
         " return [during, listed(), $('#serverBackground').checked, main(),"
         " $('#serverApplyNotice').hidden, text('#serverApplyText')];",
     )
     during, listed, background, button, hidden, words = out
-    assert during == [["org/c"], ["Starting…", True], True]
+    # The restart was refused, so the server that was running (org/a) is still the
+    # one up: the next poll puts it back on the card and clears the box to its mode.
+    # One button: while the server runs it reads Stop and is never disabled.
+    assert during == [["org/c"], ["Stop", False]]
     assert listed == ["org/a"] and background is False
-    assert button == ["Stop", True]
+    assert button == ["Stop", False]
     assert hidden is False and words == "The new server did not start: no."
 
 
@@ -301,15 +335,26 @@ def test_the_apply_notice_can_be_dismissed(tmp_path):
 
 @needs_node
 def test_a_refused_apply_keeps_the_edits_and_says_why(tmp_path):
+    # One button: while the server runs it reads Stop, so pressing it stops the
+    # server; it does not try to start, so there is no refusal to say. The edits
+    # stay on the card; with no model chosen the button still reads Stop and says
+    # what to add to restart.
     out = screen(
         tmp_path,
         "await show(loaded()); await drop('org/a'); await add('org/c');"
-        ' const answer = respond; respond = (path, opts) => path === "/api/server/start"'
+        " const answer = respond;"
+        ' respond = (path, opts) => path === "/api/server/start"'
         ' ? reply({ error: "the model is being deleted" }, false) : answer(path, opts);'
-        " await press('#serverStartBtn'); await show(loaded()); const said = why();"
-        " await drop('org/c'); return [said, why(), listed()];",
+        " await press('#serverStartBtn');"
+        " const said = why();"
+        " const starts = calls.filter((c) => c.path === '/api/server/start').length;"
+        " const stops = calls.filter((c) => c.path === '/api/server/stop').length;"
+        " await drop('org/c'); const afterDrop = why();"
+        " return [said, starts, stops, afterDrop, listed(), main()];",
     )
-    assert out == ["the model is being deleted", "Add a model, or press Stop.", []]
+    # Pressing Stop while running: no start is sent, a stop is. With no model
+    # chosen the button still reads Stop and says what to add to restart.
+    assert out == ["", 0, 1, "Add a model to restart the server.", [], ["Stop", False]]
 
 
 @needs_node
@@ -342,15 +387,24 @@ def test_polls_do_not_redraw_or_announce_again(tmp_path):
 
 @needs_node
 def test_focus_leaves_a_button_that_can_no_longer_be_used(tmp_path):
+    # One button: while the server runs it is never disabled, so focus stays on it.
+    # When the server stops and no model is chosen it is off, and focus moves to
+    # something that stays. Choosing a model makes it usable again.
     out = screen(
         tmp_path,
-        "await show(loaded()); await drop('org/a'); await add('org/b');"
+        "await show(loaded()); await drop('org/a');"
         " $('#serverStartBtn').focus();"
-        " await show(loaded({ pid: 9, repo: 'org/b', repos: ['org/b'] }));"
-        " const applied = focused(); $('#serverStopBtn').focus(); await show(view());"
-        " return [applied, focused()];",
+        " const up = [$('#serverStartBtn').disabled, focused()];"
+        " await show(view()); const stopped = [$('#serverStartBtn').disabled, focused()];"
+        " await add('org/a'); const chosen = $('#serverStartBtn').disabled;"
+        " return [up, stopped, chosen];",
     )
-    assert out == ["#serverBackground", "#serverStartBtn"]
+    # Running: usable (Stop), focus stays. Stopped with no model: off, focus leaves
+    # the button for one that stays (the Add model button). Stopped with a model
+    # chosen: usable again.
+    assert out[0] == [False, "#serverStartBtn"]
+    assert out[1] == [True, "#serverAddBtn"]
+    assert out[2] is False
 
 
 @needs_node
@@ -399,46 +453,56 @@ ENTER = "await document.activeElement.listeners.click?.(); await tick();"
 
 @needs_node
 def test_a_second_enter_after_apply_does_not_stop_the_server(tmp_path):
+    # The server is starting: the one button reads Starting… and is off, so focus
+    # leaves it and Enter on it does nothing. No stop, no second start.
     out = screen(
         tmp_path,
         "await show(loaded()); editServerSet(['org/c']); await tick();"
-        " current = view({ starting: true }); $('#serverStartBtn').focus();"
-        " await press('#serverStartBtn'); const on = focused();"
+        " $('#serverStartBtn').focus();"
+        " await show(loaded({ starting: true })); const on = focused();"
         f" {ENTER} return [on, sent('/api/server/stop').length,"
-        " sent('/api/server/start').length];",
+        " sent('/api/server/start').length, $('#serverStartBtn').disabled];",
     )
-    assert out == ["#serverBackground", 0, 1]
+    assert out == ["#serverBackground", 0, 0, True]
 
 
 # Holds back the answers for one path until the scenario releases them.
 HOLD = """
-const held = []; const answer = respond;
+const held = [];
 const hold = (wanted) => { respond = (path, opts) => path === wanted
-  ? new Promise((done) => held.push(() => done(answer(path, opts)))) : answer(path, opts); };
-const release = async () => { respond = answer; held.splice(0).forEach((f) => f()); await tick(); };
+  ? new Promise((done) => held.push(() => done(baseAnswer(path, opts)))) : baseAnswer(path, opts); };
+const release = async () => { respond = baseAnswer; held.splice(0).forEach((f) => f()); await tick(); };
 const click = async () => { $("#serverStartBtn").listeners.click(); };
 const starts = () => sent("/api/server/start").length;
+const stops = () => sent("/api/server/stop").length;
 """
 
 
 @needs_node
 @pytest.mark.parametrize("slow", ["/api/server/start", "/api/state"])
 def test_a_second_click_is_ignored_until_the_start_is_on_screen(tmp_path, slow):
-    # In flight: the request itself, then the state that shows what it did.
+    # Stopped, a model chosen. The first click's start is held: while it is in
+    # flight a second click is ignored (one start). Once the state shows the server
+    # up the button is Stop, so the next click stops it instead of starting again.
     out = screen(
         tmp_path,
-        HOLD + "await show(loaded()); await drop('org/a'); await add('org/b');"
+        HOLD + "await show(view()); await add('org/b');"
         f" hold('{slow}'); await click(); await tick(); await click(); await tick(); const during = starts();"
-        " await release(); await click(); await tick(); return [during, starts()];",
+        " await release(); await tick();"
+        " await show(loaded({ pid: 7, repo: 'org/b', repos: ['org/b'] }));"
+        " await click(); await tick(); return [during, starts(), stops()];",
     )
-    assert out == [1, 2]
+    # First click in flight: the second is ignored (one start). After the start
+    # lands and the state shows the server up, the button is Stop, so the next
+    # click stops it rather than starting a second server.
+    assert out == [1, 1, 1]
 
 
 @needs_node
 def test_a_refused_start_can_be_tried_again(tmp_path):
     out = screen(
         tmp_path,
-        "await show(loaded()); await drop('org/a'); await add('org/b');"
+        "await show(view()); await add('org/b');"
         " const answer = respond;"
         ' respond = (path, opts) => path === "/api/server/start"'
         ' ? reply({ error: "busy" }, false) : answer(path, opts);'
