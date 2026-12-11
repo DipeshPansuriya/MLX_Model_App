@@ -8,6 +8,13 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 The latest release. Supersedes 2.0.13, which has none of these changes. The update
 manifest (`release/latest.json`) is updated with this release.
 
+```
+pkg  sha256  2ba251f79c2e3c03fddaac4848bc57cd4f28b3e43304a3f2d280ae7bdfec7d21
+pkg  size    1192979 bytes
+dmg  sha256  bd3d0b13d0ec36d70b3058d809193d77731402524eeb8e869479798de39c747e
+dmg  size    1262544 bytes
+```
+
 ### Read before you use it
 
 - The built-in MLX server still has **no password**, and there is still no memory limit.
