@@ -9,10 +9,10 @@ The latest release. Supersedes 2.0.13, which has none of these changes. The upda
 manifest (`release/latest.json`) is updated with this release.
 
 ```
-pkg  sha256  ffec2028e14cded4f26e8baac4ee5687c2e73c5b89268eaaa8b57c866fec1ac9
-pkg  size    1192977 bytes
-dmg  sha256  8dc2f014c08d15919c7764cb982efd974e8c194bc46082939f647c20fcd661cf
-dmg  size    1262535 bytes
+pkg  sha256  3b382fe064621b83fa6ce99b60ba469e4253afa5f643bbda491d262507eb812c
+pkg  size    1192962 bytes
+dmg  sha256  f9ea9e5bac177d016fe27bf82397623bab02f0694e0738ef7a0e76d59c5c0afb
+dmg  size    1262525 bytes
 ```
 
 ### Read before you use it

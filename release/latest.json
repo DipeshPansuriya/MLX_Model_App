@@ -2,7 +2,7 @@
   "version": "2.0.14",
   "url": "https://github.com/DipeshPansuriya/MLX_Model_App/releases/download/v2.0.14/MLX.Studio-2.0.14.pkg",
   "notes": "2.0.14: redesigned window (rail + sidebar), chat with saved chats and folders, one Start/Stop server button, faster server (caching, throttling), retry and timeout on replies, refactored into modules, draft-model delete hidden. Warning: the MLX server has no password and no memory limit; stop it when you are not using it.",
-  "published": "2026-12-11T22:34:20Z",
-  "sha256": "ffec2028e14cded4f26e8baac4ee5687c2e73c5b89268eaaa8b57c866fec1ac9",
-  "size": 1192977
+  "published": "2026-12-11T23:02:14Z",
+  "sha256": "3b382fe064621b83fa6ce99b60ba469e4253afa5f643bbda491d262507eb812c",
+  "size": 1192962
 }
