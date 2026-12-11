@@ -575,9 +575,9 @@ def _disk_space() -> dict:
 def installed_models() -> list[dict]:
     """Every model folder in this app's cache; ``complete`` is False for partial ones.
 
-    Scans this module's ``CACHE_DIR`` (the tests point it at a temporary home) so
-    the app sees the models it made, not the config cache. The scan helpers are
-    looked up on this module so a test that replaces one is the one used.
+    Scans this module's ``CACHE_DIR`` with this module's scan helpers, so the app
+    sees the models it made (the tests point CACHE_DIR at a temporary home) and a
+    test that replaces a helper is the one used.
     """
     if not CACHE_DIR.exists():
         return []
