@@ -541,9 +541,6 @@ function renderSideServer(server) {
   progress.hidden = !(stopping || loading);
   setText(progress, stopping ? "Stopping…" : loading ? `Loading ${repo ? displayName(repo) : "the model"}…` : "");
 
-  const button = $("#sideServerBtn");
-  setText(button, server.running || server.starting ? "Stop" : "Start");
-  button.disabled = !!state.stopping && !!server.running;
   setText($("#sideEngine"), repo || server.running ? engineName : "—");
   setText($("#sideModel"), repo ? displayName(repo) : "—");
   const quant = $("#sideQuant");
@@ -577,23 +574,11 @@ function setGuide(open) {
   $("#guideToggle").setAttribute("aria-expanded", String(open));
 }
 
-function pressSideServer() {
-  const server = state.server;
-  if (server?.running || server?.starting) {
-    state.stopping = true;
-    renderSideServer(server);
-    return stopServer();
-  }
-  showView("server");
-  if (serverSet().length) return startFromCard();
-}
-
 function wireServerCard() {
-  $("#sideServerBtn").addEventListener("click", pressSideServer);
   $("#guideToggle").addEventListener("click", () => setGuide($("#guidePanel").hidden));
   $("#guideGoInstall").addEventListener("click", () => showView("settings"));
   $("#guideGoModel").addEventListener("click", () => showView("download"));
-  $("#guideGoStart").addEventListener("click", pressSideServer);
+  $("#guideGoStart").addEventListener("click", () => showView("server"));
   $("#guideGoConnect").addEventListener("click", async () => {
     showView("server");
     try { await navigator.clipboard.writeText($("#endpointText").textContent); toast("Endpoint copied"); }
