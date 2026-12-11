@@ -165,12 +165,17 @@ def _scan_model(entry: Path) -> dict:
     }
 
 
-def installed_models() -> list[dict]:
-    """Every model folder in the cache; ``complete`` is False for partial downloads."""
-    if not CACHE_DIR.exists():
+def installed_models(cache_dir: Path | None = None) -> list[dict]:
+    """Every model folder in the cache; ``complete`` is False for partial downloads.
+
+    ``cache_dir`` defaults to the config cache; the app passes its own so the tests
+    (which point the app's cache at a temporary home) see the models they made.
+    """
+    root = CACHE_DIR if cache_dir is None else cache_dir
+    if not root.exists():
         return []
     models: list[dict] = []
-    for entry in sorted(CACHE_DIR.iterdir()):
+    for entry in sorted(root.iterdir()):
         if not entry.name.startswith("models--") or len(entry.name.split("--")) < 3:
             continue
         stamp = _model_stamp(entry)
@@ -187,6 +192,6 @@ def installed_models() -> list[dict]:
     return models
 
 
-def _complete_models() -> set[str]:
+def _complete_models(cache_dir: Path | None = None) -> set[str]:
     """Installed models whose files are all there."""
-    return {m["repo"] for m in installed_models() if m["complete"]}
+    return {m["repo"] for m in installed_models(cache_dir) if m["complete"]}
