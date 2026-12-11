@@ -15,18 +15,15 @@ from __future__ import annotations
 
 import collections
 import contextlib
-import fnmatch
 import functools
 import http.client
 import json
 import os
 import platform
-import queue
 import re
 import secrets
 import shutil
 import signal
-import socket
 import socketserver
 import stat
 import subprocess
@@ -53,15 +50,28 @@ import chat_stream  # noqa: E402
 import engine_runtime  # noqa: E402
 import engines  # noqa: E402
 import feature_routes  # noqa: E402
-import loadtest_compare  # noqa: E402
 import loadtest_manager  # noqa: E402
 import login_agent  # noqa: E402
 import model_import  # noqa: E402
 import model_info  # noqa: E402
-import model_scanner  # noqa: E402
 import project_routes  # noqa: E402
-import request_log  # noqa: E402
 import settings_routes  # noqa: E402
+from model_scanner import (  # noqa: E402, F401
+    DOWNLOAD_MARKER,
+    MODEL_SCAN_TTL,
+    RUNTIME_PATTERNS,
+    WEIGHT_SUFFIXES,
+    _complete_models,
+    _hub_reports_incomplete,
+    _model_cache,
+    _model_cache_lock,
+    _model_complete,
+    _model_stamp,
+    _scan_model,
+    _snapshot_complete,
+    human_size,
+    invalidate_models,
+)
 
 APP_NAME = "MLX Studio"
 APP_VERSION = "2.0.14"
@@ -128,7 +138,9 @@ CHAT_BEAT_SECONDS = 1.0  # how often a silent wait is reported to the browser
 CHAT_LINE_BYTES = 1024 * 1024
 CHAT_ERROR_BYTES = 64 * 1024
 CHAT_CUT_SHORT = "The API server stopped before the reply finished. Check the API Server page."
-CHAT_EMPTY_RESPONSE = "The model returned no content. The request may have been too complex or hit a limit."
+CHAT_EMPTY_RESPONSE = (
+    "The model returned no content. The request may have been too complex or hit a limit."
+)
 CHAT_STREAM_TIMEOUT_SECONDS = 300  # 5 minutes: generous but not infinite
 CHAT_RETRY_ATTEMPTS = 3
 CHAT_RETRY_DELAY_BASE = 0.5  # exponential backoff: 0.5s, 1s, 2s
@@ -530,14 +542,6 @@ def is_newer(candidate: str | None, current: str | None) -> bool:
     return vt(candidate) > vt(current)
 
 
-def human_size(num: float) -> str:
-    for unit in ("B", "KB", "MB", "GB", "TB"):
-        if num < 1024 or unit == "TB":
-            return f"{int(num)} B" if unit == "B" else f"{num:.1f} {unit}"
-        num /= 1024
-    return f"{num:.1f} TB"
-
-
 @functools.lru_cache(maxsize=1)
 def _probe_hardware() -> dict:
     chip = platform.machine()
@@ -556,27 +560,6 @@ def hardware() -> dict:
     return dict(_probe_hardware())
 
 
-# Model scanning logic now lives in model_scanner.py
-# Import wrappers for backward compatibility
-from model_scanner import (  # noqa: F401
-    DOWNLOAD_MARKER,
-    MODEL_SCAN_TTL,
-    RUNTIME_PATTERNS,
-    WEIGHT_SUFFIXES,
-    _complete_models,
-    _model_cache,
-    _model_cache_lock,
-    _model_complete,
-    _model_stamp,
-    _scan_model,
-    _snapshot_complete,
-    _hub_reports_incomplete,
-    human_size,
-    installed_models,
-    invalidate_models,
-)
-
-
 def _disk_space() -> dict:
     """Free bytes on the disk that holds the model cache; zero when it cannot be read."""
     folder = CACHE_DIR
@@ -590,7 +573,11 @@ def _disk_space() -> dict:
 
 
 def installed_models() -> list[dict]:
-    """Every model folder in the cache; ``complete`` is False for partial downloads."""
+    """Every model folder in the cache; ``complete`` is False for partial downloads.
+
+    Reads this module's ``CACHE_DIR`` (the tests point it at a temporary home);
+    the model_scanner copy reads the config one, so the app keeps its own.
+    """
     if not CACHE_DIR.exists():
         return []
     models: list[dict] = []
@@ -1211,7 +1198,13 @@ def _reply_stats(usage, asked, first, ended, mode):
 def _stream_chat(repo, messages, stop, system="", own=None, track=None):
     """Thin wrapper: delegates to chat_stream._stream_chat."""
     yield from chat_stream._stream_chat(
-        repo, messages, stop, STATE, system, own, track,
+        repo,
+        messages,
+        stop,
+        STATE,
+        system,
+        own,
+        track,
         chat_settings_fn=chat_settings,
         performance_in_force_fn=performance_in_force,
         running_engine_fn=_running_engine,
@@ -1224,7 +1217,12 @@ def _stream_chat(repo, messages, stop, system="", own=None, track=None):
 def stream_chat(repo, messages, stop, system="", own=None):
     """Thin wrapper: delegates to chat_stream.stream_chat."""
     yield from chat_stream.stream_chat(
-        repo, messages, stop, STATE, system, own,
+        repo,
+        messages,
+        stop,
+        STATE,
+        system,
+        own,
         chat_settings_fn=chat_settings,
         performance_in_force_fn=performance_in_force,
         running_engine_fn=_running_engine,
@@ -1509,8 +1507,11 @@ def worker_download(repo: str) -> None:
             _set_download(repo, "running", label, pct, done, total)
 
             # Throttle progress updates to max 10/second to reduce UI churn.
-            last_update = [0.0]  # mutable container for closure
-            def report(received, done=done, size=size, label=label):
+            # ``last_update`` is a fresh list per file, bound here so the closure
+            # does not capture the loop variable (B023) and is not shared (B006).
+            last_update = [0.0]
+
+            def report(received, done=done, size=size, label=label, last_update=last_update):
                 nonlocal pct
                 if total and not cancel.is_set():
                     now = time.monotonic()
@@ -3564,8 +3565,13 @@ def _stored_runs(repo: str) -> list[dict]:
 def _loadtest_fingerprint(repo: str, engine_id: str = "mlx") -> dict:
     """What a result depends on; the max context is left out, as each test sets its own."""
     return loadtest_manager._loadtest_fingerprint(
-        repo, engine_id, server_settings, _snapshot_dir,
-        pkg_version, hardware, performance_flags,
+        repo,
+        engine_id,
+        server_settings,
+        _snapshot_dir,
+        pkg_version,
+        hardware,
+        performance_flags,
     )
 
 
@@ -3622,9 +3628,19 @@ def _loadtest_job(
     thinking: bool | None = None,
 ) -> tuple[dict, dict]:
     return loadtest_manager._loadtest_job(
-        repo, sizes, run_id, workdir, engine_id, thinking,
-        load_test_view, server_settings, _snapshot_dir, _server_command, _server_env,
-        _direct_test_launch, performance_flags,
+        repo,
+        sizes,
+        run_id,
+        workdir,
+        engine_id,
+        thinking,
+        load_test_view,
+        server_settings,
+        _snapshot_dir,
+        _server_command,
+        _server_env,
+        _direct_test_launch,
+        performance_flags,
     )
 
 
@@ -3633,11 +3649,24 @@ def start_loadtest(
 ) -> tuple[int, dict]:
     """``(HTTP status, reply)``. Starts nothing while a server or other work runs."""
     return loadtest_manager.start_loadtest(
-        repo, sizes, engine_id, thinking,
-        _complete_models, _valid_sizes, thinking_support, _engine_refusal,
-        _loadtest_blocked_locked, _loadtest_job, _loadtest_command,
-        _write_loadtest_pidfile, _save_loadtest, log_activity, log_app,
-        _watch_loadtest, _model_max_size, _loadtest_fingerprint,
+        repo,
+        sizes,
+        engine_id,
+        thinking,
+        _complete_models,
+        _valid_sizes,
+        thinking_support,
+        _engine_refusal,
+        _loadtest_blocked_locked,
+        _loadtest_job,
+        _loadtest_command,
+        _write_loadtest_pidfile,
+        _save_loadtest,
+        log_activity,
+        log_app,
+        _watch_loadtest,
+        _model_max_size,
+        _loadtest_fingerprint,
     )
 
 
@@ -3688,8 +3717,14 @@ def loadtest_summary() -> dict | None:
 def loadtest_view(repo: str) -> dict:
     """The Load Test page for ``repo``."""
     return loadtest_manager.loadtest_view(
-        repo, load_test_view, _model_max_size, _loadtest_blocked_locked,
-        _stored_runs, _offered_sizes, thinking_support, _loadtest_fingerprint,
+        repo,
+        load_test_view,
+        _model_max_size,
+        _loadtest_blocked_locked,
+        _stored_runs,
+        _offered_sizes,
+        thinking_support,
+        _loadtest_fingerprint,
     )
 
 
@@ -3949,6 +3984,7 @@ class Handler(BaseHTTPRequestHandler):
                 # Cache miss or stale: read file and compute ETag
                 body = target.read_bytes()
                 import hashlib
+
                 etag = hashlib.sha256(body).hexdigest()[:16]
                 last_mod = formatdate(mtime, usegmt=True)
                 _static_cache[rel] = (mtime, size, body, etag, last_mod)
@@ -3969,8 +4005,6 @@ class Handler(BaseHTTPRequestHandler):
         if if_modified_since:
             try:
                 client_time = parsedate_to_datetime(if_modified_since)
-                # Use UTC timezone to match formatdate(usegmt=True)
-                file_time = datetime.fromtimestamp(mtime, tz=timezone.utc)
                 # Ensure both are timezone-aware for comparison
                 if client_time.tzinfo is None:
                     client_time = client_time.replace(tzinfo=timezone.utc)
@@ -3981,8 +4015,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_header("Last-Modified", last_mod)
                     self.end_headers()
                     return
-            except Exception:
-                pass  # Invalid date, serve full response
+            except (ValueError, TypeError, OverflowError):
+                pass  # An invalid date serves the full response
 
         self._send(
             200,

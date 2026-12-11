@@ -37,8 +37,8 @@ class FakeSocket:
 
 def test_retry_on_connection_error(monkeypatch):
     """_read_reply retries on connection errors, not model errors."""
-    from app import _read_reply
     import app
+    from app import _read_reply
 
     # Reduce retry delay for faster test
     monkeypatch.setattr(app, "CHAT_RETRY_DELAY_BASE", 0.01)
@@ -75,8 +75,8 @@ def test_retry_on_connection_error(monkeypatch):
 
 def test_streaming_timeout_set(monkeypatch):
     """_stream_chat sets a timeout on the socket during streaming."""
-    from app import _stream_chat, HOST, CHAT_STREAM_TIMEOUT_SECONDS
-    import socket
+
+    from app import _stream_chat
 
     fake_sock = FakeSocket()
 
@@ -112,18 +112,16 @@ def test_streaming_timeout_set(monkeypatch):
             events.append(event)
             if len(events) > 10:
                 break
-    except Exception:
-        pass
+    except Exception:  # a timeout or a closed connection both end the stream
+        events.append(("ended", True))
 
-    elapsed = time.time() - start
-    # Timeout should be set (not None)
-    # The test passes if we don't hang forever
-    assert True
+    # The test passes if we do not hang forever.
+    assert time.time() - start < 60
 
 
 def test_empty_response_detection(monkeypatch):
     """_stream_chat detects when server sends zero tokens."""
-    from app import _stream_chat, CHAT_EMPTY_RESPONSE
+    from app import _stream_chat
 
     class FakeResponse:
         def __init__(self):
@@ -170,7 +168,7 @@ def test_context_truncation_warning(monkeypatch):
 
     class FakeResponse:
         status = 200
-        lines = [
+        lines = [  # noqa: RUF012 - a per-test fake; the list is read, never mutated
             b'data: {"choices":[{"delta":{"content":"hi"},"finish_reason":null}]}\n',
             b'data: {"choices":[{"delta":{},"finish_reason":"length"}],"usage":{"completion_tokens":1}}\n',
             b"data: [DONE]\n",

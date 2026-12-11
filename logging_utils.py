@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import platform
 import zipfile
 from datetime import datetime
 from pathlib import Path
 
 import engine_runtime
-
 from config import (
     ACTIVITY_LOG,
     APP_DIR,
@@ -24,7 +24,6 @@ from config import (
     LOG_LOCK,
     LOG_MAX_BYTES,
     PORT,
-    SERVER_LOG,
     UI_DIR,
 )
 
@@ -158,7 +157,7 @@ def log_files() -> list[dict]:
 
 def environment_report() -> dict:
     """Facts a maintainer needs to triage a report, with no prompts included."""
-    from app import hardware, installed_models, pkg_version, _wanted_port
+    from app import _wanted_port, hardware, installed_models, pkg_version
 
     hw = hardware()
     return {
@@ -183,7 +182,7 @@ def environment_report() -> dict:
         "ports": {"app": PORT, "server": _wanted_port()},
         "env": {
             "MLX_STUDIO_UPDATE_URL": APP_UPDATE_URL or "",
-            "HF_TOKEN": "set" if __import__("os").environ.get("HF_TOKEN") else "",
+            "HF_TOKEN": "set" if os.environ.get("HF_TOKEN") else "",
         },
         "models": [m["repo"] for m in installed_models()],
         "generated": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),

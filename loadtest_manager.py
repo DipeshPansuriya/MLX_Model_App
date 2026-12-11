@@ -23,8 +23,8 @@ import threading
 from datetime import datetime
 from pathlib import Path
 
-import engines
 import engine_runtime
+import engines
 import loadtest_compare
 import model_info
 
@@ -144,10 +144,15 @@ def _stored_runs(repo: str) -> list[dict]:
     return runs
 
 
-def _loadtest_fingerprint(repo: str, engine_id: str = "mlx",
-                         server_settings_fn=None, _snapshot_dir_fn=None,
-                         pkg_version_fn=None, hardware_fn=None,
-                         performance_flags_fn=None) -> dict:
+def _loadtest_fingerprint(
+    repo: str,
+    engine_id: str = "mlx",
+    server_settings_fn=None,
+    _snapshot_dir_fn=None,
+    pkg_version_fn=None,
+    hardware_fn=None,
+    performance_flags_fn=None,
+) -> dict:
     """What a result depends on; the max context is left out, as each test sets its own."""
     unused = (*CHAT_ONLY_SETTINGS, "max_context_tokens")
     settings = {
@@ -228,9 +233,14 @@ def _write_private(path: Path, text: str) -> None:
     os.chmod(path, 0o600)
 
 
-def _direct_test_launch(engine, repo: str, settings: dict,
-                       _snapshot_dir_fn=None, _direct_settings_fn=None,
-                       performance_flags_fn=None) -> tuple[list[str], dict, dict]:
+def _direct_test_launch(
+    engine,
+    repo: str,
+    settings: dict,
+    _snapshot_dir_fn=None,
+    _direct_settings_fn=None,
+    performance_flags_fn=None,
+) -> tuple[list[str], dict, dict]:
     """``(command, runner environment, job fields)`` for a direct engine's test.
 
     The key travels only in the environment; the job file never holds it.
@@ -444,6 +454,7 @@ def _ps_field(pid: int, field: str) -> str:
             capture_output=True,
             text=True,
             timeout=2,
+            check=False,
         )
         if result.returncode != 0:
             return ""
@@ -632,10 +643,16 @@ def loadtest_summary() -> dict | None:
     }
 
 
-def loadtest_view(repo: str, load_test_view_fn=None, _model_max_size_fn=None,
-                 _loadtest_blocked_locked_fn=None, _stored_runs_fn=None,
-                 _offered_sizes_fn=None, thinking_support_fn=None,
-                 _loadtest_fingerprint_fn=None) -> dict:
+def loadtest_view(
+    repo: str,
+    load_test_view_fn=None,
+    _model_max_size_fn=None,
+    _loadtest_blocked_locked_fn=None,
+    _stored_runs_fn=None,
+    _offered_sizes_fn=None,
+    thinking_support_fn=None,
+    _loadtest_fingerprint_fn=None,
+) -> dict:
     """The Load Test page for ``repo``."""
     current = functools.cache(lambda engine: _loadtest_fingerprint_fn(repo, engine))
     most = _model_max_size_fn(repo)

@@ -8,9 +8,9 @@ This script tests:
 3. Speed comparison with and without speculative decoding
 """
 
-import time
 import sys
 from pathlib import Path
+
 
 def test_dflash2_loading():
     """Test if DFlash2 model can be loaded."""
@@ -20,7 +20,10 @@ def test_dflash2_loading():
 
     from mlx_lm import load
 
-    dflash2_path = Path.home() / ".cache/huggingface/hub/models--incoai--Qwen4-35B-A3B-DFlash2/snapshots/c5a9152602aa9af9165e518f1df3aa09688217fe"
+    dflash2_path = (
+        Path.home()
+        / ".cache/huggingface/hub/models--incoai--Qwen4-35B-A3B-DFlash2/snapshots/c5a9152602aa9af9165e518f1df3aa09688217fe"
+    )
 
     if not dflash2_path.exists():
         print(f"✗ DFlash2 model not found at {dflash2_path}")
@@ -28,25 +31,25 @@ def test_dflash2_loading():
 
     try:
         print(f"Attempting to load DFlash2 from {dflash2_path}...")
-        model, tokenizer = load(str(dflash2_path), lazy=True)
-        print(f"✓ DFlash2 model loaded successfully")
+        model, _ = load(str(dflash2_path), lazy=True)
+        print("✓ DFlash2 model loaded successfully")
         print(f"  Model type: {type(model).__name__}")
         print(f"  Model class: {model.__class__.__name__}")
         return True
     except Exception as e:
-        print(f"✗ Failed to load DFlash2 model")
+        print("✗ Failed to load DFlash2 model")
         error_str = str(e)
         if "parameters not in model" in error_str:
-            print(f"  Error: Weight mismatch - model architecture incompatible")
-            print(f"\n  Analysis:")
-            print(f"  - DFlash2 uses custom architecture 'DFlash2DraftModel'")
-            print(f"  - mlx_lm tries to load it as 'qwen3' (from model_type)")
-            print(f"  - But Qwen3Model doesn't have DFlash2-specific layers")
-            print(f"  - Missing 81 parameters including:")
-            print(f"    * attention_conv, mlp_conv (convolution layers)")
-            print(f"    * candidate_selector (speculative decoding logic)")
-            print(f"    * fc, hidden_norm (custom layers)")
-            print(f"  - Conclusion: DFlash2 requires custom model implementation in mlx_lm")
+            print("  Error: Weight mismatch - model architecture incompatible")
+            print("\n  Analysis:")
+            print("  - DFlash2 uses custom architecture 'DFlash2DraftModel'")
+            print("  - mlx_lm tries to load it as 'qwen3' (from model_type)")
+            print("  - But Qwen3Model doesn't have DFlash2-specific layers")
+            print("  - Missing 81 parameters including:")
+            print("    * attention_conv, mlp_conv (convolution layers)")
+            print("    * candidate_selector (speculative decoding logic)")
+            print("    * fc, hidden_norm (custom layers)")
+            print("  - Conclusion: DFlash2 requires custom model implementation in mlx_lm")
         else:
             print(f"  Error: {e}")
         return False
@@ -58,40 +61,41 @@ def test_model_availability():
     print("Test 2: Model Availability Check")
     print("=" * 60)
 
-    from mlx_lm import load
-
     # Check for Qwen3-0.6B (would need to be downloaded)
     qwen3_06b_path = Path.home() / ".cache/huggingface/hub/models--Qwen--Qwen3-0.6B"
 
     if qwen3_06b_path.exists():
-        print(f"✓ Found Qwen3-0.6B cache")
+        print("✓ Found Qwen3-0.6B cache")
     else:
-        print(f"✗ Qwen3-0.6B not cached (would need ~1.2 GB download)")
+        print("✗ Qwen3-0.6B not cached (would need ~1.2 GB download)")
 
     # Check for the main model (GGUF only, not safetensors)
     gguf_path = Path.home() / ".cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF"
 
     if gguf_path.exists():
-        print(f"✓ Found Qwen4-35B-A3B-GGUF (35 GB total)")
-        print(f"  But mlx_lm.load() doesn't support GGUF format")
-        print(f"  mlx_lm requires safetensors format for loading")
+        print("✓ Found Qwen4-35B-A3B-GGUF (35 GB total)")
+        print("  But mlx_lm.load() doesn't support GGUF format")
+        print("  mlx_lm requires safetensors format for loading")
 
         # Check if there's a safetensors version available
-        print(f"\n  Checking HuggingFace for safetensors version...")
+        print("\n  Checking HuggingFace for safetensors version...")
         from huggingface_hub import model_info
+
         try:
-            info = model_info('Qwen/Qwen4-35B-A3B')
-            safetensors_files = [f for f in info.siblings if f.rfilename.endswith('.safetensors')]
+            info = model_info("Qwen/Qwen4-35B-A3B")
+            safetensors_files = [f for f in info.siblings if f.rfilename.endswith(".safetensors")]
             if safetensors_files:
                 total_size = sum(f.size for f in safetensors_files if f.size) / 1e9
-                print(f"  ✓ Qwen/Qwen4-35B-A3B has safetensors ({len(safetensors_files)} files, {total_size:.1f} GB)")
-                print(f"    Would need to download for testing")
+                print(
+                    f"  ✓ Qwen/Qwen4-35B-A3B has safetensors ({len(safetensors_files)} files, {total_size:.1f} GB)"
+                )
+                print("    Would need to download for testing")
             else:
-                print(f"  ✗ No safetensors version found")
+                print("  ✗ No safetensors version found")
         except Exception as e:
             print(f"  ✗ Could not check: {e}")
     else:
-        print(f"✗ Qwen4-35B-A3B-GGUF not found")
+        print("✗ Qwen4-35B-A3B-GGUF not found")
 
     print("\nConclusion:")
     print("  - No compatible safetensors models currently cached")
@@ -109,8 +113,9 @@ def test_speculative_decoding_api():
     print("Test 3: Speculative Decoding API")
     print("=" * 60)
 
-    from mlx_lm.generate import stream_generate, speculative_generate_step
     import inspect
+
+    from mlx_lm.generate import speculative_generate_step, stream_generate
 
     print("stream_generate signature:")
     sig = inspect.signature(stream_generate)
@@ -141,18 +146,19 @@ def test_cli_support():
 
     try:
         result = subprocess.run(
-            ['mlx_lm.generate', '--help'],
+            ["mlx_lm.generate", "--help"],
             capture_output=True,
             text=True,
-            timeout=10
+            timeout=10,
+            check=False,
         )
 
-        if '--draft-model' in result.stdout:
+        if "--draft-model" in result.stdout:
             print("✓ CLI supports --draft-model parameter")
         else:
             print("✗ CLI does not support --draft-model")
 
-        if '--num-draft-tokens' in result.stdout:
+        if "--num-draft-tokens" in result.stdout:
             print("✓ CLI supports --num-draft-tokens parameter")
         else:
             print("✗ CLI does not support --num-draft-tokens")
@@ -169,6 +175,7 @@ def main():
     print("mlx_lm version:", end=" ")
 
     import mlx_lm
+
     print(mlx_lm.__version__)
     print()
 

@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import time
-
-import pytest
+import urllib.request
 
 
 class TestStaticFileCache:
@@ -37,7 +36,6 @@ class TestStaticFileCache:
     def test_static_body_cached_between_requests(self, base_url, app_module):
         """The second request for the same file does not re-read from disk."""
         reads = []
-        original_read_bytes = None
 
         # Find a real static file path
         rel = next(iter(app_module.STATIC_FILES))
@@ -208,7 +206,6 @@ class TestHuggingfacePreload:
 
 
 # -- helpers ---------------------------------------------------------------- #
-import urllib.request
 
 
 def get_url(url, path, headers=None):

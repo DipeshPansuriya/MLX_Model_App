@@ -41,6 +41,12 @@ ignore = [
 # Tests assert by design, shell out to macOS tooling, and use fixed loopback
 # ports that bandit flags as hardcoded bind addresses.
 "tests/*" = ["S101", "S603", "S607", "S105", "S106", "S108", "PLR2004"]
+# The app modules keep a little module state behind setter functions (the app
+# injects its host, paths and helpers after import to avoid a circular import);
+# the global statement is the deliberate, documented way to do that here.
+"chat_stream.py" = ["PLW0603"]
+"loadtest_manager.py" = ["PLW0603"]
+"request_log.py" = ["PLW0603"]
 
 [lint.isort]
 known-first-party = ["app"]

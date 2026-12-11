@@ -279,8 +279,10 @@ def test_choosing_the_running_model_again_is_not_a_change(tmp_path):
     )
     # Choosing another model is a change (the note appears, the button stays Stop);
     # choosing the running one back is not a change.
-    assert out[0] == [["Stop", False],
-                      "Applying restarts the server: a reply in progress will be interrupted."]
+    assert out[0] == [
+        ["Stop", False],
+        "Applying restarts the server: a reply in progress will be interrupted.",
+    ]
     assert out[1] == ["Stop", False]
     assert out[2] == ""
 

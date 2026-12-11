@@ -146,6 +146,7 @@ return box();
         )
         assert out is False
 
+
 @needs_node
 class TestRestart:
     def test_restart_uses_the_mode_of_the_engine_that_ran(self, tmp_path):
@@ -177,6 +178,7 @@ return [...seen, el("#mlxOpenWarn").hidden, el("#mlxModelHint").hidden];
 """,
         )
         assert out == [False, False, True, True]
+
 
 class TestPageWords:
     def test_the_background_note_says_the_mlx_server_is_open(self):

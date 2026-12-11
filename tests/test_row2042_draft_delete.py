@@ -7,8 +7,6 @@ models keep their Delete button on both the Models page and the Downloads page.
 
 from __future__ import annotations
 
-import re
-
 from test_ui_behaviour import needs_node, run
 
 # A walk over DOM-built nodes: the stub keeps children, text and listeners.

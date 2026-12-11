@@ -16,8 +16,8 @@ import sys
 import threading
 import time
 
-import chat_store  # noqa: F401  (used by callers in app.py)
-import engine_runtime  # noqa: F401  (used by _chat_headers)
+import chat_store
+import engine_runtime
 import feature_routes
 import request_log
 
@@ -109,7 +109,6 @@ def _chat_headers(running_engine, server_port_fn, state, key_file_fn):
 def _read_reply(conn: http.client.HTTPConnection, body: bytes, put, headers=None) -> None:
     """Send the request and ``put`` what comes back; runs in its own thread."""
     usage, finish = {}, None
-    last_error = None
 
     for attempt in range(CHAT_RETRY_ATTEMPTS):
         try:
@@ -149,8 +148,7 @@ def _read_reply(conn: http.client.HTTPConnection, body: bytes, put, headers=None
                             put((kind, delta[key]))
             put(("error", CHAT_CUT_SHORT))
             return
-        except (OSError, http.client.HTTPException) as exc:
-            last_error = exc
+        except (OSError, http.client.HTTPException):
             if attempt < CHAT_RETRY_ATTEMPTS - 1:
                 delay = CHAT_RETRY_DELAY_BASE * (2**attempt)
                 time.sleep(delay)
@@ -289,9 +287,7 @@ def _chat_turns(store: chat_store.ChatStore, name: str, body: dict) -> dict:
     return {"ok": True}
 
 
-def chat_change(
-    name: str, body: dict, saved_chats_fn
-) -> tuple[int, dict]:
+def chat_change(name: str, body: dict, saved_chats_fn) -> tuple[int, dict]:
     """The POST routes under ``/api/chats/``: ``(status, answer)``."""
     store = saved_chats_fn()
     chat_id = body.get("id")
@@ -449,7 +445,9 @@ def stream_chat(
             if event == "token" and len(reply) < request_log.REQUEST_TEXT_MAX:
                 reply.append(data)
             elif event == "error":
-                request_log.request_end(rid, "error", error=str(data)[:300], text=["".join(reply), None])
+                request_log.request_end(
+                    rid, "error", error=str(data)[:300], text=["".join(reply), None]
+                )
             elif event == "done":
                 request_log.request_end(
                     rid,
