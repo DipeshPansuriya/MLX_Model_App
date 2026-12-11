@@ -38,7 +38,8 @@ import types
 import urllib.parse
 import urllib.request
 import zipfile
-from datetime import datetime
+from datetime import datetime, timezone
+from email.utils import formatdate, parsedate_to_datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -270,6 +271,9 @@ def _build_static_allowlist(root: Path) -> dict[str, Path]:
 
 
 STATIC_FILES = _build_static_allowlist(UI_DIR)
+# Cache static file content + stat info keyed by relative path.
+# Each entry: (mtime, size, body_bytes, etag_hex, last_modified_http_str)
+_static_cache: dict[str, tuple] = {}
 DOWNLOAD_ROUTES = catalog_routes.Routes(catalog_routes.Names(globals()))
 # Error messages and server output in the logs can quote chat text, so keep the
 # whole tree owner-only.
@@ -1691,9 +1695,15 @@ def worker_download(repo: str) -> None:
             label = f"Downloading {filename}"
             _set_download(repo, "running", label, pct, done, total)
 
+            # Throttle progress updates to max 10/second to reduce UI churn.
+            last_update = [0.0]  # mutable container for closure
             def report(received, done=done, size=size, label=label):
                 nonlocal pct
                 if total and not cancel.is_set():
+                    now = time.monotonic()
+                    if now - last_update[0] < 0.1:  # 100ms = 10/sec
+                        return
+                    last_update[0] = now
                     written = done + min(received, size)
                     pct = max(pct, min(99, int(written * 100 / total)))
                     _set_download(repo, "running", label, pct, written, total)
@@ -4584,6 +4594,7 @@ class Handler(BaseHTTPRequestHandler):
     # The request path is never used to build a filesystem path. It is used as a
     # dictionary key into a map built by scanning ui/ at startup, so traversal is
     # impossible by construction rather than by validation.
+    # Cache with ETag/Last-Modified and conditional request handling.
     def _static(self, path: str) -> None:
         rel = path.lstrip("/") or "index.html"
         target = STATIC_FILES.get(rel)
@@ -4598,7 +4609,61 @@ class Handler(BaseHTTPRequestHandler):
             ".png": "image/png",
             ".ico": "image/x-icon",
         }.get(target.suffix, "application/octet-stream")
-        self._send(200, target.read_bytes(), ctype)
+
+        # Check cache with mtime-based invalidation
+        try:
+            st = target.stat()
+            mtime = st.st_mtime
+            size = st.st_size
+            cache_entry = _static_cache.get(rel)
+            if cache_entry and cache_entry[0] == mtime:
+                # Cache hit: mtime matches
+                _, _, body, etag, last_mod = cache_entry
+            else:
+                # Cache miss or stale: read file and compute ETag
+                body = target.read_bytes()
+                import hashlib
+                etag = hashlib.sha256(body).hexdigest()[:16]
+                last_mod = formatdate(mtime, usegmt=True)
+                _static_cache[rel] = (mtime, size, body, etag, last_mod)
+        except OSError:
+            self._send(500, b"read error", "text/plain")
+            return
+
+        # Check conditional headers
+        if_none_match = self.headers.get("If-None-Match")
+        if if_none_match and if_none_match.strip('"') == etag:
+            self.send_response(304)
+            self.send_header("ETag", f'"{etag}"')
+            self.send_header("Last-Modified", last_mod)
+            self.end_headers()
+            return
+
+        if_modified_since = self.headers.get("If-Modified-Since")
+        if if_modified_since:
+            try:
+                client_time = parsedate_to_datetime(if_modified_since)
+                # Use UTC timezone to match formatdate(usegmt=True)
+                file_time = datetime.fromtimestamp(mtime, tz=timezone.utc)
+                # Ensure both are timezone-aware for comparison
+                if client_time.tzinfo is None:
+                    client_time = client_time.replace(tzinfo=timezone.utc)
+                # Compare using integer timestamps to avoid sub-second precision issues
+                if int(client_time.timestamp()) >= int(mtime):
+                    self.send_response(304)
+                    self.send_header("ETag", f'"{etag}"')
+                    self.send_header("Last-Modified", last_mod)
+                    self.end_headers()
+                    return
+            except Exception:
+                pass  # Invalid date, serve full response
+
+        self._send(
+            200,
+            body,
+            ctype,
+            extra_headers={"ETag": f'"{etag}"', "Last-Modified": last_mod},
+        )
 
     # -- GET ------------------------------------------------------------- #
     def do_GET(self) -> None:

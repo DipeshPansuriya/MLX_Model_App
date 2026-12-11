@@ -175,6 +175,7 @@ class TestPortListenerCache:
 
         engine_runtime._listeners_cache.clear()
         engine_runtime.listeners(9998, run=mock_run)
+        assert len(calls) == 1  # first call
 
         # Simulate TTL expiry
         engine_runtime._listeners_cache[9998] = (
@@ -183,7 +184,7 @@ class TestPortListenerCache:
         )
 
         engine_runtime.listeners(9998, run=mock_run)
-        assert len(calls) == 1  # one new call after expiry
+        assert len(calls) == 2  # one more call after expiry
 
     def test_listener_cache_clear(self):
         """The cache can be cleared for testing."""

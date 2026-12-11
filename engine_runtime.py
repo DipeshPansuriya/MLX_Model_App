@@ -100,12 +100,30 @@ def redact(text: str) -> str:
 # --------------------------------------------------------------------------- #
 # The port: who holds it, and does it enforce the key
 # --------------------------------------------------------------------------- #
+# Cache for listeners() to avoid spawning lsof too frequently.
+# Each entry: (result_set_or_None, timestamp_monotonic)
+_listeners_cache: dict[int, tuple] = {}
+_LISTENERS_TTL = 5.0  # seconds
+
+
+def clear_listener_cache():
+    """Clear the listeners cache (for testing)."""
+    _listeners_cache.clear()
+
+
 def listeners(port: int, run=subprocess.run) -> set[int] | None:
     """Every process listening on ``port`` at any address; None when unknown.
 
     macOS lets a wildcard or IPv6 socket sit beside one on 127.0.0.1, so the
     question names no address. Another user's sockets are not listed: see ``answers``.
+
+    Results are cached for 5 seconds to reduce subprocess overhead.
     """
+    now = time.monotonic()
+    cached = _listeners_cache.get(port)
+    if cached and now - cached[1] < _LISTENERS_TTL:
+        return cached[0]
+
     try:
         done = run(
             [LSOF, "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"],
@@ -115,10 +133,14 @@ def listeners(port: int, run=subprocess.run) -> set[int] | None:
             check=False,
         )
         if done.returncode not in (0, 1):
-            return None
-        return {int(pid) for pid in done.stdout.split()}
+            result = None
+        else:
+            result = {int(pid) for pid in done.stdout.split()}
     except (OSError, ValueError, subprocess.SubprocessError):
-        return None
+        result = None
+
+    _listeners_cache[port] = (result, now)
+    return result
 
 
 def listener_is(port: int, pid: int, run=subprocess.run) -> bool:
