@@ -54,6 +54,7 @@ import engine_runtime  # noqa: E402
 import engines  # noqa: E402
 import feature_routes  # noqa: E402
 import loadtest_compare  # noqa: E402
+import loadtest_manager  # noqa: E402
 import login_agent  # noqa: E402
 import model_import  # noqa: E402
 import model_info  # noqa: E402
@@ -1112,6 +1113,9 @@ class State:
 
 
 STATE = State()
+
+# Initialize loadtest_manager with STATE and other dependencies
+loadtest_manager._set_state(STATE, APP_DIR, LOADTEST_SCRIPT, HOST, PORT)
 
 
 # --------------------------------------------------------------------------- #
@@ -3523,164 +3527,59 @@ def adopt_late_server() -> None:
 
 
 # --------------------------------------------------------------------------- #
-# Load test (ADR-012): mlx_loadtest.py runs it; only the app writes its files
+# Load test (ADR-012): loadtest_manager.py holds the logic; thin wrappers here.
 # --------------------------------------------------------------------------- #
 LOADTEST_BUSY = "a load test is running; cancel it first"
 
 
 def _loadtest_file() -> Path:
-    return APP_DIR / "loadtest.json"
+    return loadtest_manager._loadtest_file()
 
 
 def _loadtest_pidfile() -> Path:
-    return APP_DIR / "loadtest.pid"
+    return loadtest_manager._loadtest_pidfile()
 
 
 def _loadtest_command() -> list[str]:
-    return [sys.executable, str(LOADTEST_SCRIPT)]
+    return loadtest_manager._loadtest_command()
 
 
 def _loadtest_complain(message: str) -> None:
-    if message not in STATE.loadtest_complaints:
-        STATE.loadtest_complaints.add(message)
-        log_app("warning", message)
+    loadtest_manager._loadtest_complain(message)
 
 
 def _read_loadtest() -> list[dict]:
     """The stored runs, oldest first. Never raises."""
-    try:
-        raw = _read_small(_loadtest_file(), LOADTEST_RESULT_BYTES)
-        runs = json.loads(raw.decode("utf-8"))["runs"]
-        return [
-            run
-            for run in runs
-            if isinstance(run, dict)
-            and isinstance(run.get("id"), str)
-            and isinstance(run.get("repo"), str)
-            and isinstance(run.get("rows"), list)
-            and all(isinstance(row, dict) for row in run["rows"])
-        ]
-    except FileNotFoundError:
-        return []
-    except Exception as exc:  # parsing can fail in more ways than ValueError
-        _loadtest_complain(f"loadtest.json cannot be read ({type(exc).__name__})")
-        return []
+    return loadtest_manager._read_loadtest()
 
 
 def _save_loadtest(record: dict) -> None:
-    """Store one run, keeping the last few of each model and engine."""
-    runs = _read_loadtest()
-    for at, run in enumerate(runs):
-        if run["id"] == record["id"]:
-            runs[at] = record
-            break
-    else:
-        runs.append(record)
-    kept = loadtest_compare.trim_history(runs, LOADTEST_RUNS_KEPT)
-    text = json.dumps({"runs": kept})
-    while kept and len(text.encode("utf-8")) > LOADTEST_RESULT_BYTES:
-        del kept[0]
-        text = json.dumps({"runs": kept})
-    try:
-        APP_DIR.mkdir(parents=True, exist_ok=True)
-        _write_private(_loadtest_file(), text)
-    except OSError as exc:
-        _loadtest_complain(f"loadtest.json cannot be written ({type(exc).__name__})")
+    loadtest_manager._save_loadtest(record)
 
 
 def _stored_runs(repo: str) -> list[dict]:
-    """The runs of ``repo``, with the last one from memory if it could not be stored."""
-    runs = [run for run in _read_loadtest() if run["repo"] == repo]
-    last = STATE.loadtest
-    ended = last and not last["active"] and last["repo"] == repo
-    if ended and all(run["id"] != last["record"]["id"] for run in runs):
-        runs.append(last["record"])
-    return runs
+    return loadtest_manager._stored_runs(repo)
 
 
 def _loadtest_fingerprint(repo: str, engine_id: str = "mlx") -> dict:
     """What a result depends on; the max context is left out, as each test sets its own."""
-    unused = (*CHAT_ONLY_SETTINGS, "max_context_tokens")
-    settings = {
-        k: v
-        for k, v in server_settings([repo]).items()
-        if k not in (*unused, *PERFORMANCE_SETTINGS)
-    }
-    engine = engines.get(engine_id)
-    # Named only for another engine, so MLX results made before stay current.
-    other = {"engine": engine.id, "engine_version": engine.version} if engine.direct else {}
-    return {
-        **other,
-        "revision": _snapshot_dir(repo).name,
-        "mlx": pkg_version("mlx"),
-        "mlx_lm": pkg_version("mlx-lm"),
-        "ram_bytes": hardware().get("ram_bytes"),
-        # Standard adds nothing, so results made without a mode stay current.
-        "settings": {**settings, **performance_flags(repo)[0]},
-    }
+    return loadtest_manager._loadtest_fingerprint(
+        repo, engine_id, server_settings, _snapshot_dir,
+        pkg_version, hardware, performance_flags,
+    )
 
 
 def _model_max_size(repo: str) -> int:
-    limit = model_info.context_limit(_model_config(repo))
-    return min(limit or LOAD_TEST_SIZE_RANGE[1], LOAD_TEST_SIZE_RANGE[1])
+    return loadtest_manager._model_max_size(repo, _model_config)
 
 
 def _offered_sizes(repo: str, values: dict) -> list[int]:
     """The saved sizes, and the model's own limit so that its top size can be picked."""
-    sizes = values["sizes"]["value"]
-    own = model_info.context_limit(_model_config(repo))
-    low, high = LOAD_TEST_SIZE_RANGE
-    if own and low <= own <= high and own not in sizes:
-        return sorted([*sizes, own])
-    return list(sizes)
+    return loadtest_manager._offered_sizes(repo, values, _model_config)
 
 
 def _loadtest_blocked_locked(repo: str) -> str | None:
-    """Why no load test of ``repo`` may start now. The caller holds ``STATE.lock``."""
-    if STATE.testing():
-        return "a load test is already running"
-    if STATE.server_pending or STATE.server_proc is not None or _pid_alive(STATE.server_pid):
-        return "stop the API server first"
-    if STATE.install["running"]:
-        return "an install is running"
-    if STATE.downloads.get(repo, {}).get("status") == "running":
-        return "the model is downloading"
-    if repo in STATE.deleting:
-        return "the model is being deleted"
-    return None
-
-
-def _direct_test_launch(engine, repo: str, settings: dict) -> tuple[list[str], dict, dict]:
-    """``(command, runner environment, job fields)`` for a direct engine's test.
-
-    The key travels only in the environment; the job file never holds it.
-    """
-    command = engine.command(
-        engine.program(APP_DIR),
-        _snapshot_dir(repo),
-        0,  # the runner puts a spare port here
-        settings=_direct_settings(settings),
-        performance=performance_flags(repo)[0],
-        origins=f"http://{HOST}:{PORT}",
-        anthropic=False,
-    )
-    root = APP_DIR / "engines" / engine.id / "run"
-    key = engine.new_key()
-    server_env = engine.environment(root, key)
-    del server_env[engine.key_env]
-    env = {
-        **engine_runtime.minimal_environment(),
-        "HF_HUB_OFFLINE": "1",
-        "PYTHONDONTWRITEBYTECODE": "1",
-        engine.key_env: key,
-    }
-    fields = {
-        "engine": engine.id,
-        "key_env": engine.key_env,
-        "server_env": server_env,
-        "server_dir": str(root),
-    }
-    return command, env, fields
+    return loadtest_manager._loadtest_blocked_locked(repo)
 
 
 def _chat_template(snapshot: Path) -> str:
@@ -3708,6 +3607,12 @@ def thinking_support(repo: str) -> dict:
     return {"supported": found, "reason": reason}
 
 
+def _direct_test_launch(engine, repo: str, settings: dict) -> tuple[list[str], dict, dict]:
+    return loadtest_manager._direct_test_launch(
+        engine, repo, settings, _snapshot_dir, _direct_settings, performance_flags
+    )
+
+
 def _loadtest_job(
     repo: str,
     sizes: list[int],
@@ -3716,350 +3621,76 @@ def _loadtest_job(
     engine_id: str = "mlx",
     thinking: bool | None = None,
 ) -> tuple[dict, dict]:
-    """The runner's job and the environment its server inherits."""
-    engine = engines.get(engine_id)
-    values = {key: entry["value"] for key, entry in load_test_view().items()}
-    settings = server_settings([repo])
-    # The largest size asked for, plus room for its follow-up reply (a direct engine
-    # is started with it as its max context).
-    asked = {**settings, "max_context_tokens": max(sizes) + values["reply_tokens"]}
-    fields = {}
-    if engine.direct:
-        command, env, fields = _direct_test_launch(engine, repo, asked)
-    else:
-        command = _server_command(repo, asked, 0, performance_flags(repo)[0])
-        env = _server_env()
-        env["PYTHONDONTWRITEBYTECODE"] = "1"  # nothing is written into the app bundle
-    snapshot = _snapshot_dir(repo)
-    config = model_info.read_config(snapshot)
-    if thinking is not None:
-        fields["thinking"] = thinking
-    job = {
-        "run_id": run_id,
-        "repo": repo,
-        "sizes": sorted(sizes),
-        **{key: values[key] for key in LOAD_TEST_NUMBERS},
-        "context_limit": model_info.context_limit(config),
-        "request_model": engine.request_model,
-        "snapshot": str(snapshot),
-        "command": command,
-        "workdir": str(workdir),
-        **fields,
-    }
-    return job, env
+    return loadtest_manager._loadtest_job(
+        repo, sizes, run_id, workdir, engine_id, thinking,
+        load_test_view, server_settings, _snapshot_dir, _server_command, _server_env,
+        _direct_test_launch, performance_flags,
+    )
 
 
 def start_loadtest(
     repo: str, sizes, engine_id: str = "mlx", thinking: bool | None = None
 ) -> tuple[int, dict]:
     """``(HTTP status, reply)``. Starts nothing while a server or other work runs."""
-    engine = engines.get(engine_id)
-    if engine is None or not engine.selectable:
-        return 400, {"error": "that engine cannot be tested"}
-    if repo not in _complete_models():
-        return 400, {"error": f"{repo} is not installed completely"}
-    most = _model_max_size(repo)
-    if not _valid_sizes(sizes, most):
-        return 400, {
-            "error": f"sizes: 1 to {LOAD_TEST_MAX_SIZES} different whole numbers "
-            f"from {LOAD_TEST_SIZE_RANGE[0]} to {most}"
-        }
-    if thinking is not None and type(thinking) is not bool:
-        return 400, {"error": "thinking must be true or false"}
-    support = thinking_support(repo)
-    if thinking and not support["supported"]:
-        return 400, {"error": support["reason"]}
-    # Named in every request where the model has the switch; not given means on.
-    thinking = thinking is not False if support["supported"] else None
-    if engine.direct and (why := _engine_refusal(engine.id, [repo], port_too=False)):
-        return 409, {"error": why}
-    run_id = secrets.token_hex(8)
-    with STATE.server_lock:
-        with STATE.lock:
-            if blocked := _loadtest_blocked_locked(repo):
-                return 409, {"error": blocked}
-            # No queued start or restore may follow.
-            STATE.server_stops += 1
-            STATE.server_fallback = None
-            record = {
-                "id": run_id,
-                "repo": repo,
-                "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                "status": "running",
-                "reason": "",
-                "sizes": sorted(sizes),
-                "rows": [],
-            }
-            if engine.direct:
-                record["engine"] = engine.id
-            if thinking is not None:
-                record["thinking"] = thinking
-            run = {"active": True, "repo": repo, "record": record, "status": "running"}
-            run.update(progress={}, cancel=False, proc=None, server_pid=None)
-            previous, STATE.loadtest = STATE.loadtest, run
-        workdir = None
-        try:
-            APP_DIR.mkdir(parents=True, exist_ok=True)
-            workdir = Path(tempfile.mkdtemp(prefix="loadtest-run-", dir=APP_DIR))
-            job, env = _loadtest_job(repo, sizes, run_id, workdir, engine.id, thinking)
-            # ``python -m`` imports from the working directory, which the MLX server
-            # inherits: a fresh private one, never wherever the app was started.
-            where, after = {"cwd": str(workdir)}, "--max-tokens"
-            if engine.direct:
-                where = {"cwd": job["server_dir"]}
-                run["pids"] = {"repo": repo, "engine": engine.id, "snapshot": job["snapshot"]}
-            record.update(
-                fingerprint=_loadtest_fingerprint(repo, engine.id),
-                flags=job["command"][
-                    job["command"].index("--port") + 2
-                    if engine.direct
-                    else job["command"].index(after) :
-                ],
-                values={key: job[key] for key in LOAD_TEST_NUMBERS},
-            )
-            with open(workdir / "runner.log", "wb") as errors:
-                proc = subprocess.Popen(
-                    _loadtest_command(),
-                    stdin=subprocess.PIPE,
-                    stdout=subprocess.PIPE,
-                    stderr=errors,
-                    text=True,
-                    env=env,
-                    start_new_session=True,
-                    **where,
-                )
-            run["proc"] = proc
-            _write_loadtest_pidfile(run, runner=proc.pid)
-            proc.stdin.write(json.dumps(job) + "\n")
-            proc.stdin.flush()
-        except Exception as exc:
-            if run["proc"]:
-                _kill_runner(run["proc"])
-            if workdir:
-                shutil.rmtree(workdir, ignore_errors=True)
-            _loadtest_pidfile().unlink(missing_ok=True)
-            STATE.loadtest = previous
-            log_app("error", "load test failed to start", repo=repo, error=repr(exc)[:500])
-            return 500, {"error": f"the load test could not start ({type(exc).__name__})"}
-    _save_loadtest(record)
-    log_activity("loadtest", repo, "running", f"load test started: {record['sizes']}")
-    run["thread"] = threading.Thread(target=_watch_loadtest, args=(run, workdir), daemon=True)
-    run["thread"].start()
-    return 200, {"ok": True, "run_id": run_id}
+    return loadtest_manager.start_loadtest(
+        repo, sizes, engine_id, thinking,
+        _complete_models, _valid_sizes, thinking_support, _engine_refusal,
+        _loadtest_blocked_locked, _loadtest_job, _loadtest_command,
+        _write_loadtest_pidfile, _save_loadtest, log_activity, log_app,
+        _watch_loadtest, _model_max_size, _loadtest_fingerprint,
+    )
 
 
 def _write_loadtest_pidfile(run: dict, **pids) -> None:
-    """Who to end if this app dies: each pid with its start time."""
-    saved = run.setdefault("pids", {"repo": run["repo"]})
-    for name, pid in pids.items():
-        saved[name], saved[f"{name}_started"] = pid, _ps_field(pid, "lstart")
-    with contextlib.suppress(OSError):
-        _write_private(_loadtest_pidfile(), json.dumps(saved))
+    loadtest_manager._write_loadtest_pidfile(run, **pids)
 
 
 def _loadtest_event(run: dict, event: dict) -> None:
-    record, kind = run["record"], event.get("event")
-    if kind == "progress":
-        fields = {key: value for key, value in event.items() if key != "event"}
-        last = run["progress"]
-        if fields.get("size") == last.get("size"):
-            fields = {**last, **fields}
-            if "done" not in event and "step" in event:
-                fields.pop("done", None)
-                fields.pop("total", None)
-        run["progress"] = fields
-    elif kind == "server" and type(event.get("pid")) is int:
-        run["server_pid"] = event["pid"]
-        _write_loadtest_pidfile(run, server=event["pid"])
-    elif kind == "row" and isinstance(event.get("row"), dict):
-        record["rows"] = [*record["rows"], event["row"]]
-        _save_loadtest(record)
-    elif kind == "done":
-        record["status"] = str(event.get("status"))
-        record["reason"] = str(event.get("reason") or "")[:500]
-
-
-def _log_tail(path: Path) -> list[str]:
-    try:
-        with open(path, "rb") as handle:
-            handle.seek(max(0, os.fstat(handle.fileno()).st_size - 64 * 1024))
-            text = handle.read().decode("utf-8", "replace")
-    except OSError:
-        return []
-    return text.splitlines()[-LOADTEST_LOG_LINES:]
+    loadtest_manager._loadtest_event(run, event)
 
 
 def _watch_loadtest(run: dict, workdir: Path) -> None:
-    """Follow the runner to its end, then remove its files."""
-    proc, record = run["proc"], run["record"]
-    try:
-        while line := proc.stdout.readline(LOADTEST_LINE_BYTES):
-            try:
-                _loadtest_event(run, json.loads(line))
-            except Exception as exc:  # one bad line must not end the watch
-                log_app("warning", "load test: unusable event", error=type(exc).__name__)
-        proc.wait(timeout=LOADTEST_WAIT_SECONDS)
-    except Exception as exc:
-        log_app("error", "load test watch failed", error=repr(exc)[:300])
-    finally:
-        _kill_runner(proc)
-        # The server does not exit by itself when the runner is gone.
-        _end_test_server(run.get("pids", {}))
-        if record["status"] == "running":
-            if run["cancel"]:
-                record["status"], record["reason"] = "cancelled", "cancelled by you"
-            else:
-                record["status"] = "failed"
-                record["reason"] = "the test runner stopped unexpectedly"
-        if record["status"] == "failed":
-            lines = _log_tail(workdir / "runner.log") + _log_tail(workdir / "server.log")
-            log_app(
-                "error",
-                "load test failed",
-                repo=record["repo"],
-                reason=record["reason"],
-                log=lines[-LOADTEST_LOG_LINES:],
-            )
-        shutil.rmtree(workdir, ignore_errors=True)
-        _loadtest_pidfile().unlink(missing_ok=True)
-        _save_loadtest(record)
-        log_activity("loadtest", record["repo"], record["status"], record["reason"])
-        with STATE.lock:
-            run["status"], run["active"] = record["status"], False
+    loadtest_manager._watch_loadtest(run, workdir)
 
 
 def _kill_runner(proc: subprocess.Popen) -> None:
-    """End the runner's process group; the watcher then ends its test server."""
-    if proc.poll() is None:
-        with contextlib.suppress(OSError):
-            os.killpg(proc.pid, signal.SIGKILL)
-        with contextlib.suppress(OSError, subprocess.TimeoutExpired):
-            proc.kill()
-            proc.wait(timeout=5)
+    loadtest_manager._kill_runner(proc)
 
 
 def cancel_loadtest() -> bool:
     """Ask the runner to stop; False when no test runs."""
-    with STATE.lock:
-        run = STATE.loadtest
-        if not (run and run["active"] and run["proc"]):
-            return False
-        run["cancel"], run["status"] = True, "cancelling"
-    proc = run["proc"]
-    with contextlib.suppress(OSError, ValueError):
-        proc.stdin.write("cancel\n")
-        proc.stdin.flush()
-    timer = threading.Timer(LOADTEST_CANCEL_SECONDS, _kill_runner, args=(proc,))
-    timer.daemon = True
-    timer.start()
-    return True
+    return loadtest_manager.cancel_loadtest()
 
 
 def shutdown_loadtest() -> None:
     """Quitting the app: end the test and wait until its files are cleared."""
-    if not cancel_loadtest():
-        return
-    run = STATE.loadtest
-    if thread := run.get("thread"):
-        thread.join(timeout=LOADTEST_CANCEL_SECONDS)
-        _kill_runner(run["proc"])
-        thread.join(timeout=5)
+    loadtest_manager.shutdown_loadtest()
 
 
 def _end_left(saved: dict, name: str, marks: tuple[str, ...]) -> None:
-    """Kill the process stored as ``name``, only while it is still the one we started."""
-    pid, started = saved.get(name), saved.get(f"{name}_started")
-    if type(pid) is not int or not started or not _pid_alive(pid):
-        return
-    command = f"{_ps_field(pid, 'command')} "
-    if _ps_field(pid, "lstart") == started and all(mark in command for mark in marks):
-        with contextlib.suppress(OSError):
-            if os.getpgid(pid) == pid:
-                os.killpg(pid, signal.SIGKILL)
-            else:
-                os.kill(pid, signal.SIGKILL)
-        log_app("info", "ended a left over load test process", pid=pid, kind=name)
+    loadtest_manager._end_left(saved, name, marks)
 
 
 def _end_test_server(saved: dict) -> None:
-    """End a load test's server, if one is left: it does not exit when the runner is gone."""
-    engine = engines.get(saved.get("engine"))
-    if engine is not None and engine.direct:
-        marks = (engine.identity(saved.get("snapshot")),)
-    else:
-        repo = saved.get("repo")
-        marks = tuple(
-            f"{start} --model {repo} --host " for start in (" -m mlx_lm server", OLD_WRAPPER)
-        )
-    for mark in marks:
-        _end_left(saved, "server", (mark,))
+    loadtest_manager._end_test_server(saved)
 
 
 def restore_loadtest() -> None:
     """Clear what a killed app left: end only processes that are still ours."""
-    try:
-        saved = json.loads(_read_small(_loadtest_pidfile(), LAST_MODELS_MAX_BYTES))
-        saved["repo"]
-    except Exception:  # missing or unusable: nothing is signalled
-        saved = {}
-    _end_left(saved, "runner", (str(LOADTEST_SCRIPT),))
-    _end_test_server(saved)
-    for record in _read_loadtest():
-        if record.get("status") == "running":
-            record["status"] = "interrupted"
-            record["reason"] = "MLX Studio stopped during the test"
-            _save_loadtest(record)
-    for left in APP_DIR.glob("loadtest-run-*"):
-        if left.is_dir() and not left.is_symlink():
-            shutil.rmtree(left, ignore_errors=True)
-    with contextlib.suppress(OSError):
-        _loadtest_pidfile().unlink(missing_ok=True)
+    loadtest_manager.restore_loadtest()
 
 
 def loadtest_summary() -> dict | None:
     """The short form for polling."""
-    run = STATE.loadtest
-    if not run:
-        return None
-    record = run["record"]
-    return {
-        **run["progress"],
-        "active": run["active"],
-        "repo": run["repo"],
-        "run_id": record["id"],
-        "status": run["status"],
-        "reason": record["reason"],
-    }
+    return loadtest_manager.loadtest_summary()
 
 
 def loadtest_view(repo: str) -> dict:
     """The Load Test page for ``repo``."""
-    current = functools.cache(lambda engine: _loadtest_fingerprint(repo, engine))
-    most = _model_max_size(repo)
-    values = load_test_view()
-    with STATE.lock:
-        blocked = _loadtest_blocked_locked(repo)
-    run = STATE.loadtest
-    return {
-        "repo": repo,
-        "status": loadtest_summary(),
-        "rows": list(run["record"]["rows"]) if run and run["repo"] == repo else [],
-        "results": [
-            {**record, "stale": record.get("fingerprint") != current(record.get("engine", "mlx"))}
-            for record in _stored_runs(repo)
-        ],
-        "sizes": {
-            "min": LOAD_TEST_SIZE_RANGE[0],
-            "max": most,
-            "offered": [
-                {"size": size, "allowed": size <= most} for size in _offered_sizes(repo, values)
-            ],
-        },
-        "load_test": values,
-        "thinking": thinking_support(repo),
-        "blocked": blocked,
-        "compare": loadtest_compare.side_by_side(_stored_runs(repo), repo),
-    }
+    return loadtest_manager.loadtest_view(
+        repo, load_test_view, _model_max_size, _loadtest_blocked_locked,
+        _stored_runs, _offered_sizes, thinking_support, _loadtest_fingerprint,
+    )
 
 
 # --------------------------------------------------------------------------- #
