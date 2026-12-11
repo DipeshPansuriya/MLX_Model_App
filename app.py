@@ -61,7 +61,6 @@ from model_scanner import (  # noqa: E402, F401
     MODEL_SCAN_TTL,
     RUNTIME_PATTERNS,
     WEIGHT_SUFFIXES,
-    _complete_models,
     _hub_reports_incomplete,
     _model_cache,
     _model_cache_lock,
@@ -597,6 +596,11 @@ def installed_models() -> list[dict]:
         models.append(dict(model))
     models.sort(key=lambda m: m["repo"])
     return models
+
+
+def _complete_models() -> set[str]:
+    """Installed models whose files are all there, in this app's cache."""
+    return {m["repo"] for m in installed_models() if m["complete"]}
 
 
 # Bytes per stored value. In a quantised MLX model "U32" holds the packed weights
