@@ -205,8 +205,8 @@ def test_running_shows_what_really_runs(tmp_path):
     )
     assert out == {
         "list": ["org/a"],
-        "main": ["Apply changes", True],
-        "stop": False,
+        "main": ["Stop", True],
+        "stop": True,
         "note": "",
         "why": "",
     }
@@ -223,7 +223,7 @@ def test_a_pending_change_survives_polls_and_is_applied(tmp_path):
         " await press('#serverStartBtn'); seen.sent = sent('/api/server/start'); return seen;",
     )
     assert out["list"] == ["org/c"]
-    assert out["main"] == ["Apply changes", False]
+    assert out["main"] == ["Stop", False]
     assert out["note"] == "Applying restarts the server: a reply in progress will be interrupted."
     assert "Running — a" in out["state"]
     assert out["sent"] == [{"repo": "org/c", "background": False}]
@@ -241,9 +241,9 @@ def test_background_alone_is_a_change_and_undoing_it_is_not(tmp_path):
         " return [on, kept, off, sent('/api/server/start')];",
     )
     assert out == [
-        ["Apply changes", False],
+        ["Stop", False],
         True,
-        ["Apply changes", True],
+        ["Stop", True],
         [{"repo": "org/a", "background": True}],
     ]
 
@@ -255,7 +255,7 @@ def test_choosing_the_running_model_again_is_not_a_change(tmp_path):
         "await show(loaded()); await drop('org/a'); await add('org/b'); const other = main();"
         " await drop('org/b'); await add('org/a'); return [other, main()];",
     )
-    assert out == [["Apply changes", False], ["Apply changes", True]]
+    assert out == [["Stop", False], ["Stop", True]]
 
 
 @needs_node
@@ -265,7 +265,7 @@ def test_removing_every_model_asks_for_one_or_stop(tmp_path):
         "await show(loaded()); await drop('org/a'); await show(loaded());"
         " return [listed(), main(), why()];",
     )
-    assert out == [[], ["Apply changes", True], "Add a model, or press Stop."]
+    assert out == [[], ["Stop", True], "Add a model, or press Stop."]
 
 
 @needs_node
@@ -282,9 +282,9 @@ def test_a_new_server_replaces_the_edits_with_what_runs(tmp_path):
         " $('#serverApplyNotice').hidden, text('#serverApplyText')];",
     )
     during, listed, background, button, hidden, words = out
-    assert during == [["org/c"], ["Starting…", True], False]
+    assert during == [["org/c"], ["Starting…", True], True]
     assert listed == ["org/a"] and background is False
-    assert button == ["Apply changes", True]
+    assert button == ["Stop", True]
     assert hidden is False and words == "The new server did not start: no."
 
 

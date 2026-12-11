@@ -432,10 +432,10 @@ function paintServerCard() {
   const start = $("#serverStartBtn");
   const stop = $("#serverStopBtn");
   const focused = document.activeElement;
-  setText(start, server.starting ? "Starting…" : server.running ? "Apply changes" : "Start Server");
+  setText(start, server.starting ? "Starting…" : server.running ? "Stop" : "Start Server");
   start.disabled = !!server.starting || !set.length || (server.running && !pending) ||
     !!engineReason(set) || !!engineNeed(engineId());
-  stop.hidden = !server.running && !server.starting;
+  stop.hidden = true;
   // Focus must not stay on a button that can no longer be used, nor move from Start
   // to Stop, where a second Enter would stop the server.
   if (focused === start && start.disabled) spareControl().focus();
