@@ -429,11 +429,6 @@ function paintServerCard() {
   // The status region is always in the page, so a screen reader hears its changes.
   setText($("#serverStartWhy"), direct ? "" : reason);
   paintEngine(set);
-  // The panel shows one choice: another choice needs a new look.
-  if (state.confirm && state.confirm.choice !== JSON.stringify(serverChoice(set))) {
-    closeStartConfirm();
-  }
-
   const start = $("#serverStartBtn");
   const stop = $("#serverStopBtn");
   const focused = document.activeElement;

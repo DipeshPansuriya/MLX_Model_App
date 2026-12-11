@@ -222,14 +222,6 @@
 
 .engine-install { margin: 8px 0; }
 .engine-install .btn { margin-right: 8px; }
-.start-confirm {
-  margin-top: 16px; padding: 16px; background: var(--panel); border: 1px solid var(--line);
-  border-radius: 12px;
-}
-.start-confirm .settings-grid { margin-top: 8px; }
-.start-confirm .check { margin-top: 12px; }
-.start-confirm .server-row { margin-top: 16px; }
-.start-confirm[hidden] { display: none; }
 
 /* Tool cards: icon, title, text, Copy setup. */
 .tool-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 12px 0; }

@@ -135,12 +135,7 @@ function wire() {
   $("#view-server").addEventListener("click", secondClick, true);
   $("#view-server").addEventListener("mousedown", secondClick, true);
 
-  $("#serverStartBtn").addEventListener("click", openStartConfirm);
-  $("#confirmStartBtn").addEventListener("click", confirmStart);
-  $("#confirmCancelBtn").addEventListener("click", () => {
-    closeStartConfirm();
-    $("#serverStartBtn").focus();
-  });
+  $("#serverStartBtn").addEventListener("click", startFromCard);
   $("#serverStopBtn").addEventListener("click", stopServer);
   const dismissNotice = async () => {
     try { await api("/api/server/notice/clear", { method: "POST", body: "{}" }); refreshState(); }

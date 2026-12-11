@@ -304,13 +304,6 @@ function paintEngine(set) {
   $("#engineAnthropic").checked = anthropicWanted();
   showLine("#engineWhy", engineNeed(engineId()) ? "" : engineReason(set));
   paintInstall("server", engineId());
-  const missing = engine?.missing || [];
-  const box = $("#engineMissing");
-  if (box.hidden && missing.length) box.open = true;
-  box.hidden = !missing.length;
-  setText($("#engineMissingTitle"), `Not available with this engine (${missing.length})`);
-  setHTML($("#engineMissingList"), missing.map(([what, why]) =>
-    `<li>${esc(what)}: ${esc(why)}</li>`).join(""));
   paintClientSettings(engine);
 }
 
@@ -592,7 +585,7 @@ function pressSideServer() {
     return stopServer();
   }
   showView("server");
-  if (serverSet().length) return openStartConfirm();
+  if (serverSet().length) return startFromCard();
 }
 
 function wireServerCard() {

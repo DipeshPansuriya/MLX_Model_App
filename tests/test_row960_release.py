@@ -145,39 +145,6 @@ return box();
         )
         assert out is False
 
-    def test_the_confirm_panel_follows_the_engine(self, tmp_path):
-        out = run(
-            tmp_path,
-            CONFIRM
-            + ACTIONS
-            + """
-draw();
-return openStartConfirm().then(() => {
-  const mlxBox = el("#confirmBackground").checked;
-  pick("optiq");
-  return openStartConfirm().then(() => [mlxBox, el("#confirmBackground").checked]);
-});
-""",
-        )
-        assert out == [False, True]
-
-    def test_a_choice_made_in_the_panel_stays_with_its_engine(self, tmp_path):
-        out = run(
-            tmp_path,
-            CONFIRM
-            + ACTIONS
-            + """
-draw();
-return openStartConfirm().then(() => {
-  el("#confirmBackground").checked = true;
-  return confirmStart().then(() => { pick("optiq"); pick("mlx");
-    return [box(), sent.at(-1)[1].background]; });
-});
-""",
-        )
-        assert out == [True, True]
-
-
 @needs_node
 class TestRestart:
     def test_restart_uses_the_mode_of_the_engine_that_ran(self, tmp_path):
@@ -210,25 +177,9 @@ return [...seen, el("#mlxOpenWarn").hidden, el("#mlxModelHint").hidden];
         )
         assert out == [False, False, True, True]
 
-    def test_the_note_under_a_blocked_cache_setting_is_a_sentence(self, tmp_path):
-        out = run(
-            tmp_path,
-            CONFIRM
-            + """
-const settingsOnly = globalThis.fetch;
-globalThis.fetch = (url, init) => url.startsWith("/api/config")
-  ? reply({ settings, performance: { blocked: { save_memory: "it keeps a window" } } })
-  : settingsOnly(url, init);
-draw();
-return openStartConfirm().then(() => el("#confirm-kv_bits-note").textContent);
-""",
-        )
-        assert out == "Not available for this model: it keeps a window."
-
-
 class TestPageWords:
-    def test_both_background_notes_say_the_mlx_server_is_open(self):
-        assert PAGE.count(WARNING) == 2
+    def test_the_background_note_says_the_mlx_server_is_open(self):
+        assert PAGE.count(WARNING) == 1
 
     def test_the_connect_warning_says_open_and_how_to_end_it(self):
         words = PAGE.split('id="mlxOpenWarn"')[1].split("</p>")[0]

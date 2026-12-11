@@ -43,14 +43,14 @@ class TestEngines:
             render(snap({ server }));
             const text = (id) => document.querySelector(id).textContent;
             return [serverChoice(["org/a"]), text("#claudeSettings"), text("#openaiSettings"),
-              text("#engineMissingTitle"), document.querySelector("#copyKey").hidden];
+              document.querySelector("#copyKey").hidden];
             """,
         )
         assert out[0] == {"repo": "org/a", "engine": "optiq", "anthropic": True}
         assert "ANTHROPIC_BASE_URL=http://127.0.0.1:8080\n" in out[1]
         assert "default_model" in out[1] and "localhost" not in out[1] + out[2]
         assert "sk-optiq-" not in out[1] + out[2]
-        assert "(1)" in out[3] and out[4] is True
+        assert out[3] is True
 
     def test_another_engine_waits_for_apply_and_a_ready_one_offers_the_key(self, tmp_path):
         out = run(

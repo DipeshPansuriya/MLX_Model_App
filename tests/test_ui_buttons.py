@@ -213,12 +213,10 @@ class TestToolbarButtons:
     @pytest.mark.parametrize("background", [True, False])
     def test_server_start_sends_model_and_mode(self, tmp_path, button, background):
         flag = "true" if background else "false"
-        # Start shows the check panel first; Restart does not.
-        confirm = " await click('#confirmStartBtn');" if button == "#serverStartBtn" else ""
         out = go(
             tmp_path,
             f"state.serverDraft = ['org/x']; el('#serverBackground').checked = {flag};"
-            f" await click('{button}');{confirm} return posts();",
+            f" await click('{button}'); return posts();",
         )
         assert out == [["/api/server/start", {"repo": "org/x", "background": background}]]
 

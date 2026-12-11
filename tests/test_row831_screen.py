@@ -84,7 +84,7 @@ const drop = async (repo) => {
   removers().find((b) => b.dataset.remove === repo).listeners.click(); await tick(); };
 const listed = () => removers().map((b) => b.dataset.remove);
 const press = async (id) => { await $(id).listeners.click();
-  if (id === "#serverStartBtn") await $("#confirmStartBtn").listeners.click(); await tick(); };
+  if (id === "#serverStartBtn") await tick(); };
 const main = () => [$("#serverStartBtn").textContent, $("#serverStartBtn").disabled];
 const why = () => text("#serverWhy");
 const focused = () =>
@@ -293,7 +293,7 @@ def test_the_apply_notice_can_be_dismissed(tmp_path):
     out = screen(
         tmp_path,
         "await show(loaded({ apply_notice: 'x' })); await press('#serverApplyDismiss');"
-        " await show(loaded()); return [sent('/api/server/notice/clear').length,"
+        " await tick(); await show(loaded()); return [sent('/api/server/notice/clear').length,"
         " $('#serverApplyNotice').hidden];",
     )
     assert out == [1, True]
@@ -416,8 +416,7 @@ const held = []; const answer = respond;
 const hold = (wanted) => { respond = (path, opts) => path === wanted
   ? new Promise((done) => held.push(() => done(answer(path, opts)))) : answer(path, opts); };
 const release = async () => { respond = answer; held.splice(0).forEach((f) => f()); await tick(); };
-const click = async () => { await $("#serverStartBtn").listeners.click();
-  $("#confirmStartBtn").listeners.click(); };
+const click = async () => { $("#serverStartBtn").listeners.click(); };
 const starts = () => sent("/api/server/start").length;
 """
 
