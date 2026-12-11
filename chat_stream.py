@@ -335,6 +335,7 @@ def _stream_chat(
     running_engine_fn,
     server_port_fn,
     key_file_fn,
+    app_module=None,
 ):
     """Ask the running API server, yielding ``(event, data)`` for the browser."""
     if system.strip():
@@ -399,7 +400,7 @@ def _stream_chat(
                 "repo": repo,
                 "stats": _reply_stats(data["usage"], asked, first, ended, mode),
             }
-            feature_routes.record_chat_speed(sys.modules["app"], done, *served)
+            feature_routes.record_chat_speed(app_module or sys.modules.get("app"), done, *served)
             yield ("done", done)
             return
     finally:
@@ -422,6 +423,7 @@ def stream_chat(
     running_engine_fn,
     server_port_fn,
     key_file_fn,
+    app_module=None,
 ):
     """``_stream_chat``, with the request written in this app's request log."""
     shown = [{"role": "system", "content": system}, *messages] if system.strip() else messages
@@ -442,6 +444,7 @@ def stream_chat(
             running_engine_fn=running_engine_fn,
             server_port_fn=server_port_fn,
             key_file_fn=key_file_fn,
+            app_module=app_module,
         ):
             if event == "token" and len(reply) < request_log.REQUEST_TEXT_MAX:
                 reply.append(data)

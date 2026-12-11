@@ -1213,6 +1213,7 @@ def _stream_chat(repo, messages, stop, system="", own=None, track=None):
         running_engine_fn=_running_engine,
         server_port_fn=_server_port,
         key_file_fn=_key_file,
+        app_module=sys.modules[__name__],
     )
 
 
@@ -1225,6 +1226,7 @@ def stream_chat(repo, messages, stop, system="", own=None):
         running_engine_fn=_running_engine,
         server_port_fn=_server_port,
         key_file_fn=_key_file,
+        app_module=sys.modules[__name__],
     )
 
 
