@@ -66,7 +66,8 @@ PY
 
 # Python files that ship inside the app; every source check covers all of them.
 SOURCES=(app.py model_info.py mlx_loadtest.py optiq_engine.py engine_runtime.py engines.py login_agent.py
-         chat_store.py projects.py hub_catalog.py live_stats.py tool_null_text.py loadtest_compare.py engine_plan.py update_check.py catalog_routes.py project_routes.py feature_routes.py settings_routes.py model_import.py)
+         chat_store.py chat_stream.py projects.py hub_catalog.py live_stats.py tool_null_text.py loadtest_compare.py loadtest_manager.py engine_plan.py update_check.py catalog_routes.py project_routes.py feature_routes.py settings_routes.py model_import.py
+         config.py logging_utils.py model_scanner.py request_log.py)
 
 # ── SA-01 static patterns ────────────────────────────────────────────────────
 section "SA-01  Dangerous code patterns"
