@@ -55,6 +55,7 @@ import loadtest_compare  # noqa: E402
 import login_agent  # noqa: E402
 import model_import  # noqa: E402
 import model_info  # noqa: E402
+import model_scanner  # noqa: E402
 import project_routes  # noqa: E402
 import settings_routes  # noqa: E402
 
@@ -548,148 +549,25 @@ def hardware() -> dict:
     return dict(_probe_hardware())
 
 
-# Written into a model folder while this app downloads it; lists the expected files.
-DOWNLOAD_MARKER = ".mlx_studio_download.json"
-WEIGHT_SUFFIXES = (".safetensors", ".npz", ".gguf", ".bin")
-# The files mlx_lm reads; a model without the others (README and so on) still runs.
-RUNTIME_PATTERNS = (
-    "*.json",
-    "model*.safetensors",
-    "*.txt",
-    "*.jinja",
-    "*.tiktoken",
-    "tokenizer.model",
+# Model scanning logic now lives in model_scanner.py
+# Import wrappers for backward compatibility
+from model_scanner import (  # noqa: F401
+    DOWNLOAD_MARKER,
+    MODEL_SCAN_TTL,
+    RUNTIME_PATTERNS,
+    WEIGHT_SUFFIXES,
+    _complete_models,
+    _model_cache,
+    _model_cache_lock,
+    _model_complete,
+    _model_stamp,
+    _scan_model,
+    _snapshot_complete,
+    _hub_reports_incomplete,
+    human_size,
+    installed_models,
+    invalidate_models,
 )
-# Re-walk even an unchanged-looking model after this long (a growing partial file
-# changes no directory timestamp).
-MODEL_SCAN_TTL = 30.0
-_model_cache: dict[str, tuple[tuple, float, dict]] = {}
-_model_cache_lock = threading.Lock()
-
-
-def invalidate_models() -> None:
-    with _model_cache_lock:
-        _model_cache.clear()
-
-
-def _model_stamp(entry: Path) -> tuple:
-    """Directory timestamps that move when files are added, removed or renamed."""
-    paths = [entry, entry / "blobs", entry / "refs", entry / "snapshots"]
-    with contextlib.suppress(OSError):
-        paths += sorted((entry / "snapshots").iterdir())
-    stamp = []
-    for path in paths:
-        with contextlib.suppress(OSError):
-            stamp.append((path.name, path.stat().st_mtime_ns))
-    return tuple(stamp)
-
-
-def _snapshot_complete(snapshot: Path) -> bool:
-    """Weights present, including every shard that an index or file name announces."""
-    names = {p.relative_to(snapshot).as_posix() for p in snapshot.rglob("*") if p.is_file()}
-    if not any(name.endswith(WEIGHT_SUFFIXES) for name in names):
-        return False
-    for name in names:
-        if name.endswith(".safetensors.index.json"):
-            try:
-                shards = set(
-                    json.loads((snapshot / name).read_text("utf-8"))["weight_map"].values()
-                )
-            except (OSError, ValueError, KeyError, TypeError, AttributeError):
-                return False
-            if not shards <= names:
-                return False
-        shard = re.fullmatch(r"(.*)-\d{5}-of-(\d{5})(\.\w+)", name)
-        if shard:
-            stem, total, suffix = shard.groups()
-            if any(
-                f"{stem}-{i:05d}-of-{total}{suffix}" not in names for i in range(1, int(total) + 1)
-            ):
-                return False
-    return True
-
-
-def _hub_reports_incomplete(repo: str) -> bool:
-    """Ask the hub library, offline, whether its cached file listing has gaps."""
-    try:
-        from huggingface_hub import snapshot_download
-
-        snapshot_download(
-            repo,
-            cache_dir=str(CACHE_DIR),
-            local_files_only=True,
-            allow_patterns=list(RUNTIME_PATTERNS),
-        )
-    except Exception as exc:
-        # Anything else (not installed, no refs) says nothing about completeness.
-        return type(exc).__name__ == "IncompleteSnapshotError"
-    return False
-
-
-def _model_complete(entry: Path, repo: str) -> bool:
-    snapshots = entry / "snapshots"
-    try:
-        commit = (entry / "refs" / "main").read_text("utf-8").strip()
-    except OSError:
-        commit = ""
-    marker = entry / DOWNLOAD_MARKER
-    if marker.is_file():
-        try:
-            wanted = json.loads(marker.read_text("utf-8"))
-            revision = wanted.get("revision") or commit
-            files = wanted["files"]
-            needed = [n for n in files if any(fnmatch.fnmatch(n, p) for p in RUNTIME_PATTERNS)]
-            if not any(n.endswith(WEIGHT_SUFFIXES) for n in needed):
-                needed = files  # a layout these patterns do not describe
-            if all((snapshots / revision / name).is_file() for name in needed):
-                return True
-            if not commit or commit == revision:
-                return False
-            # Another tool has since fetched a newer revision: judge that one.
-            newer = snapshots / commit
-            return (
-                ("config.json" not in files or (newer / "config.json").is_file())
-                and newer.is_dir()
-                and _snapshot_complete(newer)
-                and not _hub_reports_incomplete(repo)
-            )
-        except (OSError, ValueError, KeyError, TypeError, AttributeError):
-            return False
-    if any((entry / "blobs").glob("*.incomplete")):
-        return False
-    if commit and (snapshots / commit).is_dir():
-        candidates = [snapshots / commit]
-    else:
-        candidates = [p for p in snapshots.glob("*") if p.is_dir()]
-    return any(map(_snapshot_complete, candidates)) and not _hub_reports_incomplete(repo)
-
-
-def _scan_model(entry: Path) -> dict:
-    parts = entry.name.split("--")
-    repo = f"{parts[1]}/{'--'.join(parts[2:])}"
-    # Snapshot files are symlinks into ../blobs; follow them and de-duplicate
-    # by inode so shared blobs are not counted twice.
-    seen: set[tuple[int, int]] = set()
-    size = 0
-    for f in entry.rglob("*"):
-        try:
-            st = f.stat()  # follows symlinks
-        except OSError:
-            continue
-        if not f.is_file():
-            continue
-        key = (st.st_dev, st.st_ino)
-        if key in seen:
-            continue
-        seen.add(key)
-        size += st.st_size
-    return {
-        "repo": repo,
-        "path": str(entry),
-        "size": size,
-        "size_h": human_size(size),
-        "complete": _model_complete(entry, repo),
-    }
 
 
 def _disk_space() -> dict:
@@ -724,11 +602,6 @@ def installed_models() -> list[dict]:
         models.append(dict(model))
     models.sort(key=lambda m: m["repo"])
     return models
-
-
-def _complete_models() -> set[str]:
-    """Installed models whose files are all there."""
-    return {m["repo"] for m in installed_models() if m["complete"]}
 
 
 # Bytes per stored value. In a quantised MLX model "U32" holds the packed weights
