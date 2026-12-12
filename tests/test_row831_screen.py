@@ -170,7 +170,9 @@ def test_add_opens_the_searchable_picker_and_escape_closes_it(tmp_path):
         " focused()]];",
     )
     assert out[0] == [False, False, "true", "#serverModelSelectSearch"]
-    assert out[1] == [True, "false", "#serverAddBtn"]
+    # Escape goes back to the line that reopened the picker: the Add button is
+    # inside the closed disclosure, so it cannot take focus.
+    assert out[1] == [True, "false", "#serverAddDetails summary"]
 
 
 @needs_node
@@ -195,7 +197,9 @@ def test_focus_and_announcement_follow_add_and_remove(tmp_path):
         " await drop('org/a'); note(); return seen;",
     )
     # The card is full after the one model, so focus goes to that model's remove button.
-    assert out == [["org/a", "Added a.", True], ["#serverAddBtn", "Removed a.", True]]
+    # With no model left the Add button is inside the closed disclosure, so focus
+    # goes to its summary, which is always on screen.
+    assert out == [["org/a", "Added a.", True], ["#serverAddDetails summary", "Removed a.", True]]
 
 
 @needs_node
@@ -402,10 +406,10 @@ def test_focus_leaves_a_button_that_can_no_longer_be_used(tmp_path):
         " return [up, stopped, chosen];",
     )
     # Running: usable (Stop), focus stays. Stopped with no model: off, focus leaves
-    # the button for one that stays (the Add model button). Stopped with a model
-    # chosen: usable again.
+    # the button for the summary of the closed Add model disclosure. Stopped with a
+    # model chosen: usable again.
     assert out[0] == [False, "#serverStartBtn"]
-    assert out[1] == [True, "#serverAddBtn"]
+    assert out[1] == [True, "#serverAddDetails summary"]
     assert out[2] is False
 
 

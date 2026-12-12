@@ -18,9 +18,19 @@ function wire() {
   }
   createPicker("#serverModelSelect", {
     onLeave(escaped) {
-      showAddPicker(false);
-      if (escaped) $("#serverAddBtn").focus();
+      // Leaving the search closes the picker, not the disclosure that holds the
+      // button, so what was typed is not lost; Escape goes back to the summary.
+      $("#serverAddPicker").hidden = true;
+      $("#serverAddBtn").setAttribute("aria-expanded", "false");
+      if (escaped) $("#serverAddDetails").querySelector("summary").focus();
     },
+  });
+  // One click: the disclosure's own line opens the picker and puts the caret in it.
+  $("#serverAddDetails").querySelector("summary").addEventListener("click", (event) => {
+    event.preventDefault();
+    showAddPicker(true);
+    $("#serverModelSelectSearch").focus();
+    pickers["#serverModelSelect"].open();
   });
 
   wireModelPill();
@@ -81,6 +91,8 @@ function wire() {
 
   $("#serverModelSelect").addEventListener("change", addServerModel);
   $("#serverAddBtn").addEventListener("click", () => {
+    // The button is its own way in, so the summary must not stand in front of it.
+    if ($("#serverAddDetails")) $("#serverAddDetails").open = true;
     showAddPicker(true);
     $("#serverModelSelectSearch").focus();
     pickers["#serverModelSelect"].open();
@@ -213,5 +225,13 @@ function wire() {
   if (!API_TOKEN) return toast("This page has no session. Open MLX Studio from its app icon.", true);
   await refreshState();
   loadCatalog();
-  state.pollTimer = setInterval(refreshState, 2000);
+  // None runs while a reply streams (a snapshot costs a model-folder scan and
+  // competes with the model); refreshState itself keeps one request in flight.
+  const poll = async () => {
+    if (state.streaming) return;
+    await refreshState();
+  };
+  // The state the sidebar draws is only read while no reply streams; the interval
+  // itself stays, so the poll resumes by itself once the reply is over.
+  state.pollTimer = setInterval(poll, 4000);
 })();

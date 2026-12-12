@@ -491,6 +491,7 @@
             <button class="btn btn-mini btn-ghost" id="serverApplyDismiss">Dismiss</button>
           </div>
         </div>
+        <h2 class="section-head">Overview</h2>
         <div class="panel server-card" id="serverCard" role="group" aria-labelledby="serverModelsTitle">
           <div class="panel-head">
             <span id="serverModelsTitle">Model</span>
@@ -512,6 +513,9 @@
         </div>
           <ul class="model-list" id="serverModelList" aria-labelledby="serverModelsTitle"></ul>
           <p class="hint" id="serverModelEmpty">No model chosen.</p>
+          <!-- Only when another model is wanted: the first choice is made for you. -->
+          <details class="add-model" id="serverAddDetails">
+          <summary class="hint">Choose a different model</summary>
           <div class="server-row">
             <button class="btn" type="button" id="serverAddBtn" aria-expanded="false" aria-controls="serverAddPicker" aria-describedby="serverAddWhy">+ Add model</button>
             <span class="hint" id="serverAddWhy"></span>
@@ -526,11 +530,11 @@
             <ul class="picker-list" id="serverModelSelectList" role="listbox" aria-label="Models to add" hidden></ul>
             <div class="sr-only" id="serverModelSelectStatus" role="status"></div>
           </div>
+          </details>
           <div class="sr-only" id="serverSetStatus" role="status"></div>
           <!-- The status region below says the same words to a screen reader. -->
           <p class="server-why" id="serverWhy" aria-hidden="true" hidden></p>
           <div class="sr-only" id="serverStartWhy" role="status"></div>
-          <p class="hint server-link"><a href="#config">Reply, cache and context settings: open Configuration</a></p>
           <div class="server-row">
             <label class="check">
               <input type="checkbox" id="serverBackground" aria-describedby="serverBackgroundNote" />
@@ -587,6 +591,8 @@
           </div>
           <p class="field-error" id="testError" role="alert"></p>
         </div>
+        <h2 class="section-head">Configuration</h2>
+        <p class="hint section-note">How your coding tool reaches this server, and what the model keeps in memory.</p>
         <div class="panel" id="connectPanel" hidden>
           <div class="panel-head">
             <span>Connect your tool</span>
@@ -638,6 +644,7 @@
           <p class="hint" id="autostartNote"></p>
           <p class="hint" id="autostartLast"></p>
           <p class="field-error" id="autostartProblem" role="alert"></p>
+          <p class="hint server-link"><a href="#config">Reply, cache and context settings: open Configuration</a></p>
         </div>
         <div class="panel">
           <div class="panel-head">

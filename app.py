@@ -13,7 +13,6 @@ No Flask/FastAPI dependency: only stdlib + mlx + huggingface_hub.
 
 from __future__ import annotations
 
-import collections
 import contextlib
 import functools
 import http.client
@@ -55,6 +54,7 @@ import login_agent  # noqa: E402
 import model_import  # noqa: E402
 import model_info  # noqa: E402
 import project_routes  # noqa: E402
+import request_log  # noqa: E402
 import settings_routes  # noqa: E402
 from model_scanner import (  # noqa: E402, F401
     DOWNLOAD_MARKER,
@@ -71,6 +71,22 @@ from model_scanner import (  # noqa: E402, F401
     human_size,
     invalidate_models,
 )
+from request_log import (  # noqa: E402, F401
+    REQUEST_LOG,
+    REQUEST_LOG_MAX,
+    REQUEST_TEXT_MAX,
+    request_begin,
+    request_clear,
+    request_detail,
+    request_end,
+    request_forget_text,
+    request_list,
+    request_tiles,
+)
+
+# One request log: the /api/requests endpoints and the chat stream share it.
+# The text-kept switch lives here (Save history), so the module asks this lambda.
+request_log._set_text_kept_function(lambda: ui_settings()["save_history"] == "on")
 
 APP_NAME = "MLX Studio"
 APP_VERSION = "2.0.14"
@@ -500,16 +516,23 @@ def run_cmd(cmd: list[str], timeout: int | None = None) -> tuple[bool, str]:
         return False, str(exc)
 
 
+_PKG_VERSIONS: dict[str, str | None] = {}
+
+
 def pkg_version(name: str) -> str | None:
+    """The installed version of ``name``; read once, as it cannot change while running."""
+    if name in _PKG_VERSIONS:
+        return _PKG_VERSIONS[name]
     try:
         from importlib.metadata import PackageNotFoundError, version
 
-        return version(name)
+        _PKG_VERSIONS[name] = version(name)
     except PackageNotFoundError:  # not installed: the normal answer
-        return None
+        _PKG_VERSIONS[name] = None
     except Exception as exc:
         log_app("warning", "package version lookup failed", package=name, error=type(exc).__name__)
         return None
+    return _PKG_VERSIONS[name]
 
 
 def latest_pypi_version(package: str) -> str | None:
@@ -912,6 +935,27 @@ def model_catalog() -> list[dict]:
 # --------------------------------------------------------------------------- #
 # Application state
 # --------------------------------------------------------------------------- #
+# Keyed by what can change between polls; nothing else is put in the key.
+_NOW_CACHE: dict = {}
+NOW_TTL_S = 1.0
+
+
+def _cached_now(key, compute):
+    """``compute()``, reused for a second when ``key`` is the same: the dashboard
+    polls every few seconds and most of it cannot change that fast."""
+    hit = _NOW_CACHE.get(key)
+    if hit and time.monotonic() - hit[1] < NOW_TTL_S:
+        return hit[2]
+    value = compute()
+    _NOW_CACHE[key] = (key, time.monotonic(), value)
+    return value
+
+
+def _forget_models_now() -> None:
+    """A model appeared or went: the snapshot must not show the old list for a second."""
+    _NOW_CACHE.pop("models", None)
+
+
 class State:
     def __init__(self) -> None:
         self.lock = threading.Lock()
@@ -1015,7 +1059,9 @@ class State:
     def snapshot(self) -> dict:
         hw = hardware()
         aliases = model_aliases()
-        models = [{**m, "alias": aliases.get(m["repo"])} for m in installed_models()]
+        models = [
+            {**m, "alias": aliases.get(m["repo"])} for m in _cached_now("models", installed_models)
+        ]
         mlx_v = pkg_version("mlx")
         mlx_lm_v = pkg_version("mlx-lm")
         hf_v = pkg_version("huggingface-hub")
@@ -1031,7 +1077,7 @@ class State:
                 "release": self.app_release,
             },
             "hardware": hw,
-            "disk": _disk_space(),
+            "disk": _cached_now("disk", _disk_space),
             "python": platform.python_version(),
             "versions": {
                 "mlx": mlx_v,
@@ -1238,146 +1284,6 @@ def stream_chat(repo, messages, stop, system="", own=None):
 
 
 # --------------------------------------------------------------------------- #
-# The request log: this app's own requests to its API server, in memory only
-# --------------------------------------------------------------------------- #
-REQUEST_LOG_MAX = 200
-REQUEST_TEXT_MAX = 20_000
-REQUEST_LOG: collections.deque = collections.deque(maxlen=REQUEST_LOG_MAX)
-REQUEST_LOCK = threading.Lock()
-REQUEST_TOTALS: dict = {}
-
-
-def _request_reset_totals() -> None:
-    REQUEST_TOTALS.update(
-        in_flight=0, requests=0, completed=0, errors=0, latency=[0.0, 0], speed=[0.0, 0]
-    )
-
-
-_request_reset_totals()
-
-
-def _text_kept() -> bool:
-    return ui_settings()["save_history"] == "on"
-
-
-def _clip(text: str) -> str:
-    return text if len(text) <= REQUEST_TEXT_MAX else "…" + text[-REQUEST_TEXT_MAX:]
-
-
-def request_begin(kind: str, repo: str, engine: str, messages: list[dict]) -> int:
-    """Open a row for a request just sent; returns its id."""
-    prompt = "\n\n".join(f"[{m.get('role')}] {m.get('content')}" for m in messages)
-    with REQUEST_LOCK:
-        REQUEST_TOTALS["requests"] += 1
-        REQUEST_TOTALS["in_flight"] += 1
-        rid = REQUEST_TOTALS["requests"]
-        REQUEST_LOG.append(
-            {
-                "id": rid,
-                "kind": kind,
-                "at": datetime.now().strftime("%H:%M:%S"),
-                "model": repo,
-                "engine": engine,
-                "status": "running",
-                "_prompt": _clip(prompt) if _text_kept() else "",
-                "_reply": "",
-            }
-        )
-    return rid
-
-
-def request_end(rid: int, status: str, text=None, **fields) -> None:
-    """Close the row. Only the first ending counts; later calls change nothing."""
-    with REQUEST_LOCK:
-        row = next((r for r in REQUEST_LOG if r["id"] == rid), None)
-        if row is None or row["status"] != "running":
-            return
-        row.update(fields, status=status)
-        if text and _text_kept():
-            row["_reply"] = _clip(text[0])
-        totals = REQUEST_TOTALS
-        totals["in_flight"] -= 1
-        totals["errors" if status == "error" else "completed"] += 1
-        if status != "error" and fields.get("elapsed_s") is not None:
-            totals["latency"][0] += fields["elapsed_s"]
-            totals["latency"][1] += 1
-        if status != "error" and fields.get("tps"):
-            totals["speed"][0] += fields["tps"]
-            totals["speed"][1] += 1
-
-
-def _request_fields(done: dict, track: dict) -> dict:
-    """The figures of an answered reply, from the done event and the server's usage."""
-    stats, usage = done.get("stats") or {}, track.get("usage") or {}
-    cached = (usage.get("prompt_tokens_details") or {}).get("cached_tokens")
-    return {
-        "first_s": stats.get("first_s"),
-        "elapsed_s": done.get("elapsed"),
-        "prompt_tokens": stats.get("prompt_tokens"),
-        "reply_tokens": stats.get("reply_tokens") or done.get("tokens"),
-        "cached_tokens": cached if type(cached) is int and cached >= 0 else None,
-        "tps": done.get("tps") or None,
-        "stop_reason": track.get("finish"),
-        "mode": stats.get("mode"),
-    }
-
-
-def request_tiles() -> dict:
-    with REQUEST_LOCK:
-        t = REQUEST_TOTALS
-        mean = lambda pair: round(pair[0] / pair[1], 2) if pair[1] else None  # noqa: E731
-        return {
-            "in_flight": t["in_flight"],
-            "requests": t["requests"],
-            "completed": t["completed"],
-            "errors": t["errors"],
-            "avg_latency_s": mean(t["latency"]),
-            "tokens_per_s": mean(t["speed"]),
-        }
-
-
-def _request_row(row: dict, text: bool = False) -> dict:
-    out = {k: v for k, v in row.items() if not k.startswith("_")}
-    if text:
-        kept = _text_kept()
-        out.update(
-            prompt=row["_prompt"] if kept else "",
-            reply=row["_reply"] if kept else "",
-            text_kept=kept,
-        )
-    return out
-
-
-def request_list() -> list[dict]:
-    """The newest request first, without the prompt and reply text."""
-    with REQUEST_LOCK:
-        return [_request_row(row) for row in reversed(REQUEST_LOG)]
-
-
-def request_detail(ident) -> tuple[int, dict]:
-    if not (isinstance(ident, str) and ident.isdigit() and len(ident) < 10):
-        return 400, {"error": "id must be a number"}
-    with REQUEST_LOCK:
-        row = next((r for r in REQUEST_LOG if r["id"] == int(ident)), None)
-        if row is None:
-            return 404, {"error": "That request is no longer in the list."}
-        return 200, _request_row(row, text=True)
-
-
-def request_forget_text() -> None:
-    """Drop every prompt and reply held: Save history was switched off."""
-    with REQUEST_LOCK:
-        for row in REQUEST_LOG:
-            row["_prompt"] = row["_reply"] = ""
-
-
-def request_clear() -> None:
-    with REQUEST_LOCK:
-        REQUEST_LOG.clear()
-        _request_reset_totals()
-
-
-# --------------------------------------------------------------------------- #
 # Background workers
 # --------------------------------------------------------------------------- #
 class DownloadCancelled(Exception):
@@ -1552,6 +1458,7 @@ def worker_download(repo: str) -> None:
             log_app("error", "download failed", repo=repo, error=str(exc)[:500])
     finally:
         invalidate_models()
+        _forget_models_now()
 
 
 def install_specs() -> list[str]:
@@ -1569,6 +1476,8 @@ def worker_install(kind: str) -> None:
         feature_routes.pip_install(sys.modules[__name__], kind, STATE.install["lines"])
     finally:
         STATE.install["running"] = False
+        # An install changes what is installed: the versions read so far are old.
+        _PKG_VERSIONS.clear()
     worker_check_versions()
 
 
@@ -1578,6 +1487,7 @@ def worker_engine_install(engine: engines.Engine) -> None:
         feature_routes.engine_install(sys.modules[__name__], engine, STATE.install["lines"])
     finally:
         STATE.install["running"] = False
+        _PKG_VERSIONS.clear()
 
 
 def _engine_change(action: str, body: dict) -> tuple[int, dict]:
@@ -2459,6 +2369,7 @@ def import_local_model(body: dict) -> tuple[int, dict]:
         return 500, {"error": f"could not import: {exc.strerror}"}
     finally:
         invalidate_models()
+        _forget_models_now()
     log_activity("import", repo, "success", "imported from a local folder")
     return 200, {"ok": True, "repo": repo}
 
@@ -4531,6 +4442,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"ok": True})
         finally:
             invalidate_models()
+            _forget_models_now()
             with STATE.lock:
                 STATE.deleting.discard(repo)
 

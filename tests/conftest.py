@@ -40,6 +40,27 @@ def reserved_ports():
     assert portguard.VIOLATIONS[before:] == []
 
 
+@pytest.fixture(autouse=True)
+def fresh_listener_cache():
+    """The listeners() cache is per port and TTL'd; clear it so one test's mock
+    answer is never read by the next test on the same port."""
+    import engine_runtime
+
+    engine_runtime.clear_listener_cache()
+    yield
+    engine_runtime.clear_listener_cache()
+
+
+@pytest.fixture(autouse=True)
+def fresh_request_log():
+    """app.py is imported anew per test, request_log is not: empty it."""
+    import request_log
+
+    request_log.request_clear()
+    yield
+    request_log.request_clear()
+
+
 def _nobody_on_the_server_port(runtime, monkeypatch):
     """A start checks port 8080: tests see it free and never look at the real one."""
     for name, free in (("listeners", set()), ("answers", False)):

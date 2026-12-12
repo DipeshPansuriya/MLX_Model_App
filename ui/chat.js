@@ -438,6 +438,29 @@ function paintReply(el, { thinking, answer }) {
   renderMarkdown(el.querySelector(".msg-body"), answer);
 }
 
+// Drawn during a reply at most this often. Tokens arrive several times a frame on
+// a fast local model, and each draw re-parses the markdown of the whole reply.
+const STREAM_PAINT_MS = 50;
+
+// The reply as it arrives: the last draw is kept, so the end of the stream shows
+// everything. Painted in step with the events, not from a later callback.
+function paintStream(el, parts, last = false) {
+  el._parts = parts;
+  const now = Date.now();
+  // `_paintedAt` unset is the first token of the reply: always drawn.
+  if (!last && el._paintedAt !== undefined && now - el._paintedAt < STREAM_PAINT_MS) return;
+  el._paintedAt = now;
+  paintReply(el, parts);
+}
+
+// Whatever arrived after the last draw of the stream. Nothing once the reply has
+// been settled: that text is the turn as it was saved, and must not be undone by
+// the last token that reached the screen.
+function paintStreamEnd(el) {
+  if (el._parts) paintReply(el, el._parts);
+  el._parts = null;
+}
+
 function replyNote(el, text) {
   const note = el.querySelector(".msg-note");
   note.hidden = !text;
@@ -557,6 +580,7 @@ async function sendMessage(given) {
       parts.thinking = "";
     }
     paintReply(assistantEl, parts);
+    assistantEl._parts = null;
     return { answer: parts.answer, alone: !!alone };
   };
   const fail = (message) => {
@@ -601,7 +625,7 @@ async function sendMessage(given) {
       if (ev === "token" || ev === "reasoning") {
         if (ev === "token") content += data;
         else reasoning += data;
-        paintReply(assistantEl, splitReply(reasoning, content));
+        paintStream(assistantEl, splitReply(reasoning, content));
         scrollChat();
       } else if (ev === "done") {
         ended = true;
@@ -647,6 +671,7 @@ async function sendMessage(given) {
   } catch (err) {
     fail(err.message);
   } finally {
+    paintStreamEnd(assistantEl);
     // A turn without a reply would break role alternation on every later send.
     const at = state.messages.indexOf(turn);
     if (!replied && at !== -1) state.messages.splice(at, 1);

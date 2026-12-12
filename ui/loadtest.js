@@ -447,5 +447,9 @@ function paintServerCard() {
 function showAddPicker(show) {
   $("#serverAddPicker").hidden = !show;
   $("#serverAddBtn").setAttribute("aria-expanded", String(show));
+  // The picker lives inside "Choose a different model": it must be open for the
+  // picker to be seen, and follows it closed, so the card reads the same either way.
+  const details = $("#serverAddDetails");
+  if (details) details.open = !!show;
 }
 
