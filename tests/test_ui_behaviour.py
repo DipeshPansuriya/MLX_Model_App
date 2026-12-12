@@ -323,4 +323,4 @@ class TestSessionToken:
             storage={"mlx-token": TOKEN},
             answered=True,
         )
-        assert out == [2000]
+        assert out == [4000]

@@ -500,16 +500,23 @@ def run_cmd(cmd: list[str], timeout: int | None = None) -> tuple[bool, str]:
         return False, str(exc)
 
 
+_PKG_VERSIONS: dict[str, str | None] = {}
+
+
 def pkg_version(name: str) -> str | None:
+    """The installed version of ``name``; read once, as it cannot change while running."""
+    if name in _PKG_VERSIONS:
+        return _PKG_VERSIONS[name]
     try:
         from importlib.metadata import PackageNotFoundError, version
 
-        return version(name)
+        _PKG_VERSIONS[name] = version(name)
     except PackageNotFoundError:  # not installed: the normal answer
-        return None
+        _PKG_VERSIONS[name] = None
     except Exception as exc:
         log_app("warning", "package version lookup failed", package=name, error=type(exc).__name__)
         return None
+    return _PKG_VERSIONS[name]
 
 
 def latest_pypi_version(package: str) -> str | None:
@@ -912,6 +919,27 @@ def model_catalog() -> list[dict]:
 # --------------------------------------------------------------------------- #
 # Application state
 # --------------------------------------------------------------------------- #
+# Keyed by what can change between polls; nothing else is put in the key.
+_NOW_CACHE: dict = {}
+NOW_TTL_S = 1.0
+
+
+def _cached_now(key, compute):
+    """``compute()``, reused for a second when ``key`` is the same: the dashboard
+    polls every few seconds and most of it cannot change that fast."""
+    hit = _NOW_CACHE.get(key)
+    if hit and time.monotonic() - hit[1] < NOW_TTL_S:
+        return hit[2]
+    value = compute()
+    _NOW_CACHE[key] = (key, time.monotonic(), value)
+    return value
+
+
+def _forget_models_now() -> None:
+    """A model appeared or went: the snapshot must not show the old list for a second."""
+    _NOW_CACHE.pop("models", None)
+
+
 class State:
     def __init__(self) -> None:
         self.lock = threading.Lock()
@@ -1015,7 +1043,10 @@ class State:
     def snapshot(self) -> dict:
         hw = hardware()
         aliases = model_aliases()
-        models = [{**m, "alias": aliases.get(m["repo"])} for m in installed_models()]
+        models = [
+            {**m, "alias": aliases.get(m["repo"])}
+            for m in _cached_now("models", installed_models)
+        ]
         mlx_v = pkg_version("mlx")
         mlx_lm_v = pkg_version("mlx-lm")
         hf_v = pkg_version("huggingface-hub")
@@ -1031,7 +1062,7 @@ class State:
                 "release": self.app_release,
             },
             "hardware": hw,
-            "disk": _disk_space(),
+            "disk": _cached_now("disk", _disk_space),
             "python": platform.python_version(),
             "versions": {
                 "mlx": mlx_v,
@@ -1552,6 +1583,7 @@ def worker_download(repo: str) -> None:
             log_app("error", "download failed", repo=repo, error=str(exc)[:500])
     finally:
         invalidate_models()
+        _forget_models_now()
 
 
 def install_specs() -> list[str]:
@@ -1569,6 +1601,8 @@ def worker_install(kind: str) -> None:
         feature_routes.pip_install(sys.modules[__name__], kind, STATE.install["lines"])
     finally:
         STATE.install["running"] = False
+        # An install changes what is installed: the versions read so far are old.
+        _PKG_VERSIONS.clear()
     worker_check_versions()
 
 
@@ -1578,6 +1612,7 @@ def worker_engine_install(engine: engines.Engine) -> None:
         feature_routes.engine_install(sys.modules[__name__], engine, STATE.install["lines"])
     finally:
         STATE.install["running"] = False
+        _PKG_VERSIONS.clear()
 
 
 def _engine_change(action: str, body: dict) -> tuple[int, dict]:
@@ -2459,6 +2494,7 @@ def import_local_model(body: dict) -> tuple[int, dict]:
         return 500, {"error": f"could not import: {exc.strerror}"}
     finally:
         invalidate_models()
+        _forget_models_now()
     log_activity("import", repo, "success", "imported from a local folder")
     return 200, {"ok": True, "repo": repo}
 
@@ -4531,6 +4567,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"ok": True})
         finally:
             invalidate_models()
+            _forget_models_now()
             with STATE.lock:
                 STATE.deleting.discard(repo)
 

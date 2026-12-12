@@ -213,5 +213,13 @@ function wire() {
   if (!API_TOKEN) return toast("This page has no session. Open MLX Studio from its app icon.", true);
   await refreshState();
   loadCatalog();
-  state.pollTimer = setInterval(refreshState, 2000);
+  // None runs while a reply streams (a snapshot costs a model-folder scan and
+  // competes with the model); refreshState itself keeps one request in flight.
+  const poll = async () => {
+    if (state.streaming) return;
+    await refreshState();
+  };
+  // The state the sidebar draws is only read while no reply streams; the interval
+  // itself stays, so the poll resumes by itself once the reply is over.
+  state.pollTimer = setInterval(poll, 4000);
 })();
