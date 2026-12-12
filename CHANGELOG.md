@@ -3,10 +3,17 @@
 All notable changes to MLX Studio are documented here.
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.0.14] — 2026-11-28
+## [2.0.14] — 2026-12-12
 
-Not released as the latest version: pre-release build; the latest release, 2.0.13, has none
-of these changes. The update manifest still points at 2.0.13.
+The latest release. Supersedes 2.0.13, which has none of these changes. The update
+manifest (`release/latest.json`) is updated with this release.
+
+```
+pkg  sha256  e0a780c00ab977c327c113bbb30771aab5c8742c141832109e6fec4430860234
+pkg  size    1193017 bytes
+dmg  sha256  e11fde3dbcd28e7771fec443a7e162857fcce0b37c625ff961b7b063c3148b37
+dmg  size    1262583 bytes
+```
 
 ### Read before you use it
 

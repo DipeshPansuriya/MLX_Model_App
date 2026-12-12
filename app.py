@@ -15,18 +15,15 @@ from __future__ import annotations
 
 import collections
 import contextlib
-import fnmatch
 import functools
 import http.client
 import json
 import os
 import platform
-import queue
 import re
 import secrets
 import shutil
 import signal
-import socket
 import socketserver
 import stat
 import subprocess
@@ -38,7 +35,8 @@ import types
 import urllib.parse
 import urllib.request
 import zipfile
-from datetime import datetime
+from datetime import datetime, timezone
+from email.utils import formatdate, parsedate_to_datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -48,15 +46,31 @@ sys.dont_write_bytecode = True
 
 import catalog_routes  # noqa: E402
 import chat_store  # noqa: E402
+import chat_stream  # noqa: E402
 import engine_runtime  # noqa: E402
 import engines  # noqa: E402
 import feature_routes  # noqa: E402
-import loadtest_compare  # noqa: E402
+import loadtest_manager  # noqa: E402
 import login_agent  # noqa: E402
 import model_import  # noqa: E402
 import model_info  # noqa: E402
 import project_routes  # noqa: E402
 import settings_routes  # noqa: E402
+from model_scanner import (  # noqa: E402, F401
+    DOWNLOAD_MARKER,
+    MODEL_SCAN_TTL,
+    RUNTIME_PATTERNS,
+    WEIGHT_SUFFIXES,
+    _hub_reports_incomplete,
+    _model_cache,
+    _model_cache_lock,
+    _model_complete,
+    _model_stamp,
+    _scan_model,
+    _snapshot_complete,
+    human_size,
+    invalidate_models,
+)
 
 APP_NAME = "MLX Studio"
 APP_VERSION = "2.0.14"
@@ -123,6 +137,12 @@ CHAT_BEAT_SECONDS = 1.0  # how often a silent wait is reported to the browser
 CHAT_LINE_BYTES = 1024 * 1024
 CHAT_ERROR_BYTES = 64 * 1024
 CHAT_CUT_SHORT = "The API server stopped before the reply finished. Check the API Server page."
+CHAT_EMPTY_RESPONSE = (
+    "The model returned no content. The request may have been too complex or hit a limit."
+)
+CHAT_STREAM_TIMEOUT_SECONDS = 300  # 5 minutes: generous but not infinite
+CHAT_RETRY_ATTEMPTS = 3
+CHAT_RETRY_DELAY_BASE = 0.5  # exponential backoff: 0.5s, 1s, 2s
 CONNECTION_TEST_SECONDS = 90  # for each of the two requests of Test Connection
 CONNECTION_TEST_LOCK = threading.Lock()
 # One request is held no longer than this: the window's fetch gives up near 60 s.
@@ -265,6 +285,9 @@ def _build_static_allowlist(root: Path) -> dict[str, Path]:
 
 
 STATIC_FILES = _build_static_allowlist(UI_DIR)
+# Cache static file content + stat info keyed by relative path.
+# Each entry: (mtime, size, body_bytes, etag_hex, last_modified_http_str)
+_static_cache: dict[str, tuple] = {}
 DOWNLOAD_ROUTES = catalog_routes.Routes(catalog_routes.Names(globals()))
 # Error messages and server output in the logs can quote chat text, so keep the
 # whole tree owner-only.
@@ -518,14 +541,6 @@ def is_newer(candidate: str | None, current: str | None) -> bool:
     return vt(candidate) > vt(current)
 
 
-def human_size(num: float) -> str:
-    for unit in ("B", "KB", "MB", "GB", "TB"):
-        if num < 1024 or unit == "TB":
-            return f"{int(num)} B" if unit == "B" else f"{num:.1f} {unit}"
-        num /= 1024
-    return f"{num:.1f} TB"
-
-
 @functools.lru_cache(maxsize=1)
 def _probe_hardware() -> dict:
     chip = platform.machine()
@@ -544,150 +559,6 @@ def hardware() -> dict:
     return dict(_probe_hardware())
 
 
-# Written into a model folder while this app downloads it; lists the expected files.
-DOWNLOAD_MARKER = ".mlx_studio_download.json"
-WEIGHT_SUFFIXES = (".safetensors", ".npz", ".gguf", ".bin")
-# The files mlx_lm reads; a model without the others (README and so on) still runs.
-RUNTIME_PATTERNS = (
-    "*.json",
-    "model*.safetensors",
-    "*.txt",
-    "*.jinja",
-    "*.tiktoken",
-    "tokenizer.model",
-)
-# Re-walk even an unchanged-looking model after this long (a growing partial file
-# changes no directory timestamp).
-MODEL_SCAN_TTL = 30.0
-_model_cache: dict[str, tuple[tuple, float, dict]] = {}
-_model_cache_lock = threading.Lock()
-
-
-def invalidate_models() -> None:
-    with _model_cache_lock:
-        _model_cache.clear()
-
-
-def _model_stamp(entry: Path) -> tuple:
-    """Directory timestamps that move when files are added, removed or renamed."""
-    paths = [entry, entry / "blobs", entry / "refs", entry / "snapshots"]
-    with contextlib.suppress(OSError):
-        paths += sorted((entry / "snapshots").iterdir())
-    stamp = []
-    for path in paths:
-        with contextlib.suppress(OSError):
-            stamp.append((path.name, path.stat().st_mtime_ns))
-    return tuple(stamp)
-
-
-def _snapshot_complete(snapshot: Path) -> bool:
-    """Weights present, including every shard that an index or file name announces."""
-    names = {p.relative_to(snapshot).as_posix() for p in snapshot.rglob("*") if p.is_file()}
-    if not any(name.endswith(WEIGHT_SUFFIXES) for name in names):
-        return False
-    for name in names:
-        if name.endswith(".safetensors.index.json"):
-            try:
-                shards = set(
-                    json.loads((snapshot / name).read_text("utf-8"))["weight_map"].values()
-                )
-            except (OSError, ValueError, KeyError, TypeError, AttributeError):
-                return False
-            if not shards <= names:
-                return False
-        shard = re.fullmatch(r"(.*)-\d{5}-of-(\d{5})(\.\w+)", name)
-        if shard:
-            stem, total, suffix = shard.groups()
-            if any(
-                f"{stem}-{i:05d}-of-{total}{suffix}" not in names for i in range(1, int(total) + 1)
-            ):
-                return False
-    return True
-
-
-def _hub_reports_incomplete(repo: str) -> bool:
-    """Ask the hub library, offline, whether its cached file listing has gaps."""
-    try:
-        from huggingface_hub import snapshot_download
-
-        snapshot_download(
-            repo,
-            cache_dir=str(CACHE_DIR),
-            local_files_only=True,
-            allow_patterns=list(RUNTIME_PATTERNS),
-        )
-    except Exception as exc:
-        # Anything else (not installed, no refs) says nothing about completeness.
-        return type(exc).__name__ == "IncompleteSnapshotError"
-    return False
-
-
-def _model_complete(entry: Path, repo: str) -> bool:
-    snapshots = entry / "snapshots"
-    try:
-        commit = (entry / "refs" / "main").read_text("utf-8").strip()
-    except OSError:
-        commit = ""
-    marker = entry / DOWNLOAD_MARKER
-    if marker.is_file():
-        try:
-            wanted = json.loads(marker.read_text("utf-8"))
-            revision = wanted.get("revision") or commit
-            files = wanted["files"]
-            needed = [n for n in files if any(fnmatch.fnmatch(n, p) for p in RUNTIME_PATTERNS)]
-            if not any(n.endswith(WEIGHT_SUFFIXES) for n in needed):
-                needed = files  # a layout these patterns do not describe
-            if all((snapshots / revision / name).is_file() for name in needed):
-                return True
-            if not commit or commit == revision:
-                return False
-            # Another tool has since fetched a newer revision: judge that one.
-            newer = snapshots / commit
-            return (
-                ("config.json" not in files or (newer / "config.json").is_file())
-                and newer.is_dir()
-                and _snapshot_complete(newer)
-                and not _hub_reports_incomplete(repo)
-            )
-        except (OSError, ValueError, KeyError, TypeError, AttributeError):
-            return False
-    if any((entry / "blobs").glob("*.incomplete")):
-        return False
-    if commit and (snapshots / commit).is_dir():
-        candidates = [snapshots / commit]
-    else:
-        candidates = [p for p in snapshots.glob("*") if p.is_dir()]
-    return any(map(_snapshot_complete, candidates)) and not _hub_reports_incomplete(repo)
-
-
-def _scan_model(entry: Path) -> dict:
-    parts = entry.name.split("--")
-    repo = f"{parts[1]}/{'--'.join(parts[2:])}"
-    # Snapshot files are symlinks into ../blobs; follow them and de-duplicate
-    # by inode so shared blobs are not counted twice.
-    seen: set[tuple[int, int]] = set()
-    size = 0
-    for f in entry.rglob("*"):
-        try:
-            st = f.stat()  # follows symlinks
-        except OSError:
-            continue
-        if not f.is_file():
-            continue
-        key = (st.st_dev, st.st_ino)
-        if key in seen:
-            continue
-        seen.add(key)
-        size += st.st_size
-    return {
-        "repo": repo,
-        "path": str(entry),
-        "size": size,
-        "size_h": human_size(size),
-        "complete": _model_complete(entry, repo),
-    }
-
-
 def _disk_space() -> dict:
     """Free bytes on the disk that holds the model cache; zero when it cannot be read."""
     folder = CACHE_DIR
@@ -701,7 +572,12 @@ def _disk_space() -> dict:
 
 
 def installed_models() -> list[dict]:
-    """Every model folder in the cache; ``complete`` is False for partial downloads."""
+    """Every model folder in this app's cache; ``complete`` is False for partial ones.
+
+    Scans this module's ``CACHE_DIR`` with this module's scan helpers, so the app
+    sees the models it made (the tests point CACHE_DIR at a temporary home) and a
+    test that replaces a helper is the one used.
+    """
     if not CACHE_DIR.exists():
         return []
     models: list[dict] = []
@@ -723,7 +599,7 @@ def installed_models() -> list[dict]:
 
 
 def _complete_models() -> set[str]:
-    """Installed models whose files are all there."""
+    """Installed models whose files are all there, in this app's cache."""
     return {m["repo"] for m in installed_models() if m["complete"]}
 
 
@@ -1230,52 +1106,23 @@ class State:
 
 STATE = State()
 
+# Initialize loadtest_manager with STATE and other dependencies
+loadtest_manager._set_state(STATE, APP_DIR, LOADTEST_SCRIPT, HOST, PORT)
+
 
 # --------------------------------------------------------------------------- #
-# Chat streaming
+# Chat streaming: helpers now in chat_stream.py; kept here as thin wrappers.
 # --------------------------------------------------------------------------- #
 def _chat_refusal(stream: http.client.HTTPResponse) -> str:
-    """The API server's own words for a refused request."""
-    try:
-        error = json.loads(stream.read(CHAT_ERROR_BYTES))["error"]
-        if isinstance(error, dict):
-            error = error["message"]
-        said = str(error)[:500]
-    except Exception:  # not the JSON mlx_lm sends: the status line has to do
-        said = f"{stream.status} {stream.reason}"
-    return f"The API server refused the request: {said}"
+    return chat_stream._chat_refusal(stream)
 
 
 def _chat_target(repo: str, messages: list[dict], settings: dict) -> tuple[dict, int]:
-    """What Chat asks the running server, and on which port."""
-    engine = _running_engine()
-    body = {
-        "model": engine.request_model,
-        "messages": [{"role": m["role"], "content": m["content"]} for m in messages],
-        "stream": True,
-        "stream_options": {"include_usage": True},
-        **settings,
-    }
-    return body, _server_port()
+    return chat_stream._chat_target(repo, messages, settings, _running_engine, _server_port)
 
 
 def _chat_headers() -> dict:
-    """The headers for the running server, only while every listener on its port is it.
-
-    Asked just before anything is sent, for both engines. A direct engine's key is
-    one of them; MLX has none, but its prompts are no one else's either.
-    """
-    engine = _running_engine()
-    key = engine.read_key(_key_file()) if engine.direct else None
-    if (engine.direct and not key) or not engine_runtime.listener_is(
-        _server_port(), STATE.server_pid
-    ):
-        unsent = "The key was not sent" if engine.direct else "Nothing was sent"
-        raise engine_runtime.Refused(
-            f"{unsent}: another program may listen on the server's port. "
-            "Press Stop, then Start Server."
-        )
-    return {"Authorization": f"Bearer {key}"} if key else {}
+    return chat_stream._chat_headers(_running_engine, _server_port, STATE, _key_file)
 
 
 def connection_test() -> tuple[int, dict]:
@@ -1343,181 +1190,51 @@ def start_connection_test() -> tuple[int, dict]:
     return connection_test_result()
 
 
-def _read_reply(conn: http.client.HTTPConnection, body: bytes, put, headers=None) -> None:
-    """Send the request and ``put`` what comes back; runs in its own thread."""
-    usage, finish = {}, None
-    try:
-        headers = {"Content-Type": "application/json", **(headers or {})}
-        conn.request("POST", "/v1/chat/completions", body, headers)
-        response = conn.getresponse()
-        if response.status != 200:
-            put(("error", _chat_refusal(response)))
-            return
-        while line := response.readline(CHAT_LINE_BYTES):
-            line = line.decode("utf-8").strip()
-            if line.startswith(": keepalive "):
-                done, _, total = line.removeprefix(": keepalive ").partition("/")
-                with contextlib.suppress(ValueError):  # no figures: only the progress is lost
-                    put(("status", {"state": "prompt", "done": int(done), "total": int(total)}))
-            if not line.startswith("data: "):
-                continue
-            if line == "data: [DONE]":
-                put(("end", {"usage": usage, "finish": finish}))
-                return
-            data = json.loads(line.removeprefix("data: "))
-            usage = data.get("usage") or usage
-            for choice in data.get("choices") or []:
-                finish = choice.get("finish_reason") or finish
-                delta = choice.get("delta") or {}
-                for kind, key in (
-                    ("reasoning", "reasoning"),
-                    ("reasoning", "reasoning_content"),
-                    ("token", "content"),
-                ):
-                    if isinstance(delta.get(key), str) and delta[key]:
-                        put((kind, delta[key]))
-        put(("error", CHAT_CUT_SHORT))
-    except (OSError, http.client.HTTPException):
-        put(("error", CHAT_CUT_SHORT))
-    except Exception as exc:  # a reply that is not what mlx_lm sends
-        put(("error", f"The API server sent a reply that could not be read: {exc}"[:500]))
+def _read_reply(conn, body, put, headers=None):
+    """Thin wrapper: delegates to chat_stream._read_reply."""
+    chat_stream._read_reply(conn, body, put, headers)
 
 
-def _reply_stats(usage: dict, asked: float, first, ended: float, mode: str | None) -> dict:
-    """The figures under a reply: the server's counts and this app's clock.
-
-    None where a figure is unknown: nothing is estimated.
-    """
-    counts = {k: usage.get(f"{k}_tokens") for k in ("prompt", "completion")}
-    prompt, reply = (v if type(v) is int and v >= 0 else None for v in counts.values())
-    writing = ended - first if first else 0
-    return {
-        "first_s": round(first - asked, 2) if first else None,
-        # One token, or no time between the first and last, is not a speed.
-        "tps": round(reply / writing, 1) if reply and reply > 1 and writing >= 0.05 else None,
-        "prompt_tokens": prompt,
-        "reply_tokens": reply,
-        "mode": mode,
-    }
+def _reply_stats(usage, asked, first, ended, mode):
+    """Thin wrapper: delegates to chat_stream._reply_stats."""
+    return chat_stream._reply_stats(usage, asked, first, ended, mode)
 
 
-def _stream_chat(
-    repo: str,
-    messages: list[dict],
-    stop: threading.Event,
-    system: str = "",
-    own: dict | None = None,
-    track: dict | None = None,
-):
-    """Ask the running API server, yielding ``(event, data)`` for the browser.
-
-    ``status`` is repeated while nothing arrives, so the screen can say it is waiting
-    and a browser that has gone away is noticed. Closing this generator closes the
-    request to the server.
-    """
-    # The only system message is the one added here; ``own`` are this chat's settings.
-    if system.strip():
-        messages = [{"role": "system", "content": system}, *messages]
-    asked_body, port = _chat_target(repo, messages, {**chat_settings(repo), **(own or {})})
-    served = (STATE.server_engine, STATE.server_pid)  # whose speed the reply measures
-    body = json.dumps(asked_body).encode("utf-8")
-    conn = http.client.HTTPConnection(HOST, port, timeout=CHAT_CONNECT_SECONDS)
-    try:
-        conn.connect()
-    except OSError:
-        yield ("error", "The API server could not be reached. Check the API Server page.")
-        return
-    # Kept: http.client lets go of the socket once the reply headers are read.
-    sock = conn.sock
-    # Once closed here, a late reader thread must not open it again and ask after all.
-    conn.auto_open = 0
-    # No time limit from here: the server may be busy with another client for minutes.
-    sock.settimeout(None)
-    inbox: queue.Queue = queue.Queue()
-    asked = time.monotonic()
-    try:
-        headers = _chat_headers()
-    except engine_runtime.Refused as exc:
-        conn.close()
-        yield ("error", str(exc))
-        return
-    reader = (conn, body, inbox.put, headers) if headers else (conn, body, inbox.put)
-    threading.Thread(target=_read_reply, args=reader, daemon=True).start()
-    pieces, first = 0, None
-    try:
-        while True:
-            try:
-                item = inbox.get(timeout=CHAT_BEAT_SECONDS)
-            except queue.Empty:
-                item = None
-            if stop.is_set():
-                item = ("end", {"usage": {}, "finish": None})
-            if item is None:
-                yield ("status", {"state": "waiting"})
-                continue
-            kind, data = item
-            if kind in ("token", "reasoning"):
-                pieces += 1
-                first = first or time.monotonic()
-            if kind != "end":
-                yield item
-                if kind == "error":
-                    return
-                continue
-            tokens = data["usage"].get("completion_tokens") or pieces
-            if track is not None:  # what the request log shows and the reply does not
-                track.update(usage=data["usage"], finish=data["finish"])
-            ended = time.monotonic()
-            elapsed = max(ended - first, 1e-6) if first else 0
-            mode = performance_in_force(repo)
-            done = {
-                "tokens": tokens,
-                "tps": round(tokens / elapsed, 1) if elapsed else 0.0,
-                "elapsed": round(elapsed, 2),
-                "stopped": stop.is_set(),
-                "truncated": data["finish"] == "length",
-                "repo": repo,
-                "stats": _reply_stats(data["usage"], asked, first, ended, mode),
-            }
-            feature_routes.record_chat_speed(sys.modules[__name__], done, *served)
-            yield ("done", done)
-            return
-    finally:
-        # Shutting the socket down wakes the reader and tells the server to stop.
-        with contextlib.suppress(OSError):
-            sock.shutdown(socket.SHUT_RDWR)
-        conn.close()
-        sock.close()
+def _stream_chat(repo, messages, stop, system="", own=None, track=None):
+    """Thin wrapper: delegates to chat_stream._stream_chat."""
+    yield from chat_stream._stream_chat(
+        repo,
+        messages,
+        stop,
+        STATE,
+        system,
+        own,
+        track,
+        chat_settings_fn=chat_settings,
+        performance_in_force_fn=performance_in_force,
+        running_engine_fn=_running_engine,
+        server_port_fn=_server_port,
+        key_file_fn=_key_file,
+        app_module=sys.modules[__name__],
+    )
 
 
-def stream_chat(
-    repo: str,
-    messages: list[dict],
-    stop: threading.Event,
-    system: str = "",
-    own: dict | None = None,
-):
-    """``_stream_chat``, with the request written in this app's request log."""
-    shown = [{"role": "system", "content": system}, *messages] if system.strip() else messages
-    rid = request_begin("chat", repo, _running_engine().id, shown)
-    track: dict = {}
-    reply: list[str] = []
-    try:
-        for event, data in _stream_chat(repo, messages, stop, system, own, track):
-            if event == "token" and len(reply) < REQUEST_TEXT_MAX:
-                reply.append(data)  # kept only when request_end finds Save history on
-            elif event == "error":
-                request_end(rid, "error", error=str(data)[:300], text=["".join(reply), None])
-            elif event == "done":
-                request_end(
-                    rid,
-                    "stopped" if data["stopped"] else "completed",
-                    **_request_fields(data, track),
-                    text=["".join(reply), None],
-                )
-            yield event, data
-    finally:
-        request_end(rid, "stopped")  # the page went away before an answer: no change if ended
+def stream_chat(repo, messages, stop, system="", own=None):
+    """Thin wrapper: delegates to chat_stream.stream_chat."""
+    yield from chat_stream.stream_chat(
+        repo,
+        messages,
+        stop,
+        STATE,
+        system,
+        own,
+        chat_settings_fn=chat_settings,
+        performance_in_force_fn=performance_in_force,
+        running_engine_fn=_running_engine,
+        server_port_fn=_server_port,
+        key_file_fn=_key_file,
+        app_module=sys.modules[__name__],
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -1794,9 +1511,18 @@ def worker_download(repo: str) -> None:
             label = f"Downloading {filename}"
             _set_download(repo, "running", label, pct, done, total)
 
-            def report(received, done=done, size=size, label=label):
+            # Throttle progress updates to max 10/second to reduce UI churn.
+            # ``last_update`` is a fresh list per file, bound here so the closure
+            # does not capture the loop variable (B023) and is not shared (B006).
+            last_update = [0.0]
+
+            def report(received, done=done, size=size, label=label, last_update=last_update):
                 nonlocal pct
                 if total and not cancel.is_set():
+                    now = time.monotonic()
+                    if now - last_update[0] < 0.1:  # 100ms = 10/sec
+                        return
+                    last_update[0] = now
                     written = done + min(received, size)
                     pct = max(pct, min(99, int(written * 100 / total)))
                     _set_download(repo, "running", label, pct, written, total)
@@ -3807,164 +3533,64 @@ def adopt_late_server() -> None:
 
 
 # --------------------------------------------------------------------------- #
-# Load test (ADR-012): mlx_loadtest.py runs it; only the app writes its files
+# Load test (ADR-012): loadtest_manager.py holds the logic; thin wrappers here.
 # --------------------------------------------------------------------------- #
 LOADTEST_BUSY = "a load test is running; cancel it first"
 
 
 def _loadtest_file() -> Path:
-    return APP_DIR / "loadtest.json"
+    return loadtest_manager._loadtest_file()
 
 
 def _loadtest_pidfile() -> Path:
-    return APP_DIR / "loadtest.pid"
+    return loadtest_manager._loadtest_pidfile()
 
 
 def _loadtest_command() -> list[str]:
-    return [sys.executable, str(LOADTEST_SCRIPT)]
+    return loadtest_manager._loadtest_command()
 
 
 def _loadtest_complain(message: str) -> None:
-    if message not in STATE.loadtest_complaints:
-        STATE.loadtest_complaints.add(message)
-        log_app("warning", message)
+    loadtest_manager._loadtest_complain(message)
 
 
 def _read_loadtest() -> list[dict]:
     """The stored runs, oldest first. Never raises."""
-    try:
-        raw = _read_small(_loadtest_file(), LOADTEST_RESULT_BYTES)
-        runs = json.loads(raw.decode("utf-8"))["runs"]
-        return [
-            run
-            for run in runs
-            if isinstance(run, dict)
-            and isinstance(run.get("id"), str)
-            and isinstance(run.get("repo"), str)
-            and isinstance(run.get("rows"), list)
-            and all(isinstance(row, dict) for row in run["rows"])
-        ]
-    except FileNotFoundError:
-        return []
-    except Exception as exc:  # parsing can fail in more ways than ValueError
-        _loadtest_complain(f"loadtest.json cannot be read ({type(exc).__name__})")
-        return []
+    return loadtest_manager._read_loadtest()
 
 
 def _save_loadtest(record: dict) -> None:
-    """Store one run, keeping the last few of each model and engine."""
-    runs = _read_loadtest()
-    for at, run in enumerate(runs):
-        if run["id"] == record["id"]:
-            runs[at] = record
-            break
-    else:
-        runs.append(record)
-    kept = loadtest_compare.trim_history(runs, LOADTEST_RUNS_KEPT)
-    text = json.dumps({"runs": kept})
-    while kept and len(text.encode("utf-8")) > LOADTEST_RESULT_BYTES:
-        del kept[0]
-        text = json.dumps({"runs": kept})
-    try:
-        APP_DIR.mkdir(parents=True, exist_ok=True)
-        _write_private(_loadtest_file(), text)
-    except OSError as exc:
-        _loadtest_complain(f"loadtest.json cannot be written ({type(exc).__name__})")
+    loadtest_manager._save_loadtest(record)
 
 
 def _stored_runs(repo: str) -> list[dict]:
-    """The runs of ``repo``, with the last one from memory if it could not be stored."""
-    runs = [run for run in _read_loadtest() if run["repo"] == repo]
-    last = STATE.loadtest
-    ended = last and not last["active"] and last["repo"] == repo
-    if ended and all(run["id"] != last["record"]["id"] for run in runs):
-        runs.append(last["record"])
-    return runs
+    return loadtest_manager._stored_runs(repo)
 
 
 def _loadtest_fingerprint(repo: str, engine_id: str = "mlx") -> dict:
     """What a result depends on; the max context is left out, as each test sets its own."""
-    unused = (*CHAT_ONLY_SETTINGS, "max_context_tokens")
-    settings = {
-        k: v
-        for k, v in server_settings([repo]).items()
-        if k not in (*unused, *PERFORMANCE_SETTINGS)
-    }
-    engine = engines.get(engine_id)
-    # Named only for another engine, so MLX results made before stay current.
-    other = {"engine": engine.id, "engine_version": engine.version} if engine.direct else {}
-    return {
-        **other,
-        "revision": _snapshot_dir(repo).name,
-        "mlx": pkg_version("mlx"),
-        "mlx_lm": pkg_version("mlx-lm"),
-        "ram_bytes": hardware().get("ram_bytes"),
-        # Standard adds nothing, so results made without a mode stay current.
-        "settings": {**settings, **performance_flags(repo)[0]},
-    }
+    return loadtest_manager._loadtest_fingerprint(
+        repo,
+        engine_id,
+        server_settings,
+        _snapshot_dir,
+        pkg_version,
+        hardware,
+        performance_flags,
+    )
 
 
 def _model_max_size(repo: str) -> int:
-    limit = model_info.context_limit(_model_config(repo))
-    return min(limit or LOAD_TEST_SIZE_RANGE[1], LOAD_TEST_SIZE_RANGE[1])
+    return loadtest_manager._model_max_size(repo, _model_config)
 
 
 def _offered_sizes(repo: str, values: dict) -> list[int]:
     """The saved sizes, and the model's own limit so that its top size can be picked."""
-    sizes = values["sizes"]["value"]
-    own = model_info.context_limit(_model_config(repo))
-    low, high = LOAD_TEST_SIZE_RANGE
-    if own and low <= own <= high and own not in sizes:
-        return sorted([*sizes, own])
-    return list(sizes)
+    return loadtest_manager._offered_sizes(repo, values, _model_config)
 
 
 def _loadtest_blocked_locked(repo: str) -> str | None:
-    """Why no load test of ``repo`` may start now. The caller holds ``STATE.lock``."""
-    if STATE.testing():
-        return "a load test is already running"
-    if STATE.server_pending or STATE.server_proc is not None or _pid_alive(STATE.server_pid):
-        return "stop the API server first"
-    if STATE.install["running"]:
-        return "an install is running"
-    if STATE.downloads.get(repo, {}).get("status") == "running":
-        return "the model is downloading"
-    if repo in STATE.deleting:
-        return "the model is being deleted"
-    return None
-
-
-def _direct_test_launch(engine, repo: str, settings: dict) -> tuple[list[str], dict, dict]:
-    """``(command, runner environment, job fields)`` for a direct engine's test.
-
-    The key travels only in the environment; the job file never holds it.
-    """
-    command = engine.command(
-        engine.program(APP_DIR),
-        _snapshot_dir(repo),
-        0,  # the runner puts a spare port here
-        settings=_direct_settings(settings),
-        performance=performance_flags(repo)[0],
-        origins=f"http://{HOST}:{PORT}",
-        anthropic=False,
-    )
-    root = APP_DIR / "engines" / engine.id / "run"
-    key = engine.new_key()
-    server_env = engine.environment(root, key)
-    del server_env[engine.key_env]
-    env = {
-        **engine_runtime.minimal_environment(),
-        "HF_HUB_OFFLINE": "1",
-        "PYTHONDONTWRITEBYTECODE": "1",
-        engine.key_env: key,
-    }
-    fields = {
-        "engine": engine.id,
-        "key_env": engine.key_env,
-        "server_env": server_env,
-        "server_dir": str(root),
-    }
-    return command, env, fields
+    return loadtest_manager._loadtest_blocked_locked(repo)
 
 
 def _chat_template(snapshot: Path) -> str:
@@ -3992,6 +3618,12 @@ def thinking_support(repo: str) -> dict:
     return {"supported": found, "reason": reason}
 
 
+def _direct_test_launch(engine, repo: str, settings: dict) -> tuple[list[str], dict, dict]:
+    return loadtest_manager._direct_test_launch(
+        engine, repo, settings, _snapshot_dir, _direct_settings, performance_flags
+    )
+
+
 def _loadtest_job(
     repo: str,
     sizes: list[int],
@@ -4000,502 +3632,143 @@ def _loadtest_job(
     engine_id: str = "mlx",
     thinking: bool | None = None,
 ) -> tuple[dict, dict]:
-    """The runner's job and the environment its server inherits."""
-    engine = engines.get(engine_id)
-    values = {key: entry["value"] for key, entry in load_test_view().items()}
-    settings = server_settings([repo])
-    # The largest size asked for, plus room for its follow-up reply (a direct engine
-    # is started with it as its max context).
-    asked = {**settings, "max_context_tokens": max(sizes) + values["reply_tokens"]}
-    fields = {}
-    if engine.direct:
-        command, env, fields = _direct_test_launch(engine, repo, asked)
-    else:
-        command = _server_command(repo, asked, 0, performance_flags(repo)[0])
-        env = _server_env()
-        env["PYTHONDONTWRITEBYTECODE"] = "1"  # nothing is written into the app bundle
-    snapshot = _snapshot_dir(repo)
-    config = model_info.read_config(snapshot)
-    if thinking is not None:
-        fields["thinking"] = thinking
-    job = {
-        "run_id": run_id,
-        "repo": repo,
-        "sizes": sorted(sizes),
-        **{key: values[key] for key in LOAD_TEST_NUMBERS},
-        "context_limit": model_info.context_limit(config),
-        "request_model": engine.request_model,
-        "snapshot": str(snapshot),
-        "command": command,
-        "workdir": str(workdir),
-        **fields,
-    }
-    return job, env
+    return loadtest_manager._loadtest_job(
+        repo,
+        sizes,
+        run_id,
+        workdir,
+        engine_id,
+        thinking,
+        load_test_view,
+        server_settings,
+        _snapshot_dir,
+        _server_command,
+        _server_env,
+        _direct_test_launch,
+        performance_flags,
+    )
 
 
 def start_loadtest(
     repo: str, sizes, engine_id: str = "mlx", thinking: bool | None = None
 ) -> tuple[int, dict]:
     """``(HTTP status, reply)``. Starts nothing while a server or other work runs."""
-    engine = engines.get(engine_id)
-    if engine is None or not engine.selectable:
-        return 400, {"error": "that engine cannot be tested"}
-    if repo not in _complete_models():
-        return 400, {"error": f"{repo} is not installed completely"}
-    most = _model_max_size(repo)
-    if not _valid_sizes(sizes, most):
-        return 400, {
-            "error": f"sizes: 1 to {LOAD_TEST_MAX_SIZES} different whole numbers "
-            f"from {LOAD_TEST_SIZE_RANGE[0]} to {most}"
-        }
-    if thinking is not None and type(thinking) is not bool:
-        return 400, {"error": "thinking must be true or false"}
-    support = thinking_support(repo)
-    if thinking and not support["supported"]:
-        return 400, {"error": support["reason"]}
-    # Named in every request where the model has the switch; not given means on.
-    thinking = thinking is not False if support["supported"] else None
-    if engine.direct and (why := _engine_refusal(engine.id, [repo], port_too=False)):
-        return 409, {"error": why}
-    run_id = secrets.token_hex(8)
-    with STATE.server_lock:
-        with STATE.lock:
-            if blocked := _loadtest_blocked_locked(repo):
-                return 409, {"error": blocked}
-            # No queued start or restore may follow.
-            STATE.server_stops += 1
-            STATE.server_fallback = None
-            record = {
-                "id": run_id,
-                "repo": repo,
-                "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                "status": "running",
-                "reason": "",
-                "sizes": sorted(sizes),
-                "rows": [],
-            }
-            if engine.direct:
-                record["engine"] = engine.id
-            if thinking is not None:
-                record["thinking"] = thinking
-            run = {"active": True, "repo": repo, "record": record, "status": "running"}
-            run.update(progress={}, cancel=False, proc=None, server_pid=None)
-            previous, STATE.loadtest = STATE.loadtest, run
-        workdir = None
-        try:
-            APP_DIR.mkdir(parents=True, exist_ok=True)
-            workdir = Path(tempfile.mkdtemp(prefix="loadtest-run-", dir=APP_DIR))
-            job, env = _loadtest_job(repo, sizes, run_id, workdir, engine.id, thinking)
-            # ``python -m`` imports from the working directory, which the MLX server
-            # inherits: a fresh private one, never wherever the app was started.
-            where, after = {"cwd": str(workdir)}, "--max-tokens"
-            if engine.direct:
-                where = {"cwd": job["server_dir"]}
-                run["pids"] = {"repo": repo, "engine": engine.id, "snapshot": job["snapshot"]}
-            record.update(
-                fingerprint=_loadtest_fingerprint(repo, engine.id),
-                flags=job["command"][
-                    job["command"].index("--port") + 2
-                    if engine.direct
-                    else job["command"].index(after) :
-                ],
-                values={key: job[key] for key in LOAD_TEST_NUMBERS},
-            )
-            with open(workdir / "runner.log", "wb") as errors:
-                proc = subprocess.Popen(
-                    _loadtest_command(),
-                    stdin=subprocess.PIPE,
-                    stdout=subprocess.PIPE,
-                    stderr=errors,
-                    text=True,
-                    env=env,
-                    start_new_session=True,
-                    **where,
-                )
-            run["proc"] = proc
-            _write_loadtest_pidfile(run, runner=proc.pid)
-            proc.stdin.write(json.dumps(job) + "\n")
-            proc.stdin.flush()
-        except Exception as exc:
-            if run["proc"]:
-                _kill_runner(run["proc"])
-            if workdir:
-                shutil.rmtree(workdir, ignore_errors=True)
-            _loadtest_pidfile().unlink(missing_ok=True)
-            STATE.loadtest = previous
-            log_app("error", "load test failed to start", repo=repo, error=repr(exc)[:500])
-            return 500, {"error": f"the load test could not start ({type(exc).__name__})"}
-    _save_loadtest(record)
-    log_activity("loadtest", repo, "running", f"load test started: {record['sizes']}")
-    run["thread"] = threading.Thread(target=_watch_loadtest, args=(run, workdir), daemon=True)
-    run["thread"].start()
-    return 200, {"ok": True, "run_id": run_id}
+    return loadtest_manager.start_loadtest(
+        repo,
+        sizes,
+        engine_id,
+        thinking,
+        _complete_models,
+        _valid_sizes,
+        thinking_support,
+        _engine_refusal,
+        _loadtest_blocked_locked,
+        _loadtest_job,
+        _loadtest_command,
+        _write_loadtest_pidfile,
+        _save_loadtest,
+        log_activity,
+        log_app,
+        _watch_loadtest,
+        _model_max_size,
+        _loadtest_fingerprint,
+    )
 
 
 def _write_loadtest_pidfile(run: dict, **pids) -> None:
-    """Who to end if this app dies: each pid with its start time."""
-    saved = run.setdefault("pids", {"repo": run["repo"]})
-    for name, pid in pids.items():
-        saved[name], saved[f"{name}_started"] = pid, _ps_field(pid, "lstart")
-    with contextlib.suppress(OSError):
-        _write_private(_loadtest_pidfile(), json.dumps(saved))
+    loadtest_manager._write_loadtest_pidfile(run, **pids)
 
 
 def _loadtest_event(run: dict, event: dict) -> None:
-    record, kind = run["record"], event.get("event")
-    if kind == "progress":
-        fields = {key: value for key, value in event.items() if key != "event"}
-        last = run["progress"]
-        if fields.get("size") == last.get("size"):
-            fields = {**last, **fields}
-            if "done" not in event and "step" in event:
-                fields.pop("done", None)
-                fields.pop("total", None)
-        run["progress"] = fields
-    elif kind == "server" and type(event.get("pid")) is int:
-        run["server_pid"] = event["pid"]
-        _write_loadtest_pidfile(run, server=event["pid"])
-    elif kind == "row" and isinstance(event.get("row"), dict):
-        record["rows"] = [*record["rows"], event["row"]]
-        _save_loadtest(record)
-    elif kind == "done":
-        record["status"] = str(event.get("status"))
-        record["reason"] = str(event.get("reason") or "")[:500]
-
-
-def _log_tail(path: Path) -> list[str]:
-    try:
-        with open(path, "rb") as handle:
-            handle.seek(max(0, os.fstat(handle.fileno()).st_size - 64 * 1024))
-            text = handle.read().decode("utf-8", "replace")
-    except OSError:
-        return []
-    return text.splitlines()[-LOADTEST_LOG_LINES:]
+    loadtest_manager._loadtest_event(run, event)
 
 
 def _watch_loadtest(run: dict, workdir: Path) -> None:
-    """Follow the runner to its end, then remove its files."""
-    proc, record = run["proc"], run["record"]
-    try:
-        while line := proc.stdout.readline(LOADTEST_LINE_BYTES):
-            try:
-                _loadtest_event(run, json.loads(line))
-            except Exception as exc:  # one bad line must not end the watch
-                log_app("warning", "load test: unusable event", error=type(exc).__name__)
-        proc.wait(timeout=LOADTEST_WAIT_SECONDS)
-    except Exception as exc:
-        log_app("error", "load test watch failed", error=repr(exc)[:300])
-    finally:
-        _kill_runner(proc)
-        # The server does not exit by itself when the runner is gone.
-        _end_test_server(run.get("pids", {}))
-        if record["status"] == "running":
-            if run["cancel"]:
-                record["status"], record["reason"] = "cancelled", "cancelled by you"
-            else:
-                record["status"] = "failed"
-                record["reason"] = "the test runner stopped unexpectedly"
-        if record["status"] == "failed":
-            lines = _log_tail(workdir / "runner.log") + _log_tail(workdir / "server.log")
-            log_app(
-                "error",
-                "load test failed",
-                repo=record["repo"],
-                reason=record["reason"],
-                log=lines[-LOADTEST_LOG_LINES:],
-            )
-        shutil.rmtree(workdir, ignore_errors=True)
-        _loadtest_pidfile().unlink(missing_ok=True)
-        _save_loadtest(record)
-        log_activity("loadtest", record["repo"], record["status"], record["reason"])
-        with STATE.lock:
-            run["status"], run["active"] = record["status"], False
+    loadtest_manager._watch_loadtest(run, workdir)
 
 
 def _kill_runner(proc: subprocess.Popen) -> None:
-    """End the runner's process group; the watcher then ends its test server."""
-    if proc.poll() is None:
-        with contextlib.suppress(OSError):
-            os.killpg(proc.pid, signal.SIGKILL)
-        with contextlib.suppress(OSError, subprocess.TimeoutExpired):
-            proc.kill()
-            proc.wait(timeout=5)
+    loadtest_manager._kill_runner(proc)
 
 
 def cancel_loadtest() -> bool:
     """Ask the runner to stop; False when no test runs."""
-    with STATE.lock:
-        run = STATE.loadtest
-        if not (run and run["active"] and run["proc"]):
-            return False
-        run["cancel"], run["status"] = True, "cancelling"
-    proc = run["proc"]
-    with contextlib.suppress(OSError, ValueError):
-        proc.stdin.write("cancel\n")
-        proc.stdin.flush()
-    timer = threading.Timer(LOADTEST_CANCEL_SECONDS, _kill_runner, args=(proc,))
-    timer.daemon = True
-    timer.start()
-    return True
+    return loadtest_manager.cancel_loadtest()
 
 
 def shutdown_loadtest() -> None:
     """Quitting the app: end the test and wait until its files are cleared."""
-    if not cancel_loadtest():
-        return
-    run = STATE.loadtest
-    if thread := run.get("thread"):
-        thread.join(timeout=LOADTEST_CANCEL_SECONDS)
-        _kill_runner(run["proc"])
-        thread.join(timeout=5)
+    loadtest_manager.shutdown_loadtest()
 
 
 def _end_left(saved: dict, name: str, marks: tuple[str, ...]) -> None:
-    """Kill the process stored as ``name``, only while it is still the one we started."""
-    pid, started = saved.get(name), saved.get(f"{name}_started")
-    if type(pid) is not int or not started or not _pid_alive(pid):
-        return
-    command = f"{_ps_field(pid, 'command')} "
-    if _ps_field(pid, "lstart") == started and all(mark in command for mark in marks):
-        with contextlib.suppress(OSError):
-            if os.getpgid(pid) == pid:
-                os.killpg(pid, signal.SIGKILL)
-            else:
-                os.kill(pid, signal.SIGKILL)
-        log_app("info", "ended a left over load test process", pid=pid, kind=name)
+    loadtest_manager._end_left(saved, name, marks)
 
 
 def _end_test_server(saved: dict) -> None:
-    """End a load test's server, if one is left: it does not exit when the runner is gone."""
-    engine = engines.get(saved.get("engine"))
-    if engine is not None and engine.direct:
-        marks = (engine.identity(saved.get("snapshot")),)
-    else:
-        repo = saved.get("repo")
-        marks = tuple(
-            f"{start} --model {repo} --host " for start in (" -m mlx_lm server", OLD_WRAPPER)
-        )
-    for mark in marks:
-        _end_left(saved, "server", (mark,))
+    loadtest_manager._end_test_server(saved)
 
 
 def restore_loadtest() -> None:
     """Clear what a killed app left: end only processes that are still ours."""
-    try:
-        saved = json.loads(_read_small(_loadtest_pidfile(), LAST_MODELS_MAX_BYTES))
-        saved["repo"]
-    except Exception:  # missing or unusable: nothing is signalled
-        saved = {}
-    _end_left(saved, "runner", (str(LOADTEST_SCRIPT),))
-    _end_test_server(saved)
-    for record in _read_loadtest():
-        if record.get("status") == "running":
-            record["status"] = "interrupted"
-            record["reason"] = "MLX Studio stopped during the test"
-            _save_loadtest(record)
-    for left in APP_DIR.glob("loadtest-run-*"):
-        if left.is_dir() and not left.is_symlink():
-            shutil.rmtree(left, ignore_errors=True)
-    with contextlib.suppress(OSError):
-        _loadtest_pidfile().unlink(missing_ok=True)
+    loadtest_manager.restore_loadtest()
 
 
 def loadtest_summary() -> dict | None:
     """The short form for polling."""
-    run = STATE.loadtest
-    if not run:
-        return None
-    record = run["record"]
-    return {
-        **run["progress"],
-        "active": run["active"],
-        "repo": run["repo"],
-        "run_id": record["id"],
-        "status": run["status"],
-        "reason": record["reason"],
-    }
+    return loadtest_manager.loadtest_summary()
 
 
 def loadtest_view(repo: str) -> dict:
     """The Load Test page for ``repo``."""
-    current = functools.cache(lambda engine: _loadtest_fingerprint(repo, engine))
-    most = _model_max_size(repo)
-    values = load_test_view()
-    with STATE.lock:
-        blocked = _loadtest_blocked_locked(repo)
-    run = STATE.loadtest
-    return {
-        "repo": repo,
-        "status": loadtest_summary(),
-        "rows": list(run["record"]["rows"]) if run and run["repo"] == repo else [],
-        "results": [
-            {**record, "stale": record.get("fingerprint") != current(record.get("engine", "mlx"))}
-            for record in _stored_runs(repo)
-        ],
-        "sizes": {
-            "min": LOAD_TEST_SIZE_RANGE[0],
-            "max": most,
-            "offered": [
-                {"size": size, "allowed": size <= most} for size in _offered_sizes(repo, values)
-            ],
-        },
-        "load_test": values,
-        "thinking": thinking_support(repo),
-        "blocked": blocked,
-        "compare": loadtest_compare.side_by_side(_stored_runs(repo), repo),
-    }
+    return loadtest_manager.loadtest_view(
+        repo,
+        load_test_view,
+        _model_max_size,
+        _loadtest_blocked_locked,
+        _stored_runs,
+        _offered_sizes,
+        thinking_support,
+        _loadtest_fingerprint,
+    )
 
 
 # --------------------------------------------------------------------------- #
-# Saved chats: ``chats/`` in the app's private folder. Their text is never logged.
+# Saved chats: thin wrappers around chat_stream.py
 # --------------------------------------------------------------------------- #
 def saved_chats() -> chat_store.ChatStore:
     return chat_store.ChatStore(APP_DIR / "chats")
 
 
-# What each page chat last saved, in memory: ``screen -> (named by the page, saved as)``.
-UNSEEN: collections.OrderedDict = collections.OrderedDict()
-UNSEEN_MAX = 32
-UNSEEN_LOCK = threading.Lock()
+# Re-export from chat_stream so existing callers in app.py keep working.
+UNSEEN = chat_stream.UNSEEN
+UNSEEN_MAX = chat_stream.UNSEEN_MAX
+UNSEEN_LOCK = chat_stream.UNSEEN_LOCK
+CHAT_TURN_ROUTES = chat_stream.CHAT_TURN_ROUTES
 
 
 def _page_save(save: dict, screen) -> dict:
-    """Where this send is to be saved.
-
-    A page whose ``done`` event was lost still names the chat as it was before that save.
-    Its next send continues the saved chat: no "changed in another window", no second copy.
-    """
-    named = (save.get("id"), save.get("updated"))
-    screen = screen if isinstance(screen, str) and 0 < len(screen) <= 64 else None
-    target = {"id": named[0], "updated": named[1], "named": named, "screen": screen}
-    with UNSEEN_LOCK:
-        last = UNSEEN.get(screen)
-    if last and last[0] == named:
-        try:
-            saved_chats().current(*last[1])
-        except chat_store.ChatError:
-            return target  # deleted or changed since: as the page names it
-        target.update(id=last[1][0], updated=last[1][1], retry=True)
-    return target
+    return chat_stream._page_save(save, screen, saved_chats)
 
 
 def _chat_extras(body: dict) -> tuple[str, dict, dict | None]:
-    """``(system, settings, save)`` sent with a message; ChatError if unusable.
-
-    ``save`` is None for a temporary chat and while history is switched off.
-    """
-    system, own = chat_store.clean_extras(body.get("system", ""), body.get("settings", {}))
-    save = body.get("save")
-    if save is None:
-        return system, own, None
-    if not isinstance(save, dict):
-        raise chat_store.Invalid("save must name the chat")
-    if ui_settings()["save_history"] != "on":
-        return system, own, None
-    save = _page_save(save, body.get("screen"))
-    if save["id"] is not None:  # a lost or stale chat is said before the model is asked
-        saved_chats().current(save["id"], save["updated"])
-    return system, own, save
+    return chat_stream._chat_extras(body, ui_settings, saved_chats)
 
 
 def _split_reply(reasoning: str, content: str) -> tuple[str, str]:
-    """``(thinking, answer)``, as the screen splits them (``splitReply`` in app.js)."""
-    text = content.lstrip()
-    if text.startswith("<think>"):
-        thought, _, answer = text[len("<think>") :].partition("</think>")
-        return (reasoning + thought).strip(), answer.lstrip()
-    return reasoning.strip(), content
+    return chat_stream._split_reply(reasoning, content)
 
 
 def _save_turn(repo: str, messages: list[dict], extras: tuple, reply: dict, done: dict) -> dict:
-    """Save an answered or stopped turn; what to add to the ``done`` event."""
-    system, own, save = extras
-    thinking, answer = _split_reply(reply["reasoning"], reply["token"])
-    if save is None or not answer.strip():
-        return {}
-    turns = [{k: m[k] for k in ("role", "content", "files") if k in m} for m in messages]
-    turns.append(
-        {
-            "role": "assistant",
-            "content": answer,
-            "thinking": thinking,
-            "stats": done.get("stats") or {},
-            "stopped": bool(done.get("stopped")),
-        }
-    )
-    kept = {"model": repo, "system": system, "settings": own}
-    try:
-        if save["id"] is None:
-            chat = saved_chats().create(turns, **kept)
-        else:
-            chat = saved_chats().append(
-                save["id"], save["updated"], turns, whole=True, retry="retry" in save, **kept
-            )
-    except chat_store.ChatError as exc:
-        return {"save_error": f"This reply was not saved: {exc}."}
-    if screen := save["screen"]:
-        with UNSEEN_LOCK:
-            UNSEEN[screen] = (save["named"], (chat["id"], chat["updated"]))
-            UNSEEN.move_to_end(screen)
-            while len(UNSEEN) > UNSEEN_MAX:
-                UNSEEN.popitem(last=False)
-    return {"chat": saved_chats().summary(chat)}
-
-
-# Pinned chats, folders and cut turns (row 1935). Every id and name is checked in chat_store.
-CHAT_TURN_ROUTES = frozenset(
-    {"pin", "move", "cut", "remove", "folder-create", "folder-rename", "folder-delete"}
-)
+    return chat_stream._save_turn(repo, messages, extras, reply, done, saved_chats)
 
 
 def _chat_turns(store: chat_store.ChatStore, name: str, body: dict) -> dict:
-    chat_id = body.get("id")
-    if name == "pin":
-        return store.summary(store.pin(chat_id, body.get("pinned")))
-    if name == "move":
-        if "folder_id" not in body:
-            raise chat_store.Invalid("folder_id must be named")
-        return store.summary(store.move(chat_id, body["folder_id"]))
-    if name in ("cut", "remove"):
-        change = store.cut if name == "cut" else store.remove
-        return store.summary(
-            change(chat_id, body.get("updated"), index=body.get("index"), count=body.get("count"))
-        )
-    if name == "folder-create":
-        return store.folder_create(body.get("name"))
-    if name == "folder-rename":
-        return store.folder_rename(chat_id, body.get("name"))
-    if body.get("confirm") is not True:
-        raise chat_store.Invalid("confirm must be true")
-    store.folder_delete(chat_id)
-    return {"ok": True}
+    return chat_stream._chat_turns(store, name, body)
 
 
 def chat_change(name: str, body: dict) -> tuple[int, dict]:
-    """The POST routes under ``/api/chats/``: ``(status, answer)``."""
-    store = saved_chats()
-    chat_id = body.get("id")
-    try:
-        if name in ("delete", "delete-all") and body.get("confirm") is not True:
-            return 400, {"error": "confirm must be true"}
-        if name == "search":
-            return 200, store.search(body.get("query"))
-        if name == "rename":
-            return 200, store.summary(store.rename(chat_id, body.get("title")))
-        if name == "settings":
-            system, own = chat_store.clean_extras(body.get("system"), body.get("settings"))
-            chat = store.update(chat_id, body.get("updated"), system=system, settings=own)
-            return 200, store.summary(chat)
-        if name == "delete":
-            store.delete(chat_id)
-            return 200, {"ok": True}
-        if name == "delete-all":
-            return 200, store.delete_all()
-        if name in CHAT_TURN_ROUTES:
-            return 200, _chat_turns(store, name, body)
-    except chat_store.ChatError as exc:
-        return exc.status, {"error": str(exc)}
-    return 404, {"error": "unknown chat action"}
+    return chat_stream.chat_change(name, body, saved_chats)
 
 
 # --------------------------------------------------------------------------- #
@@ -4687,6 +3960,7 @@ class Handler(BaseHTTPRequestHandler):
     # The request path is never used to build a filesystem path. It is used as a
     # dictionary key into a map built by scanning ui/ at startup, so traversal is
     # impossible by construction rather than by validation.
+    # Cache with ETag/Last-Modified and conditional request handling.
     def _static(self, path: str) -> None:
         rel = path.lstrip("/") or "index.html"
         target = STATIC_FILES.get(rel)
@@ -4701,7 +3975,60 @@ class Handler(BaseHTTPRequestHandler):
             ".png": "image/png",
             ".ico": "image/x-icon",
         }.get(target.suffix, "application/octet-stream")
-        self._send(200, target.read_bytes(), ctype)
+
+        # Check cache with mtime-based invalidation
+        try:
+            st = target.stat()
+            mtime = st.st_mtime
+            size = st.st_size
+            cache_entry = _static_cache.get(rel)
+            if cache_entry and cache_entry[0] == mtime:
+                # Cache hit: mtime matches
+                _, _, body, etag, last_mod = cache_entry
+            else:
+                # Cache miss or stale: read file and compute ETag
+                body = target.read_bytes()
+                import hashlib
+
+                etag = hashlib.sha256(body).hexdigest()[:16]
+                last_mod = formatdate(mtime, usegmt=True)
+                _static_cache[rel] = (mtime, size, body, etag, last_mod)
+        except OSError:
+            self._send(500, b"read error", "text/plain")
+            return
+
+        # Check conditional headers
+        if_none_match = self.headers.get("If-None-Match")
+        if if_none_match and if_none_match.strip('"') == etag:
+            self.send_response(304)
+            self.send_header("ETag", f'"{etag}"')
+            self.send_header("Last-Modified", last_mod)
+            self.end_headers()
+            return
+
+        if_modified_since = self.headers.get("If-Modified-Since")
+        if if_modified_since:
+            try:
+                client_time = parsedate_to_datetime(if_modified_since)
+                # Ensure both are timezone-aware for comparison
+                if client_time.tzinfo is None:
+                    client_time = client_time.replace(tzinfo=timezone.utc)
+                # Compare using integer timestamps to avoid sub-second precision issues
+                if int(client_time.timestamp()) >= int(mtime):
+                    self.send_response(304)
+                    self.send_header("ETag", f'"{etag}"')
+                    self.send_header("Last-Modified", last_mod)
+                    self.end_headers()
+                    return
+            except (ValueError, TypeError, OverflowError):
+                pass  # An invalid date serves the full response
+
+        self._send(
+            200,
+            body,
+            ctype,
+            extra_headers={"ETag": f'"{etag}"', "Last-Modified": last_mod},
+        )
 
     # -- GET ------------------------------------------------------------- #
     def do_GET(self) -> None:

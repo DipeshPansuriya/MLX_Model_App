@@ -206,14 +206,6 @@ class TestTicksAndEmoji:
         assert not re.search("[\U0001f000-\U0001ffff\u2705\u2713\u2714\u2715\u2716]", text)
 
 
-class TestStartConfirm:
-    def test_the_step_is_a_card_with_a_grid_of_fields(self):
-        step = section('id="startConfirm"', 'id="serverToolsWarn"')
-        assert "settings-grid" in step
-        assert re.search(r"\.start-confirm\s*\{[^}]*border: 1px solid var\(--line\)", ALL_CSS)
-        assert re.search(r"\.start-confirm\s*\{[^}]*border-radius: 12px", ALL_CSS)
-
-
 class TestClashes:
     def test_spec_numbers(self):
         assert re.search(r"\.title\s*\{[^}]*font-size: 18px", CSS["shell.css"])

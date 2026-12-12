@@ -137,6 +137,12 @@ function createPicker(sel, { onLeave } = {}) {
 /* ───────────── model cards ───────────── */
 const FIT_LABEL = { great: "great fit", good: "good fit", tight: "tight fit", "too-large": "too large", unknown: "fit unknown" };
 
+// Draft models (speculative decoding) are not standalone; users should not delete them.
+function isDraftModel(repo) {
+  const lower = repo.toLowerCase();
+  return lower.includes("dflash") || lower.includes("draft");
+}
+
 function fitBadge(fit) {
   return fit ? `<span class="fit fit-${esc(fit)}">${esc(FIT_LABEL[fit] || fit)}</span>` : "";
 }
@@ -192,7 +198,7 @@ function renderModelCards(models, server, downloads) {
         button("reveal", "Reveal") +
         aliasButton(m.repo) +
         copyButton(m.repo) +
-        button("delete", "Delete", "btn-danger"),
+        (isDraftModel(m.repo) ? "" : button("delete", "Delete", "btn-danger")),
     );
   }).join(""));
 
@@ -436,7 +442,7 @@ function renderDownloaded(downloads) {
         dom("div", { cls: "card-sub mono", text: m.size_h || "" }),
         dom("div", { cls: "card-actions" },
           m.complete === false ? act("download", "Resume") : null,
-          act("delete", "Delete", "btn-danger")));
+          isDraftModel(m.repo) ? null : act("delete", "Delete", "btn-danger")));
     }));
   const none = !rows.length && !shownActive;
   const everything = !(state.snapshot?.models || []).length && !downloads.length;

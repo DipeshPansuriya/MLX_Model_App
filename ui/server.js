@@ -28,7 +28,7 @@ function render(snap) {
   const runningDot = unloaded ? "dot-bad" : "dot-ok";
   setHTML($("#serverState"), server.running
     ? `<span class="dot ${runningDot}"></span>${esc(unloaded
-      ? "Model not loaded: press Stop, then Start Server" : runningNames(server))}`
+      ? "Model not loaded: press Stop, then Start Server again" : runningNames(server))}`
     : `<span class="dot dot-warn"></span>Stopped`);
   $("#navServerDot").className = "dot " + (server.running ? runningDot : "");
   setText($("#navServerText"),
@@ -304,13 +304,6 @@ function paintEngine(set) {
   $("#engineAnthropic").checked = anthropicWanted();
   showLine("#engineWhy", engineNeed(engineId()) ? "" : engineReason(set));
   paintInstall("server", engineId());
-  const missing = engine?.missing || [];
-  const box = $("#engineMissing");
-  if (box.hidden && missing.length) box.open = true;
-  box.hidden = !missing.length;
-  setText($("#engineMissingTitle"), `Not available with this engine (${missing.length})`);
-  setHTML($("#engineMissingList"), missing.map(([what, why]) =>
-    `<li>${esc(what)}: ${esc(why)}</li>`).join(""));
   paintClientSettings(engine);
 }
 
@@ -548,9 +541,6 @@ function renderSideServer(server) {
   progress.hidden = !(stopping || loading);
   setText(progress, stopping ? "Stopping…" : loading ? `Loading ${repo ? displayName(repo) : "the model"}…` : "");
 
-  const button = $("#sideServerBtn");
-  setText(button, server.running || server.starting ? "Stop" : "Start");
-  button.disabled = !!state.stopping && !!server.running;
   setText($("#sideEngine"), repo || server.running ? engineName : "—");
   setText($("#sideModel"), repo ? displayName(repo) : "—");
   const quant = $("#sideQuant");
@@ -584,23 +574,11 @@ function setGuide(open) {
   $("#guideToggle").setAttribute("aria-expanded", String(open));
 }
 
-function pressSideServer() {
-  const server = state.server;
-  if (server?.running || server?.starting) {
-    state.stopping = true;
-    renderSideServer(server);
-    return stopServer();
-  }
-  showView("server");
-  if (serverSet().length) return openStartConfirm();
-}
-
 function wireServerCard() {
-  $("#sideServerBtn").addEventListener("click", pressSideServer);
   $("#guideToggle").addEventListener("click", () => setGuide($("#guidePanel").hidden));
   $("#guideGoInstall").addEventListener("click", () => showView("settings"));
   $("#guideGoModel").addEventListener("click", () => showView("download"));
-  $("#guideGoStart").addEventListener("click", pressSideServer);
+  $("#guideGoStart").addEventListener("click", () => showView("server"));
   $("#guideGoConnect").addEventListener("click", async () => {
     showView("server");
     try { await navigator.clipboard.writeText($("#endpointText").textContent); toast("Endpoint copied"); }

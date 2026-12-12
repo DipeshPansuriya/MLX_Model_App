@@ -85,7 +85,6 @@
       <div class="side-server" id="sideServer" role="group" aria-label="Server status">
         <div class="side-server-top">
           <span class="dot" id="sideDot" aria-hidden="true"></span><span class="side-state" id="sideState" role="status">Stopped</span>
-          <button type="button" class="btn btn-mini" id="sideServerBtn">Start</button>
         </div>
         <p class="side-progress" id="sideProgress" role="status" hidden></p>
         <div class="side-fact"><span>Engine</span><span id="sideEngine">—</span></div>
@@ -531,10 +530,6 @@
           <!-- The status region below says the same words to a screen reader. -->
           <p class="server-why" id="serverWhy" aria-hidden="true" hidden></p>
           <div class="sr-only" id="serverStartWhy" role="status"></div>
-          <details class="engine-details" id="engineMissing" hidden>
-            <summary id="engineMissingTitle"></summary>
-            <ul class="hint" id="engineMissingList"></ul>
-          </details>
           <p class="hint server-link"><a href="#config">Reply, cache and context settings: open Configuration</a></p>
           <div class="server-row">
             <label class="check">
@@ -542,61 +537,10 @@
               <span>Run in background</span>
             </label>
           </div>
-          <p class="hint" id="serverBackgroundNote">Closing the window leaves the server on: it keeps running and holding memory until you press Stop. A background MLX server has no password and keeps running until Stop.</p>
+          <p class="hint" id="serverBackgroundNote">Closing the window leaves the server on: it keeps running and holding memory until you press <strong>Stop</strong>. A background MLX server has no password and keeps running until you press <strong>Stop</strong>.</p>
           <div class="server-row">
             <button class="btn btn-primary btn-soft" id="serverStartBtn" aria-describedby="serverStartWhy serverApplyNote">Start Server</button>
-            <button class="btn btn-ghost" id="serverStopBtn" hidden>Stop</button>
             <span class="hint" id="serverApplyNote"></span>
-          </div>
-          <div class="start-confirm" id="startConfirm" role="group" aria-labelledby="startConfirmTitle" hidden>
-            <div class="panel-head"><span id="startConfirmTitle">Check, then start</span></div>
-            <div class="kv-row"><span>Engine</span><span id="confirmEngine"></span></div>
-            <div class="kv-row"><span>Model</span><span class="mono" id="confirmModel"></span></div>
-            <div class="settings-grid">
-              <div class="setting">
-                <label for="confirm-max_context_tokens">Context limit (tokens)</label>
-                <input type="number" step="1" inputmode="numeric" class="input" id="confirm-max_context_tokens" aria-describedby="confirm-max_context_tokens-note" />
-                <span class="hint" id="confirm-max_context_tokens-note"></span>
-              </div>
-              <div class="setting">
-                <label for="confirm-server_reasoning">Reasoning</label>
-                <select id="confirm-server_reasoning" class="select" aria-describedby="confirm-server_reasoning-note"><option value="">Model default</option><option value="on">On</option><option value="off">Off</option></select>
-                <span class="hint" id="confirm-server_reasoning-note"></span>
-              </div>
-              <div class="setting">
-                <label for="confirm-vision">Vision</label>
-                <input type="text" class="input" id="confirm-vision" value="Off" disabled aria-describedby="confirm-vision-note" />
-                <span class="hint" id="confirm-vision-note">Not supported by either engine.</span>
-              </div>
-              <div class="setting">
-                <label for="confirm-prompt_cache_size">Prompt cache (conversations)</label>
-                <input type="number" step="1" inputmode="numeric" class="input" id="confirm-prompt_cache_size" aria-describedby="confirm-prompt_cache_size-note" />
-                <span class="hint" id="confirm-prompt_cache_size-note"></span>
-              </div>
-              <div class="setting">
-                <label for="confirm-prompt_cache_bytes">Prompt cache limit (bytes)</label>
-                <input type="number" step="1" inputmode="numeric" class="input" id="confirm-prompt_cache_bytes" aria-describedby="confirm-prompt_cache_bytes-note" />
-                <span class="hint" id="confirm-prompt_cache_bytes-note"></span>
-              </div>
-              <div class="setting">
-                <label for="confirm-kv_bits">KV cache bits</label>
-                <select id="confirm-kv_bits" class="select" aria-describedby="confirm-kv_bits-note"><option value="">Off (full precision)</option><option value="8">8</option><option value="4">4</option></select>
-                <span class="hint" id="confirm-kv_bits-note"></span>
-              </div>
-              <div class="setting">
-                <label for="confirm-server_max_reply_tokens">Reply tokens (default)</label>
-                <input type="number" step="1" inputmode="numeric" class="input" id="confirm-server_max_reply_tokens" aria-describedby="confirm-server_max_reply_tokens-note" />
-                <span class="hint" id="confirm-server_max_reply_tokens-note"></span>
-              </div>
-            </div>
-            <label class="check"><input type="checkbox" id="confirmBackground" /><span>Run in background (keeps holding memory until Stop)</span></label>
-            <p class="hint">A background MLX server has no password and keeps running until Stop.</p>
-            <p class="hint">Changes here are saved as this model's settings.</p>
-            <p class="field-error" id="confirmError" role="alert"></p>
-            <div class="server-row">
-              <button class="btn btn-primary btn-soft" type="button" id="confirmStartBtn">Start now</button>
-              <button class="btn btn-ghost" type="button" id="confirmCancelBtn">Cancel</button>
-            </div>
           </div>
         </div>
         <div class="notice" id="serverToolsWarn" hidden>

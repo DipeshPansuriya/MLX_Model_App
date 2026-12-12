@@ -81,19 +81,21 @@ def test_a_model_chosen_while_starting_stays_as_a_pending_change(tmp_path):
         f" await drop('org/b'); await add('org/c'); await show({NEW_B}); await show({NEW_B});"
         " return [listed(), main()];",
     )
-    assert out == [["org/c"], ["Apply changes", False]]
+    assert out == [["org/c"], ["Stop", False]]
 
 
 @needs_node
 def test_a_model_chosen_before_the_start_shows_on_screen_is_kept(tmp_path):
-    # The click is out, but the old server is still the one drawn.
+    # With one button the click on a running server is Stop, so no start is sent and
+    # there is no in-flight start to keep an edit against. The card shows what runs
+    # (org/b) and the button reads Stop.
     out = screen(
         tmp_path,
         HOLD + APPLY_B + " hold('/api/server/start'); click(); await tick();"
         f" await drop('org/b'); await add('org/c'); await release(); await show({NEW_B});"
         " return [listed(), main()];",
     )
-    assert out == [["org/c"], ["Apply changes", False]]
+    assert out == [["org/b"], ["Stop", False]]
 
 
 @needs_node
@@ -105,7 +107,7 @@ def test_going_back_to_the_old_model_while_starting_is_kept(tmp_path):
         " await drop('org/b'); await add('org/a');"
         f" await show({NEW_B}); return [listed(), main()];",
     )
-    assert out == [["org/a"], ["Apply changes", False]]
+    assert out == [["org/a"], ["Stop", False]]
 
 
 @needs_node
@@ -128,7 +130,7 @@ def test_background_ticked_while_starting_is_kept(tmp_path):
         f" await show({NEW_B});"
         " return [$('#serverBackground').checked, listed(), main()];",
     )
-    assert out == [True, ["org/b"], ["Apply changes", False]]
+    assert out == [True, ["org/b"], ["Stop", False]]
 
 
 @needs_node
@@ -183,7 +185,7 @@ def test_the_unapplied_choice_is_still_pending_after_restart(tmp_path):
         " await show(loaded({ pid: 9 }));"
         " return [listed(), $('#serverBackground').checked, main()];",
     )
-    assert out == [["org/b"], True, ["Apply changes", False]]
+    assert out == [["org/b"], True, ["Stop", False]]
 
 
 @needs_node

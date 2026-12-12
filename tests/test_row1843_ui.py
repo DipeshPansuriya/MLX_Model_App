@@ -57,20 +57,20 @@ def test_activity_builds_everything_from_dom_calls_only():
 def test_a_ready_server_shows_state_engine_model_quant_and_connections(tmp_path):
     out = js(
         tmp_path,
-        'render(up()); return ["#sideState", "#sideServerBtn", "#sideEngine",'
+        'render(up()); return ["#sideState", "#sideEngine",'
         ' "#sideModel", "#sideQuant", "#sideConnections"].map(text);',
     )
-    assert out == ["Ready", "Stop", "OptiQ", "Llama-3.2-3B-Instruct-4bit", "4-bit", "2 connected"]
+    assert out == ["Ready", "OptiQ", "Llama-3.2-3B-Instruct-4bit", "4-bit", "2 connected"]
 
 
 @needs_node
 def test_a_stopped_server_offers_start_and_hides_the_figures(tmp_path):
     out = js(
         tmp_path,
-        'render(down()); return [text("#sideState"), text("#sideServerBtn"),'
+        'render(down()); return [text("#sideState"),'
         ' text("#sideConnections"), document.querySelector("#sideProgress").hidden];',
     )
-    assert out == ["Stopped", "Start", "—", True]
+    assert out == ["Stopped", "—", True]
 
 
 @needs_node
@@ -123,12 +123,13 @@ def test_a_hostile_model_name_is_text_on_the_card(tmp_path):
 
 
 @needs_node
-def test_the_side_button_stops_a_running_server_and_says_stopping(tmp_path):
+def test_the_stop_button_stops_a_running_server_and_says_stopping(tmp_path):
+    # One button: while the server runs it reads Stop; pressing it stops the server.
     out = js(
         tmp_path,
         """
       render(up()); respond = () => reply({ ok: true });
-      document.querySelector("#sideServerBtn").listeners.click({});
+      document.querySelector("#serverStartBtn").listeners.click({});
       await new Promise((r) => setTimeout(r, 0));
       return [calls.filter((c) => c.path === "/api/server/stop").length, state.stopping];""",
     )
@@ -136,12 +137,12 @@ def test_the_side_button_stops_a_running_server_and_says_stopping(tmp_path):
 
 
 @needs_node
-def test_the_side_button_without_a_model_goes_to_the_server_page(tmp_path):
+def test_the_guide_start_step_goes_to_the_server_page(tmp_path):
     out = js(
         tmp_path,
         """
       render(down()); showView("logs");
-      document.querySelector("#sideServerBtn").listeners.click({});
+      document.querySelector("#guideGoStart").listeners.click({});
       return [state.view, calls.filter((c) => c.path === "/api/server/start").length];""",
     )
     assert out == ["server", 0]

@@ -6,7 +6,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-MODULES = sorted(path.name for path in ROOT.glob("*.py"))
+# Dev scripts that are not app modules never ship; every other root module must.
+NOT_SHIPPED = {"test_speculative_decoding.py"}
+MODULES = sorted(p.name for p in ROOT.glob("*.py") if p.name not in NOT_SHIPPED)
 
 
 def read(name: str) -> str:
