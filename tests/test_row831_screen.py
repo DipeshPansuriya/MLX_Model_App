@@ -199,8 +199,7 @@ def test_focus_and_announcement_follow_add_and_remove(tmp_path):
     # The card is full after the one model, so focus goes to that model's remove button.
     # With no model left the Add button is inside the closed disclosure, so focus
     # goes to its summary, which is always on screen.
-    assert out == [["org/a", "Added a.", True],
-                   ["#serverAddDetails summary", "Removed a.", True]]
+    assert out == [["org/a", "Added a.", True], ["#serverAddDetails summary", "Removed a.", True]]
 
 
 @needs_node

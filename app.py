@@ -1060,8 +1060,7 @@ class State:
         hw = hardware()
         aliases = model_aliases()
         models = [
-            {**m, "alias": aliases.get(m["repo"])}
-            for m in _cached_now("models", installed_models)
+            {**m, "alias": aliases.get(m["repo"])} for m in _cached_now("models", installed_models)
         ]
         mlx_v = pkg_version("mlx")
         mlx_lm_v = pkg_version("mlx-lm")
