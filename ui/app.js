@@ -18,9 +18,19 @@ function wire() {
   }
   createPicker("#serverModelSelect", {
     onLeave(escaped) {
-      showAddPicker(false);
-      if (escaped) $("#serverAddBtn").focus();
+      // Leaving the search closes the picker, not the disclosure that holds the
+      // button, so what was typed is not lost; Escape goes back to the summary.
+      $("#serverAddPicker").hidden = true;
+      $("#serverAddBtn").setAttribute("aria-expanded", "false");
+      if (escaped) $("#serverAddDetails").querySelector("summary").focus();
     },
+  });
+  // One click: the disclosure's own line opens the picker and puts the caret in it.
+  $("#serverAddDetails").querySelector("summary").addEventListener("click", (event) => {
+    event.preventDefault();
+    showAddPicker(true);
+    $("#serverModelSelectSearch").focus();
+    pickers["#serverModelSelect"].open();
   });
 
   wireModelPill();
@@ -81,6 +91,8 @@ function wire() {
 
   $("#serverModelSelect").addEventListener("change", addServerModel);
   $("#serverAddBtn").addEventListener("click", () => {
+    // The button is its own way in, so the summary must not stand in front of it.
+    if ($("#serverAddDetails")) $("#serverAddDetails").open = true;
     showAddPicker(true);
     $("#serverModelSelectSearch").focus();
     pickers["#serverModelSelect"].open();

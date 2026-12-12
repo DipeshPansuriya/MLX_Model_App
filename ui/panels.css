@@ -69,6 +69,23 @@
 .tile-note { font-size: 12px; color: var(--text-2); }
 
 /* ───────────── Panels ───────────── */
+/* A page split in two: the group of panels said in one line. */
+.section-head {
+  margin: 18px 0 10px; font-size: 11px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .06em; color: var(--text-2);
+}
+.section-note { margin: 0 0 10px; }
+
+/* A choice already made for you: kept, but not in the way. */
+.add-model > summary {
+  cursor: pointer; margin: 10px 0 0; list-style: none;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.add-model > summary::-webkit-details-marker { display: none; }
+.add-model > summary::before { content: "+"; font-weight: 700; }
+.add-model[open] > summary::before { content: "−"; }
+.add-model > summary:hover { color: var(--text); }
+
 .panel {
   background: var(--panel); border: 1px solid var(--line);
   border-radius: 12px; padding: 16px; margin-bottom: 12px;

@@ -2,10 +2,18 @@
    Decision (row 1936): the tool cards ("Tools") stay inside the Overview panel of the
    server page. They are copy-only help, so they get no page of their own. */
 
-// Where focus goes when its button cannot be used: never Start or Stop.
+// Where focus goes when its button cannot be used: never Start or Stop. The add
+// button lives in a collapsed disclosure, so a closed one is skipped for its summary.
 function spareControl() {
   const add = $("#serverAddBtn");
-  return add.disabled ? $("#serverBackground") : add;
+  if (add.disabled) return $("#serverBackground");
+  return visibleAdd() ? add : $("#serverAddDetails").querySelector("summary");
+}
+
+// The add button is only reachable while the disclosure holding it is open.
+function visibleAdd() {
+  const details = $("#serverAddDetails");
+  return !details || details.open;
 }
 
 // A start has been sent and the server it makes is not on screen yet.
@@ -38,14 +46,18 @@ function addServerModel() {
   const add = $("#serverAddBtn");
   const row = Array.from($("#serverModelList").querySelectorAll("[data-remove]"))
     .find((btn) => btn.dataset.remove === repo);
-  (add.disabled && row ? row : add).focus();
+  if (add.disabled && row) row.focus();
+  else if (visibleAdd()) add.focus();
+  else $("#serverAddDetails").querySelector("summary").focus();
 }
 
 function removeServerModel(repo) {
   editServerSet(serverSet().filter((other) => other !== repo));
   setText($("#serverSetStatus"), `Removed ${displayName(repo)}.`);
   const next = $("#serverModelList").querySelectorAll("[data-remove]")[0];
-  (serverSet().length && next ? next : $("#serverAddBtn")).focus();
+  if (serverSet().length && next) next.focus();
+  else if (visibleAdd()) $("#serverAddBtn").focus();
+  else $("#serverAddDetails").querySelector("summary").focus();
 }
 
 // Warn only for models marked as unable to call tools; unmarked means unknown.
