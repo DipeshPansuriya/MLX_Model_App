@@ -359,7 +359,8 @@ def _stream_chat(
         yield ("error", str(exc))
         return
     reader = (conn, body, inbox.put, headers) if headers else (conn, body, inbox.put)
-    threading.Thread(target=_read_reply, args=reader, daemon=True).start()
+    read = getattr(app_module, "_read_reply", _read_reply)  # the app's own name can be replaced
+    threading.Thread(target=read, args=reader, daemon=True).start()
     pieces, first = 0, None
     try:
         while True:
