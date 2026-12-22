@@ -14,6 +14,8 @@ from conftest import ROOT
 from test_row656_app import cache_model
 from test_ui_behaviour import needs_node, run
 
+import model_scanner
+
 REPO = "org/model"
 
 
@@ -130,7 +132,8 @@ class TestStaleDownloadMarker:
         assert app_module._model_complete(root, REPO) is False
 
     def test_a_newer_revision_the_hub_reports_incomplete(self, app_module, monkeypatch):
-        monkeypatch.setattr(app_module, "_hub_reports_incomplete", lambda repo: True)
+        # Patched where _model_complete looks it up, or the real one still answers.
+        monkeypatch.setattr(model_scanner, "_hub_reports_incomplete", lambda repo: True)
         root = cached(app_module, {"aaa": ["config.json"], "bbb": RUNTIME}, "bbb")
         assert app_module._model_complete(root, REPO) is False
 

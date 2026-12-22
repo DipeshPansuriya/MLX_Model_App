@@ -247,7 +247,7 @@ SETTINGS_LOCK = threading.Lock()
 # a server that this one replaced is started again.
 START_WATCH_SECONDS = 600
 # Versions verified for this release (mirrors requirements.txt).
-PINNED_PACKAGES = {"mlx": "0.32.5", "mlx-lm": "0.32.2", "huggingface-hub": "2.6.0"}
+PINNED_PACKAGES = {"mlx": "0.32.5", "mlx-lm": "0.32.2", "huggingface-hub": "2.8.0"}
 
 # New on every launch. Handed to our own window in the URL fragment, never served,
 # so an /api request carrying it came from our own UI.
@@ -1153,7 +1153,7 @@ class State:
 STATE = State()
 
 # Initialize loadtest_manager with STATE and other dependencies
-loadtest_manager._set_state(STATE, APP_DIR, LOADTEST_SCRIPT, HOST, PORT)
+loadtest_manager._set_state(STATE, APP_DIR, LOADTEST_SCRIPT, HOST, PORT, app=globals())
 
 
 # --------------------------------------------------------------------------- #
@@ -1426,11 +1426,13 @@ def worker_download(repo: str) -> None:
                 nonlocal pct
                 if total and not cancel.is_set():
                     now = time.monotonic()
-                    if now - last_update[0] < 0.1:  # 100ms = 10/sec
+                    written = done + min(received, size)
+                    at = max(pct, min(99, int(written * 100 / total)))
+                    # A new percent always shows; the bytes alone at most 10 times a second.
+                    if at == pct and now - last_update[0] < 0.1:
                         return
                     last_update[0] = now
-                    written = done + min(received, size)
-                    pct = max(pct, min(99, int(written * 100 / total)))
+                    pct = at
                     _set_download(repo, "running", label, pct, written, total)
 
             hf_hub_download(

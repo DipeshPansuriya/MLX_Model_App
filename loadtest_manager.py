@@ -29,6 +29,8 @@ import loadtest_compare
 import model_info
 
 # Set by app.py after importing; avoids circular import.
+# APP is app.py's globals(): the logs, ps and the private files stay in one place.
+APP = None
 STATE = None
 APP_DIR = None
 LOADTEST_SCRIPT = None
@@ -56,9 +58,10 @@ CHAT_ONLY_SETTINGS = ("chat_max_reply_tokens", "chat_temperature", "chat_top_p")
 PERFORMANCE_SETTINGS = ("performance_mode", "kv_bits", "kv_group_size", "prefill_step_size")
 
 
-def _set_state(state, app_dir, loadtest_script, host=None, port=None):
+def _set_state(state, app_dir, loadtest_script, host=None, port=None, app=None):
     """Initialize module-level references to avoid circular imports."""
-    global STATE, APP_DIR, LOADTEST_SCRIPT, HOST, PORT
+    global STATE, APP_DIR, LOADTEST_SCRIPT, HOST, PORT, APP
+    APP = app
     STATE = state
     APP_DIR = app_dir
     LOADTEST_SCRIPT = loadtest_script
@@ -83,19 +86,13 @@ def _loadtest_command() -> list[str]:
 def _loadtest_complain(message: str) -> None:
     if message not in STATE.loadtest_complaints:
         STATE.loadtest_complaints.add(message)
-        _log_app("warning", message)
-
-
-def _log_app(level: str, message: str, **fields) -> None:
-    """Thin wrapper to call app.py's log_app."""
-    # This will be imported from app.py at runtime
-    pass
+        APP["log_app"]("warning", message)
 
 
 def _read_loadtest() -> list[dict]:
     """The stored runs, oldest first. Never raises."""
     try:
-        raw = _read_small(_loadtest_file(), LOADTEST_RESULT_BYTES)
+        raw = APP["_read_small"](_loadtest_file(), LOADTEST_RESULT_BYTES)
         runs = json.loads(raw.decode("utf-8"))["runs"]
         return [
             run
@@ -129,7 +126,7 @@ def _save_loadtest(record: dict) -> None:
         text = json.dumps({"runs": kept})
     try:
         APP_DIR.mkdir(parents=True, exist_ok=True)
-        _write_private(_loadtest_file(), text)
+        APP["_write_private"](_loadtest_file(), text)
     except OSError as exc:
         _loadtest_complain(f"loadtest.json cannot be written ({type(exc).__name__})")
 
@@ -193,7 +190,7 @@ def _loadtest_blocked_locked(repo: str) -> str | None:
     """Why no load test of ``repo`` may start now. The caller holds ``STATE.lock``."""
     if STATE.testing():
         return "a load test is already running"
-    if STATE.server_pending or STATE.server_proc is not None or _pid_alive(STATE.server_pid):
+    if STATE.server_pending or STATE.server_proc is not None or APP["_pid_alive"](STATE.server_pid):
         return "stop the API server first"
     if STATE.install["running"]:
         return "an install is running"
@@ -202,35 +199,6 @@ def _loadtest_blocked_locked(repo: str) -> str | None:
     if repo in STATE.deleting:
         return "the model is being deleted"
     return None
-
-
-def _pid_alive(pid: int | None) -> bool:
-    if not pid or pid <= 0:
-        return False
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
-
-
-def _read_small(path: Path, limit: int) -> bytes:
-    """Read a small file; refuse anything larger."""
-    with open(path, "rb") as handle:
-        size = os.fstat(handle.fileno()).st_size
-        if size > limit:
-            raise ValueError(f"file too large: {size} bytes")
-        return handle.read()
-
-
-def _write_private(path: Path, text: str) -> None:
-    """Write text to path with user-only permissions."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write(text)
-    os.chmod(path, 0o600)
 
 
 def _direct_test_launch(
@@ -441,26 +409,9 @@ def _write_loadtest_pidfile(run: dict, **pids) -> None:
     """Who to end if this app dies: each pid with its start time."""
     saved = run.setdefault("pids", {"repo": run["repo"]})
     for name, pid in pids.items():
-        saved[name], saved[f"{name}_started"] = pid, _ps_field(pid, "lstart")
+        saved[name], saved[f"{name}_started"] = pid, APP["_ps_field"](pid, "lstart")
     with contextlib.suppress(OSError):
-        _write_private(_loadtest_pidfile(), json.dumps(saved))
-
-
-def _ps_field(pid: int, field: str) -> str:
-    """One field of one process from ``ps``; empty when the process is gone."""
-    try:
-        result = subprocess.run(
-            ["ps", "-p", str(pid), "-o", field],
-            capture_output=True,
-            text=True,
-            timeout=2,
-            check=False,
-        )
-        if result.returncode != 0:
-            return ""
-        return result.stdout.strip()
-    except (subprocess.TimeoutExpired, OSError):
-        return ""
+        APP["_write_private"](_loadtest_pidfile(), json.dumps(saved))
 
 
 def _loadtest_event(run: dict, event: dict) -> None:
@@ -503,10 +454,10 @@ def _watch_loadtest(run: dict, workdir: Path) -> None:
             try:
                 _loadtest_event(run, json.loads(line))
             except Exception as exc:  # one bad line must not end the watch
-                _log_app("warning", "load test: unusable event", error=type(exc).__name__)
+                APP["log_app"]("warning", "load test: unusable event", error=type(exc).__name__)
         proc.wait(timeout=LOADTEST_WAIT_SECONDS)
     except Exception as exc:
-        _log_app("error", "load test watch failed", error=repr(exc)[:300])
+        APP["log_app"]("error", "load test watch failed", error=repr(exc)[:300])
     finally:
         _kill_runner(proc)
         # The server does not exit by itself when the runner is gone.
@@ -519,7 +470,7 @@ def _watch_loadtest(run: dict, workdir: Path) -> None:
                 record["reason"] = "the test runner stopped unexpectedly"
         if record["status"] == "failed":
             lines = _log_tail(workdir / "runner.log") + _log_tail(workdir / "server.log")
-            _log_app(
+            APP["log_app"](
                 "error",
                 "load test failed",
                 repo=record["repo"],
@@ -529,14 +480,9 @@ def _watch_loadtest(run: dict, workdir: Path) -> None:
         shutil.rmtree(workdir, ignore_errors=True)
         _loadtest_pidfile().unlink(missing_ok=True)
         _save_loadtest(record)
-        _log_activity("loadtest", record["repo"], record["status"], record["reason"])
+        APP["log_activity"]("loadtest", record["repo"], record["status"], record["reason"])
         with STATE.lock:
             run["status"], run["active"] = record["status"], False
-
-
-def _log_activity(action: str, model: str, status: str, detail: str) -> None:
-    """Thin wrapper to call app.py's log_activity."""
-    pass
 
 
 def _kill_runner(proc: subprocess.Popen) -> None:
@@ -580,16 +526,16 @@ def shutdown_loadtest() -> None:
 def _end_left(saved: dict, name: str, marks: tuple[str, ...]) -> None:
     """Kill the process stored as ``name``, only while it is still the one we started."""
     pid, started = saved.get(name), saved.get(f"{name}_started")
-    if type(pid) is not int or not started or not _pid_alive(pid):
+    if type(pid) is not int or not started or not APP["_pid_alive"](pid):
         return
-    command = f"{_ps_field(pid, 'command')} "
-    if _ps_field(pid, "lstart") == started and all(mark in command for mark in marks):
+    command = f"{APP['_ps_field'](pid, 'command')} "
+    if APP["_ps_field"](pid, "lstart") == started and all(mark in command for mark in marks):
         with contextlib.suppress(OSError):
             if os.getpgid(pid) == pid:
                 os.killpg(pid, signal.SIGKILL)
             else:
                 os.kill(pid, signal.SIGKILL)
-        _log_app("info", "ended a left over load test process", pid=pid, kind=name)
+        APP["log_app"]("info", "ended a left over load test process", pid=pid, kind=name)
 
 
 def _end_test_server(saved: dict) -> None:
@@ -609,7 +555,7 @@ def _end_test_server(saved: dict) -> None:
 def restore_loadtest() -> None:
     """Clear what a killed app left: end only processes that are still ours."""
     try:
-        saved = json.loads(_read_small(_loadtest_pidfile(), 4096))
+        saved = json.loads(APP["_read_small"](_loadtest_pidfile(), 4096))
         saved["repo"]
     except Exception:  # missing or unusable: nothing is signalled
         saved = {}

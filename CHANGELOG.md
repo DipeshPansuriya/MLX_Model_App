@@ -3,6 +3,19 @@
 All notable changes to MLX Studio are documented here.
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Install / Update pins `huggingface-hub` 2.8.0; the audit set pins `transformers` 5.27.1.
+
+### Fixed
+
+- A load test server or runner left by a killed app is ended again at the next start.
+- Load test failures are written to the app and activity logs again.
+- The load test files are written atomically and read without following links again.
+- Download progress shows a new percent at once.
+
 ## [2.0.14] — 2026-12-12
 
 The latest release. Supersedes 2.0.13, which has none of these changes. The update
