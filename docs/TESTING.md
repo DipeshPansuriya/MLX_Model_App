@@ -184,7 +184,7 @@ The suite was not re-run for this document.
 | Settings pages | `test_row1842_general.py`, `test_row1842_settings_pages.py`, `test_row1842_shortcuts.py`, `test_row1842_login.py`, `test_row1842_mac.py`, `test_row1842_assistants.py`, `test_row1842_assistants_ui.py` |
 | Server pages | `test_row1843_port.py`, `test_row1843_key.py`, `test_row1843_open_start.py`, `test_row1843_requests.py`, `test_row1843_connections.py`, `test_row1843_ui.py` |
 | Models pages | `test_row1844_downloads_page.py`, `test_row1844_model_table.py`, `test_row1844_engines.py`, `test_row1844_import.py`, `test_row1844_tool_cards.py` |
-| Pins | `test_row1846_pins.py` (mlx 0.32.5, huggingface-hub 2.6.0, transformers 5.26.0) |
+| Pins | `test_row1846_pins.py` (mlx 0.32.5, huggingface-hub 2.8.0, transformers 5.27.1) |
 
 These tests use a fake page harness and temporary folders. A shortcut, a dialog or a
 menu is tested as code, not as a click in the app window.

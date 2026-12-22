@@ -46,6 +46,11 @@ updates:
     exclude-paths:
       - "packaging/optiq-lock.txt"
     open-pull-requests-limit: 5
+    # transformers (5.27.1) requires tokenizers<0.24, so a newer one cannot be
+    # resolved with it. Remove this once transformers accepts it.
+    ignore:
+      - dependency-name: "tokenizers"
+        versions: [">=0.24"]
     # Packages that must move together get one PR: mlx needs mlx-metal at the
     # same version; transformers limits tokenizers and huggingface-hub.
     groups:

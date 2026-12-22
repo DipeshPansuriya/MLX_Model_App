@@ -5,6 +5,10 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Install / Update pins `huggingface-hub` 2.8.0; the audit set pins `transformers` 5.27.1.
+
 ### Fixed
 
 - A load test server or runner left by a killed app is ended again at the next start.
