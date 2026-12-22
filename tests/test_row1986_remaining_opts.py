@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import builtins
 import time
 import urllib.request
+
+from conftest import ROOT
 
 
 class TestStaticFileCache:
@@ -196,13 +199,18 @@ class TestPortListenerCache:
 class TestHuggingfacePreload:
     """huggingface_hub should be pre-loaded at startup."""
 
-    def test_hf_imported_at_module_level(self, app_module):
-        """The app module has huggingface_hub available without lazy import."""
-        # After app.py is loaded, huggingface_hub should be importable
-        # (it may already be in sys.modules from the import)
-        import huggingface_hub
+    def test_hf_imported_at_module_level(self, request, monkeypatch):
+        """Loading app.py imports huggingface_hub, installed or not (first run)."""
+        asked, real = set(), builtins.__import__
 
-        assert huggingface_hub is not None
+        def record(name, globals=None, *args, **kwargs):
+            if (globals or {}).get("__file__") == str(ROOT / "app.py"):
+                asked.add(name)
+            return real(name, globals, *args, **kwargs)
+
+        monkeypatch.setattr(builtins, "__import__", record)
+        request.getfixturevalue("app_module")
+        assert "huggingface_hub" in asked
 
 
 # -- helpers ---------------------------------------------------------------- #
