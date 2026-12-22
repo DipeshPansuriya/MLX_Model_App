@@ -38,7 +38,7 @@ described as done unless a bypass was attempted and failed.
 | Repository settings | squash/merge only, branch deleted on merge | — | free |
 | Actions hardening | SHA pinning required, read-only token | — | free |
 | Secret scanning | push protection + 19 local rules | 2 features plan-limited | free |
-| Code scanning | **CodeQL workflow (`codeql.yml`), 4 languages, weekly** | — | free for public |
+| Code scanning | **CodeQL default setup, 3 languages, weekly** | — | free for public |
 | Dependency updates | Dependabot actions + pip, weekly | — | free |
 | CI gates | 8 required checks listed, including automated review | — | free |
 | Release integrity | signature, manifest schema, bundle freshness | — | free |
@@ -196,15 +196,13 @@ the gap — 19 rules at pre-commit, pre-push and in CI.
 
 ### 7.2 Code scanning — CodeQL
 
-Enabled on 2026-11-24 through default setup. Now run by
-`.github/workflows/codeql.yml`, because default setup does not report on Dependabot
-pull requests; default setup is switched off when that workflow is merged.
+Enabled on 2026-11-24 through default setup:
 
 | Property | Value |
 |---|---|
-| State | workflow |
-| Query suite | `security-and-quality` |
-| Languages | `actions`, `python`, `javascript-typescript`, `c-cpp` |
+| State | `configured` |
+| Query suite | `default` |
+| Languages | `actions`, `python`, `javascript-typescript` |
 | Schedule | weekly, plus on push and PR |
 | Cost | free for public repositories |
 

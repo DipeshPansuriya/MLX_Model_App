@@ -93,7 +93,7 @@ code, it says so.
 | Secret scanning on commit and push | Built — 19 rules, 3 enforcement points | [PUSH-POLICY.md](PUSH-POLICY.md) |
 | CI security workflow | Built — 3 jobs on push and PR | [PUSH-POLICY.md](PUSH-POLICY.md) §7 |
 | Branch protection on `main` | Built — ruleset, no bypass; 8 required checks in the script, the eighth not yet applied | [BRANCH-POLICY.md](BRANCH-POLICY.md) §2 |
-| CodeQL code scanning | Built — workflow, 4 languages, weekly, 3 alerts fixed | [BRANCH-POLICY.md](BRANCH-POLICY.md) §7.2 |
+| CodeQL code scanning | Built — 3 languages, weekly, 3 alerts fixed | [BRANCH-POLICY.md](BRANCH-POLICY.md) §7.2 |
 | Automated PR review | Built — sticky report comment | [GITHUB-POLICY.md](GITHUB-POLICY.md) §3.1 |
 | Automated CI build on tag | Built: the `v2.0.9` tag run passed 6 of 6 jobs (2026-11-26) | [DEPLOYMENT.md](DEPLOYMENT.md) §8 |
 | Multi-turn context trimming | Open | [PRD.md](PRD.md) §10 |
