@@ -129,8 +129,8 @@ cd MLX_Model_App
 
 | | |
 |---|---|
-| OS | macOS 12+ on Apple Silicon. The launcher is built for 12.0; macOS 12 was not tested, and the MLX packages may need a newer macOS (not verified) |
-| Python | 3.10+ from [python.org](https://www.python.org/downloads/macos/) or `brew install python` |
+| OS | Apple Silicon Mac. The MLX packages need macOS 15+ (MLX 0.33.0 ships no build for macOS 14 or older). The launcher is built for 12.0 |
+| Python | 3.11+ for the MLX packages, from [python.org](https://www.python.org/downloads/macos/) or `brew install python` |
 | Packages | `mlx`, `mlx-lm`, installed from **Settings > General** at the pinned versions |
 | Optional | `pywebview` for the native window (falls back to the browser) |
 
@@ -477,7 +477,7 @@ Since 2.0.14 (the **Setup** tab is gone). **Settings > General** holds:
   last update check, with an **App update available** panel when the manifest is newer.
 - **Check GitHub for a new release:** asks GitHub only when you press it. Nothing is
   downloaded; a newer release gets an **Open release page** button.
-- **Runtime packages:** MLX 0.32.5, MLX-LM 0.32.2 and huggingface-hub 2.8.0 with **Install / Update**
+- **Runtime packages:** MLX 0.33.0, MLX-LM 0.32.2 and huggingface-hub 2.8.0 with **Install / Update**
   at the pinned versions (a newer installed version is kept), and **Install or update all**:
   it lists what would change for the pinned packages and the installable engines
   (OptiQ), asks you to confirm, then installs, updates and verifies, stopping at the

@@ -146,7 +146,7 @@ panel; versions refresh afterwards. It installs `mlx`, `mlx-lm` and
 pill. Equivalent CLI on a machine without newer versions:
 
 ```bash
-python3 -m pip install mlx==0.32.5 mlx-lm==0.32.2 huggingface-hub==2.8.0
+python3 -m pip install mlx==0.33.0 mlx-lm==0.32.2 huggingface-hub==2.8.0
 ```
 
 ### 3.6 Check for an app update
