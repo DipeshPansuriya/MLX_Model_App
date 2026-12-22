@@ -56,7 +56,7 @@ flowchart TD
 | Numeric, not lexical | `vt()` splits on `.`, `-`, `+`; digit runs become ints | `0.32.10 > 0.32.9` |
 | Missing installed version | Treated as older than any candidate | `None` → update |
 | Missing candidate | No update claimed | PyPI unreachable → no pill change |
-| Equal versions | No update | `0.32.5` vs `0.32.5` → up to date |
+| Equal versions | No update | `0.33.0` vs `0.33.0` → up to date |
 | No channel | Never claims an app update | `local build` |
 
 ## Rendered outcomes

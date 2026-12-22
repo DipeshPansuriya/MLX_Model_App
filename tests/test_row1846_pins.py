@@ -11,7 +11,7 @@ import pytest
 import optiq_engine
 
 ROOT = Path(__file__).resolve().parent.parent
-APP_PINS = {"mlx": "0.32.5", "mlx-lm": "0.32.2", "huggingface-hub": "2.8.0"}
+APP_PINS = {"mlx": "0.33.0", "mlx-lm": "0.32.2", "huggingface-hub": "2.8.0"}
 OLD = {
     "mlx": "0.32.4",
     "huggingface-hub": "2.4.0",
@@ -57,9 +57,9 @@ def test_current_docs_state_no_old_pin(path):
 
 
 def test_the_docs_name_the_new_pins():
-    assert "0.32.5" in _read("docs/RUNBOOK.md")
+    assert "0.33.0" in _read("docs/RUNBOOK.md")
     assert "2.8.0" in _read("docs/RUNBOOK.md")
-    assert "0.32.5" in _read("docs/DEPLOYMENT.md")
+    assert "0.33.0" in _read("docs/DEPLOYMENT.md")
     assert "2.8.0" in _read("README.md")
 
 
