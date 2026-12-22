@@ -247,7 +247,7 @@ SETTINGS_LOCK = threading.Lock()
 # a server that this one replaced is started again.
 START_WATCH_SECONDS = 600
 # Versions verified for this release (mirrors requirements.txt).
-PINNED_PACKAGES = {"mlx": "0.32.5", "mlx-lm": "0.32.2", "huggingface-hub": "2.8.0"}
+PINNED_PACKAGES = {"mlx": "0.33.0", "mlx-lm": "0.32.2", "huggingface-hub": "2.8.0"}
 
 # New on every launch. Handed to our own window in the URL fragment, never served,
 # so an /api request carrying it came from our own UI.

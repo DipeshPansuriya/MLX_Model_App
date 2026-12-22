@@ -88,7 +88,7 @@ single `pip` command typed by hand.
 ## 2. The worked example — the acceptance test of the whole idea
 
 A user installs `MLX.Studio-2.0.0.dmg`, drags the app to Applications, and opens
-it. Settings > General reports MLX `0.32.5` and MLX-LM `0.32.2` as `up to date`. They
+it. Settings > General reports MLX `0.33.0` and MLX-LM `0.32.2` as `up to date`. They
 open Download, search `qwen2.5-7b`, and download
 `mlx-community/Qwen2.5-7B-Instruct-1M-4bit`. They switch to Chat, press **Load**,
 watch the pill turn green, type a question, and read the answer as it streams,
