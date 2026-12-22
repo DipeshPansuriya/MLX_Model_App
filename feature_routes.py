@@ -7,6 +7,7 @@ it. The engine comparison and the tool "null" check need no route.
 from __future__ import annotations
 
 import os
+import platform
 import shutil
 import sys
 import threading
@@ -82,9 +83,34 @@ def install_plan(app) -> dict:
     )
 
 
+# The oldest macOS the pinned MLX has a build for. Move it with the pin.
+MLX_MIN_MACOS = 15
+
+
+def _macos_too_old(app) -> str | None:
+    """Why pip cannot install the pinned MLX on this Mac, or None."""
+    pin, current = app.PINNED_PACKAGES["mlx"], app.pkg_version("mlx")
+    if current and not app.is_newer(pin, current):
+        return None
+    version = platform.mac_ver()[0]
+    major = int(version.split(".")[0] or 0)
+    # 10.16 is what an old Python build reports on a newer Mac: let pip decide.
+    if not 11 <= major < MLX_MIN_MACOS:
+        return None
+    return (
+        f"MLX {pin} needs macOS {MLX_MIN_MACOS} or newer. This Mac has macOS {version}. "
+        "Nothing was changed: installed packages stay as they are."
+    )
+
+
 def pip_install(app, kind: str, lines: list[str]) -> bool:
     """Install the pinned packages with pip. The caller holds and frees the slot."""
     app.log_activity("install", PACKAGES, "running", f"{kind} started")
+    if reason := _macos_too_old(app):
+        lines.append(reason)
+        app.log_activity("install", PACKAGES, "failed", reason)
+        app.log_app("error", f"package {kind} refused", reason=reason)
+        return False
     mode = "--force-reinstall" if kind == "reinstall" else "--upgrade"
     cmd = [sys.executable, "-m", "pip", "install", mode, *app.install_specs()]
     lines.append("$ " + " ".join(cmd))

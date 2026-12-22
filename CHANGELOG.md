@@ -9,6 +9,7 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Install / Update pins `mlx` 0.33.0 and `huggingface-hub` 2.8.0; the audit set pins `transformers` 5.27.1.
 - `mlx` 0.33.0 has no build for macOS 14 or Python 3.10: the MLX packages now need macOS 15+ and Python 3.11+.
+- On macOS 14 or older, Install / Update now says why it cannot run and changes nothing.
 
 ### Fixed
 
