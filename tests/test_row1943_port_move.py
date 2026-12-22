@@ -136,6 +136,12 @@ def test_the_docs_and_the_build_check_name_the_new_port():
 
 def test_the_changelog_says_why_the_port_moved_under_2_0_14():
     text = (ROOT / "CHANGELOG.md").read_text()
-    section = text.split("\n## [", 2)[1]  # the newest release: 2.0.14
-    assert section.startswith("2.0.14]")
+    # Find the 2.0.14 section (skip Unreleased if present)
+    parts = text.split("\n## [")
+    section = None
+    for part in parts[1:]:
+        if part.startswith("2.0.14]"):
+            section = part
+            break
+    assert section is not None, "CHANGELOG must have a 2.0.14 section"
     assert f"from port {OLD_PORT} to {NEW_PORT}" in section

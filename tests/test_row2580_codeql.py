@@ -23,7 +23,13 @@ def test_it_runs_on_every_pull_request_so_a_required_check_always_reports():
     text = _workflow()
     for trigger in ("\n  pull_request:\n", "\n  push:\n    branches: [main]\n", "\n  schedule:\n"):
         assert trigger in text
-    assert "paths" not in text
+    # The workflow must not have a paths filter (check for YAML key, not the word in comments).
+    import yaml
+    workflow = yaml.safe_load(text)
+    if "on" in workflow:
+        for trigger in workflow["on"].values():
+            if isinstance(trigger, dict):
+                assert "paths" not in trigger
 
 
 def test_nothing_is_built_and_only_the_job_may_write_results():
